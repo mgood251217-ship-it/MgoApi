@@ -21,6 +21,7 @@ const corsOptions = {
     }
   },
   credentials: true,
+  exposedHeaders: ['X-MGO-Store-ID', 'X-MGO-Notifications-Version'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Client-Type'],
   maxAge: 86400,

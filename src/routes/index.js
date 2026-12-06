@@ -28,26 +28,17 @@ const actions = {
   ...meterActions,
 };
 
-function runMiddlewareChain(middlewares, req, res) {
-  return new Promise((resolve, reject) => {
-    let i = 0;
-
-    function next(err) {
-      if (err) return reject(err);
-      const mw = middlewares[i++];
-      if (!mw) return resolve();
-      mw(req, res, next);
-    }
-
-    next();
-  });
-}
+// Express menghentikan alur ketika middleware mengirim respons (misalnya 401).
+const handlers = new Map(Object.entries(actions).map(([action, route]) => [
+  action, express.Router().all('/', ...route.middlewares, route.handler),
+]));
 
 const router = express.Router();
+router.get('/products', ...productActions.products.middlewares, productActions.products.handler);
 
-router.all('/', async (req, res, next) => {
+router.all('/', (req, res, next) => {
   const action = req.query.action;
-  const route = actions[action];
+  const route = typeof action === 'string' && Object.hasOwn(actions, action) ? actions[action] : null;
 
   if (!route) {
     return error(res, `Action tidak ditemukan: ${action}`, 404);
@@ -57,12 +48,7 @@ router.all('/', async (req, res, next) => {
     return error(res, `Method ${req.method} tidak diizinkan untuk action ${action}`, 405);
   }
 
-  try {
-    await runMiddlewareChain(route.middlewares, req, res);
-    await route.handler(req, res, next);
-  } catch (err) {
-    next(err);
-  }
+  return handlers.get(action)(req, res, next);
 });
 
 module.exports = router;

@@ -29,7 +29,7 @@ module.exports = {
 
   allowedOrigins: (
     process.env.ALLOWED_ORIGINS ||
-    'http://localhost:51730,http://localhost:5173,https://mgood.my.id'
+    'http://localhost:51730,http://localhost:5173,https://mgood.my.id,http://tauri.localhost'
   ).split(',').map(value => value.trim()),
 
   baseUrl: process.env.BASE_URL || '',
@@ -39,6 +39,13 @@ module.exports = {
   },
 
   encryptionKey: process.env.ENCRYPTION_KEY,
+  uploadPath: process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'),
+  phpSession: {
+    path: process.env.PHP_SESSION_PATH || '',
+    cookieName: process.env.PHP_SESSION_COOKIE || 'PHPSESSID',
+    serializer: process.env.PHP_SESSION_SERIALIZER || 'php',
+    maxAge: Number(process.env.PHP_SESSION_MAX_AGE || 1440),
+  },
 
   localHosts: (
     process.env.LOCAL_HOSTS ||

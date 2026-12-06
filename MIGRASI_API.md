@@ -1,0 +1,276 @@
+# Daftar Tugas Migrasi Seluruh API PHP ke Express
+
+Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
+
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+
+## Cara mengerjakan
+
+- Kerjakan satu modul sampai routing, seluruh fungsi controller, model, middleware, helper, respons, dan cache modul itu sesuai. Bukan hanya satu endpoint GET.
+- Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
+- Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
+- Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
+- Endpoint Produk sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
+- Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
+- Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
+
+## Urutan dan hasil yang wajib diselesaikan
+
+| Selesai | Tahap | Cakupan |
+|---|---|---|
+| [ ] | 0. Fondasi bersama | Konfigurasi DB/penyimpanan, koneksi dan transaksi, router, parser request, respons/error, CORS, autentikasi sesi/cookie/login desktop, izin dan pembatasan toko, waktu Asia/Jakarta, uang/desimal, penanda cache/notifikasi. |
+| [x] | 1. Produk: implementasi dan uji integrasi | Semua 19 action produk/kategori/finishing; CRUD/stok, pagination/pencarian varian, global master harga, varian/komponen, tingkatan, promo, paket, laser, bundle, penghapusan finishing dengan pemeriksaan referensi. |
+| [ ] | 2. User | Daftar, update, initial, pengaturan/foto/role dan validasi. Jangan menghidupkan kembali tambah/hapus user yang sudah dipindah ke Center. |
+| [ ] | 3. Store | Detail/nama/logo toko, mesin dan CRUD mesin, akses toko, upload/file dan pengaturan yang dikirim ke MgoApp. |
+| [ ] | 4. Setting | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
+| [ ] | 5. Order | Seluruh order dan item, kalkulasi harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses produksi, maklun, catatan, project, trigger cache dan arsip. |
+| [ ] | 6. Payment | Tambah/ubah/hapus pembayaran, pembayaran nota, nominal desimal, status, metode, transaksi dan pembaruan total/keuangan. |
+| [ ] | 7. Finance | Rekap, pemasukan, pengeluaran/kategori, transfer, sinkronisasi interval. `refreshFinance` dan rumus PHP harus tetap akurat. |
+| [ ] | 8. Report | Laporan, detail transaksi, piutang, capture, analisis, omset, pemakaian, statistik, arsip dan maklun; termasuk controller/model pendukung laporan. |
+| [ ] | 9. Meter | Semua kelompok meteran dan alias lama, perhitungan varian/komponen, bundle, finishing, bahan, rasio print dan pembulatan. |
+| [ ] | 10. Failure | Master alasan, daftar/tambah/update/hapus kegagalan, harga global per varian, stok, format alasan aplikasi lama/baru sesuai PHP. |
+| [ ] | 11. Global Stock / Stok Opname | Semua endpoint stok, kelompok/kategori, stok toko lain, pengiriman, transaksi stok harian, hubungan master, riwayat dan laporan pendukung. |
+| [ ] | 12. Location | Daftar dan pemilihan lokasi; validasi serta dampaknya pada sesi/data pengguna. |
+| [ ] | 13. Notification | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
+| [ ] | 14. Help | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
+| [ ] | 15. Tutorial | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
+| [ ] | 16. Dataset | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
+| [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
+| [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
+
+Centang tahap Produk menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+
+## Definisi satu modul selesai
+
+- [ ] Semua action dan semua cabang proses pada controller PHP telah dipetakan ke Express, termasuk helper internal.
+- [ ] Model/SQL dan fungsi pendukung sudah diterjemahkan; tidak bergantung pada kolom atau tabel lama yang sudah ditinggalkan PHP.
+- [ ] Validasi, izin toko/pengguna, autentikasi, kondisi kosong/gagal dan pesan respons sudah dibandingkan.
+- [ ] Perubahan data memakai transaksi/rollback dan penanda cache yang sama; data lama dan aplikasi lama tetap didukung sesuai kontrak PHP.
+- [ ] Pengujian PHP–Express memakai fixture/database salinan yang sama dan pengujian langsung dari MgoApp lulus. Uji simulasi saja belum menutup checklist.
+- [ ] Checklist route di bawah dan status modul diperbarui dengan bukti pengujian. Commit/push dilakukan ketika diminta.
+
+## Inventaris seluruh action PHP
+
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+
+### AuthController — 5 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `test_connection` | `testConnection` | Tanpa auth pada route | Ada; belum diverifikasi |
+| [ ] | `login` | `login` | Tanpa auth pada route | Ada; belum diverifikasi |
+| [ ] | `desktop_login` | `desktopLogin` | Tanpa auth pada route | Belum ada |
+| [ ] | `logout` | `logout` | auth | Ada; belum diverifikasi |
+| [ ] | `session` | `session` | Tanpa auth pada route | Ada; belum diverifikasi |
+
+### DatasetController — 1 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `check_update_dataset` | `checkUpdate` | auth | Ada; belum diverifikasi |
+
+### UserController — 3 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `users` | `index` | auth | Ada; belum diverifikasi |
+| [ ] | `update_user` | `update` | auth | Ada; belum diverifikasi |
+| [ ] | `get_initial` | `getInitial` | auth | Ada; belum diverifikasi |
+
+### NotificationController — 2 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `notifications` | `index` | auth | Belum ada |
+| [ ] | `read_notification` | `read` | auth | Belum ada |
+
+### HelpController — 2 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `create_help` | `create` | auth | Ada; belum diverifikasi |
+| [ ] | `helps` | `index` | auth | Ada; belum diverifikasi |
+
+### StoreController — 7 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `store` | `store` | auth | Ada; belum diverifikasi |
+| [ ] | `machines` | `machines` | auth | Ada; belum diverifikasi |
+| [ ] | `create_machine` | `createMachine` | auth | Ada; belum diverifikasi |
+| [ ] | `update_machine` | `updateMachine` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_machine` | `deleteMachine` | auth | Ada; belum diverifikasi |
+| [ ] | `store_names` | `storeName` | auth | Ada; belum diverifikasi |
+| [ ] | `store_logo` | `storeLogo` | Tanpa auth pada route | Belum ada |
+
+### SettingController — 3 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `theme` | `changeTheme` | auth | Ada; belum diverifikasi |
+| [ ] | `test` | `test` | Tanpa auth pada route | Belum ada |
+| [ ] | `app_version` | `appVersion` | Tanpa auth pada route | Ada; belum diverifikasi |
+
+### ProductController — 19 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [x] | `products` | `index` | auth | Lulus PHP-Express (fixture) |
+| [x] | `products_by_category` | `getProductByCategory` | auth | Lulus PHP-Express (fixture) |
+| [x] | `create_product` | `createProduct` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_product` | `updateProduct` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_product` | `deleteProduct` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_stock_product` | `updateStock` | auth | Lulus PHP-Express (fixture) |
+| [x] | `pagination_products` | `getProductByPagination` | auth | Lulus PHP-Express (fixture) |
+| [x] | `search_order_products` | `searchOrderProducts` | auth | Lulus PHP-Express (fixture) |
+| [x] | `finishings` | `getFinishing` | auth | Lulus PHP-Express (fixture) |
+| [x] | `finishing_by_category` | `getFinishingByCategory` | auth | Lulus PHP-Express (fixture) |
+| [x] | `product_finishing_prices` | `getProductFinishingPrices` | auth | Lulus PHP-Express (fixture) |
+| [x] | `product_laser_conversions` | `getProductLaserConversions` | auth | Lulus PHP-Express (fixture) |
+| [x] | `product_variants` | `getProductVariants` | auth | Lulus PHP-Express (fixture) |
+| [x] | `product_bundles` | `getProductBundles` | auth | Lulus PHP-Express (fixture) |
+| [x] | `create_finishing` | `createFinishing` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_finishing` | `updateFinishing` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_finishing` | `deleteFinishing` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_stock_finishing` | `updateStockFinishing` | auth | Lulus PHP-Express (fixture) |
+| [x] | `categories` | `getCategory` | auth | Lulus PHP-Express (fixture) |
+
+
+### OrderController — 18 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `get_orders` | `index` | auth | Ada; belum diverifikasi |
+| [ ] | `create_order` | `create` | auth | Ada; belum diverifikasi |
+| [ ] | `update_order` | `update` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_order` | `delete` | auth | Ada; belum diverifikasi |
+| [ ] | `history_name_and_nomor` | `getHistoryNameAndNomor` | auth | Ada; belum diverifikasi |
+| [ ] | `trigger_order_update` | `triggerOrderUpdate` | auth | Ada; belum diverifikasi |
+| [ ] | `order_detail` | `orderDetail` | auth | Ada; belum diverifikasi |
+| [ ] | `item_price` | `fullPrice` | auth | Ada; belum diverifikasi |
+| [ ] | `create_order_item` | `createItem` | auth | Ada; belum diverifikasi |
+| [ ] | `update_item` | `updateItem` | auth | Belum ada |
+| [ ] | `delete_order_item` | `deleteItem` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_order_discount` | `deleteDiscount` | auth | Belum ada |
+| [ ] | `full_price_item` | `fullPrice` | auth | Ada; belum diverifikasi |
+| [ ] | `update_maklun` | `updateMaklun` | auth | Ada; belum diverifikasi |
+| [ ] | `update_maklun_process` | `updateMaklunProcess` | auth | Belum ada |
+| [ ] | `update_project` | `updateProject` | auth | Ada; belum diverifikasi |
+| [ ] | `update_customer_note` | `createNote` | auth | Ada; belum diverifikasi |
+| [ ] | `update_detail_note` | `createNoteDetail` | auth | Ada; belum diverifikasi |
+
+### LocationController — 2 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `locations` | `index` | auth | Ada; belum diverifikasi |
+| [ ] | `set_location` | `setLocation` | auth | Ada; belum diverifikasi |
+
+### PaymentController — 4 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `create_payment` | `create` | auth | Ada; belum diverifikasi |
+| [ ] | `update_payment` | `update` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_payment` | `delete` | auth | Ada; belum diverifikasi |
+| [ ] | `order_payment` | `orderPayment` | auth | Ada; belum diverifikasi |
+
+### FinanceController — 11 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `finance` | `finance` | auth | Ada; belum diverifikasi |
+| [ ] | `create_income` | `createIncome` | auth | Ada; belum diverifikasi |
+| [ ] | `update_income` | `updateIncome` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_income` | `deleteIncome` | auth | Ada; belum diverifikasi |
+| [ ] | `expenditure_categories` | `expenditureCategories` | auth | Belum ada |
+| [ ] | `create_expenditure` | `createExpenditure` | auth | Ada; belum diverifikasi |
+| [ ] | `update_expenditure` | `updateExpenditure` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_expenditure` | `deleteExpenditure` | auth | Ada; belum diverifikasi |
+| [ ] | `create_tf` | `createTf` | auth | Ada; belum diverifikasi |
+| [ ] | `delete_tf` | `deleteTf` | auth | Ada; belum diverifikasi |
+| [ ] | `sync_finance` | `syncFinanceInterval` | auth | Ada; belum diverifikasi |
+
+### ReportController — 11 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `report` | `index` | auth | Ada; belum diverifikasi |
+| [ ] | `transactions_detail` | `transactionsDetail` | auth | Ada; belum diverifikasi |
+| [ ] | `all_detail_order` | `allDetailOrderByIntervalDate` | auth | Ada; belum diverifikasi |
+| [ ] | `piutang` | `piutang` | auth | Ada; belum diverifikasi |
+| [ ] | `transactions_capture` | `transactionsCapture` | auth | Ada; belum diverifikasi |
+| [ ] | `order_analysis` | `orderAnalysis` | auth | Ada; belum diverifikasi |
+| [ ] | `omset_item` | `omsetItem` | auth | Ada; belum diverifikasi |
+| [ ] | `product_used` | `productUsed` | auth | Ada; belum diverifikasi |
+| [ ] | `statistics` | `statistics` | auth | Ada; belum diverifikasi |
+| [ ] | `order_archive` | `orderArchive` | auth | Ada; belum diverifikasi |
+| [ ] | `maklun` | `maklun` | auth | Ada; belum diverifikasi |
+
+### FailureReasonController — 1 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `failure_reasons` | `index` | auth | Belum ada |
+
+### FailureController — 4 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `failure` | `index` | auth | Belum ada |
+| [ ] | `create_failure` | `create` | auth | Belum ada |
+| [ ] | `update_failure_info` | `updateInfo` | auth | Belum ada |
+| [ ] | `delete_failure` | `delete` | auth | Belum ada |
+
+### GlobalStockController — 9 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `global_stock` | `index` | auth | Belum ada |
+| [ ] | `get_store_global_stock` | `getAvailableStores` | auth | Belum ada |
+| [ ] | `get_other_store_stock` | `getOtherStoresStocks` | auth | Belum ada |
+| [ ] | `deliveries_global_stock` | `getDeliveries` | auth | Belum ada |
+| [ ] | `categories_global_stock` | `getCategories` | auth | Belum ada |
+| [ ] | `grouped_stock_global_stock` | `getGroupedStocks` | auth | Belum ada |
+| [ ] | `global_stocks_by_store` | `getStockByStoreId` | auth | Belum ada |
+| [ ] | `send_global_stock` | `sendStock` | auth | Belum ada |
+| [ ] | `update_daily_global_stock` | `updateDailyStock` | auth | Belum ada |
+
+### MeterController — 15 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `meter_outdoor` | `getOutdoor` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_indoor` | `getIndoor` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_jersey` | `getJersey` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_pakaian` | `getPakaian` | auth | Belum ada |
+| [ ] | `meter_components` | `getComponents` | auth | Belum ada |
+| [ ] | `meter_akrilik` | `getAkrilik` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_laser` | `getLaser` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_sublim` | `getSublim` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_mercendise_akrilik` | `getMercendiseAkrilik` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_dtf` | `getDtf` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_cetakan` | `getCetakan` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_pelengkap` | `getPelengkap` | auth | Belum ada |
+| [ ] | `meter_bahan_sublim` | `getBahanSublim` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_finishing_jersey` | `getFinishingJersey` | auth | Ada; belum diverifikasi |
+| [ ] | `meter_finishing_pakaian` | `getFinishingPakaian` | auth | Belum ada |
+
+### TutorialController — 1 action
+
+| Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
+|---|---|---|---|---|
+| [ ] | `tutorials` | `tutorials` | Tanpa auth pada route | Belum ada |
+
+## Ringkasan cakupan awal
+
+- 118 action dari 18 controller yang terdaftar pada route PHP.
+- 33 action belum ditemukan pada route Express saat inventarisasi. Sisanya tetap perlu pemeriksaan implementasi.
+- Controller tanpa route langsung tetap diperiksa sebagai dependensi, terutama FinishingMigration, FinishingSale, ProductionComponent, seluruh Product* pendukung, GlobalStockReport dan MaklunReport.
+- Model terkait mencakup antara lain Activity, User, Store, Setting, Product*, GlobalProduct, GlobalFinishing, Order, OrderDiscount, Project, Payment, Finance, Report, Failure/FailureReason, GlobalStock/GlobalStockMaster, Location, Notification, Help, Tutorial dan LoginActivity.
+- Ulangi inventaris jika `admin/api/routes.php` berubah. Nama action Express tambahan yang tidak terdapat pada PHP jangan otomatis dianggap perlu dipertahankan atau dipanggil aplikasi.
+
+## Pekerjaan aktif
+
+**Produk selesai di tingkat implementasi dan uji integrasi**; hasil rinci ada di MIGRASI_PRODUK.md. Selanjutnya **User**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

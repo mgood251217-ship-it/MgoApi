@@ -1,10 +1,16 @@
 const multer = require('multer');
-const { protect, isAdminOrManager } = require('../middleware/AuthMiddleware');
+const { isAdminOrManager } = require('../middleware/AuthMiddleware');
+const { protect } = require('../middleware/ProductAuthMiddleware');
 const productController = require('../controllers/ProductController');
 
 const upload = multer();
 
 module.exports = {
+  search_order_products: { method: 'GET', middlewares: [protect], handler: productController.searchOrderProducts },
+  product_finishing_prices: { method: 'GET', middlewares: [protect], handler: productController.getProductFinishingPrices },
+  product_laser_conversions: { method: 'GET', middlewares: [protect], handler: productController.getProductLaserConversions },
+  product_variants: { method: 'GET', middlewares: [protect], handler: productController.getProductVariants },
+  product_bundles: { method: 'GET', middlewares: [protect], handler: productController.getProductBundles },
   products: { method: 'GET', middlewares: [protect], handler: productController.index },
   products_by_category: {
     method: 'GET',

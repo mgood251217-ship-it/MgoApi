@@ -193,7 +193,7 @@ function notifyItems(store, order) {
 }
 const createItem = endpoint(async (req, res) => {
   const result = await transaction(req, items => items.save(req.body));
-  if (result.modern) notifyItems(req.user.store_id, result.order);
+  notifyItems(req.user.store_id, result.order);
   return reply(req, res, true, result.message);
 }, 400, 'Debug createItem: ');
 const updateItem = endpoint(async (req, res) => {
@@ -206,7 +206,7 @@ const deleteItem = endpoint(async (req, res) => {
   const id = integer(req.body.order_item_id);
   if (id <= 0) throw new BusinessError('ID item tidak valid.');
   const result = await transaction(req, items => items.delete(id));
-  if (result.modern) notifyItems(req.user.store_id, result.order);
+  notifyItems(req.user.store_id, result.order);
   return reply(req, res, true, result.message);
 }, 400);
 const orderDetail = endpoint(async (req, res, items) => {

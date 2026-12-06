@@ -9,5 +9,12 @@ if(($case['mode']??'')==='queue') {
  $property=new ReflectionProperty(AblyNotifications::class,'pending');$property->setAccessible(true);
  $queued=$property->getValue();$property->setValue(null,[]);echo json_encode($queued,JSON_THROW_ON_ERROR);exit;
 }
+if(($case['mode']??'')==='orders_queue') {
+ updateStoreCache(8,['orders']); updateOrderTrigger(8,101); updateStoreCache(8,['orders']); updateStoreCache(14,['orders']);
+ $orders=new ReflectionProperty(AblyNotifications::class,'orders');$orders->setAccessible(true);
+ $notifications=new ReflectionProperty(AblyNotifications::class,'pending');$notifications->setAccessible(true);
+ $queued=['orders'=>$orders->getValue(),'notifications'=>$notifications->getValue()];
+ $orders->setValue(null,[]);$notifications->setValue(null,[]);echo json_encode($queued,JSON_THROW_ON_ERROR);exit;
+}
 ob_start();register_shutdown_function(function(){$body=ob_get_clean();echo json_encode(['status'=>http_response_code()?:200,'body'=>json_decode($body,true,512,JSON_THROW_ON_ERROR)],JSON_THROW_ON_ERROR);});
 $result=(new NotificationController($db))->{$case['handler']}();if($result!==null)echo json_encode(['success'=>true,'message'=>'Success','data'=>$result],JSON_THROW_ON_ERROR);

@@ -85,6 +85,18 @@ async function freePort() {
   cache.updateStoreCache(8,'notifications');for(let i=0;i<30&&batches.length<2;i++)await sleep(10);assert.equal(batches.length,2);
   global.fetch=async(url,options)=>{if(String(url)==='https://main.realtime.ably.net/messages?clientType=server')throw Error('Offline test');return originalFetch(url,options);};
   cache.updateStoreCache(8,'notifications');await sleep(100);assert(JSON.parse(await fs.readFile(path.join(upload,'temp/dataset/store_8.json'),'utf8')).notifications_updated_at>current.notifications_updated_at);
+  const orderQueue=await phpCase({mode:'orders_queue'});
+  assert.deepEqual(Object.keys(orderQueue.orders).sort(),['14','8']);assert.deepEqual(orderQueue.notifications,[]);
+  batches.length=0;
+  global.fetch=async(url,options)=>{
+    if(String(url)==='https://main.realtime.ably.net/messages?clientType=server'){batches.push(JSON.parse(options.body));return new Response('[]',{status:200});}
+    return originalFetch(url,options);
+  };
+  cache.updateStoreCache(8,'orders');cache.updateOrderTrigger(8,101);cache.updateStoreCache(8,'orders');cache.updateStoreCache(14,'orders');
+  await sleep(100);assert.equal(batches.length,1);assert.equal(batches[0].length,2);
+  assert.deepEqual(batches[0].map(row=>row.messages.name),['orders_changed','orders_changed']);
+  assert.deepEqual(batches[0].map(row=>row.channels).sort(),['mgo:notifications:14','mgo:notifications:8']);
+  assert.deepEqual(batches[0].map(row=>row.messages.data.store_id).sort((a,b)=>a-b),[8,14]);
   global.fetch=originalFetch;env.ably.key='';process.env.ABLY_API_KEY='';
   console.log('PASS: Ably token isolation/expiry for PHP and Express, batch coalescing, PHP publisher queue and native cache, missing config and offline fallback.');
   console.log('PASS: '+checks+' focused PHP/Express notification comparisons; pagination, Center/archive messages, Jakarta timestamps, read-one/all, branch isolation, missing schema, cache version and authenticated USER. Artifacts: '+directory);

@@ -565,3 +565,12 @@ Untuk folder cache yang dipakai bersama Center/aplikasi PHP lama, upload `MgoAll
 Kompatibilitas cookie/sesi lama tetap berupa pembacaan dan verifikasi JavaScript; bukan pemanggilan executable PHP. Center tetap aplikasi PHP tersendiri.
 
 Validasi `npm run test:cache`: runtime Node tetap bekerja meskipun binary/helper PHP diarahkan ke lokasi tidak ada, 180 penulisan bersamaan oleh Node dan Center mempertahankan seluruh versi/trigger, pembaca selalu mendapat JSON lengkap, pergantian hari Jakarta dan pemulihan JSON rusak lulus. Tes memakai folder sementara, tanpa mengubah database.
+
+
+## Daftar order realtime
+
+Event `orders_changed` memakai channel cabang Ably dan koneksi MgoApp yang sudah ada. Sinyal dikirim setelah cache order/trigger diperbarui, termasuk item jalur lama, pembayaran dan proses project. Node menggabungkan event sejenis selama 50 ms; Center menggabungkannya pada akhir request. Sinyal tidak membuat notifikasi database/toast baru dan tidak membawa isi order.
+
+MgoApp membatalkan versi cache setelah mutasi lokal berhasil, serta menerima sinyal lintas perangkat. Daftar aktif mengambil ulang dengan debounce 250 ms; tab tersembunyi menunggu aktivasi. Fokus/online/reconnect melakukan pemeriksaan tanpa polling berkala. Isi cache lokal ditandai kedaluwarsa untuk mempertahankan data offline/backup.
+
+Deploy: upload kedua helper Center `admin/functions/cacheHelpers.php` dan `admin/functions/AblyNotifications.php`, deploy/restart Express, lalu build MgoApp baru. Tidak ada SQL atau perubahan key/capability Ably. Aplikasi lama tetap memakai respons/action yang sama. Validasi: pengujian frontend terarah, build Vite, serta tes Notification termasuk batch/isolation order Express dan antrean Center lulus; uji aplikasi terpasang lintas komputer tetap diperlukan.

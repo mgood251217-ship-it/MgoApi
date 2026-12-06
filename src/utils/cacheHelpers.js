@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const env = require('../config/env');
-const {publishChange} = require('./notificationRealtime');
+const {publishChange,publishOrderChange} = require('./notificationRealtime');
 const datasetDir = path.join(env.uploadPath, 'temp/dataset');
 const ordersDir = path.join(env.uploadPath, 'temp/orders');
 const nowUnix = () => Math.floor(Date.now() / 1000);
@@ -86,15 +86,17 @@ function updateStoreCache(storeId, module) {
     modules = [...new Set(Array.isArray(module) ? module : [module])];
   if (!modules.length) return;
   if (modules.some(name => typeof name !== 'string' || !/^[a-z_]+$/.test(name))) throw Error('Modul cache tidak valid.');
-  let notificationVersion;
+  let notificationVersion, orderVersion;
   writeMgoCacheFile(path.join(datasetDir, `store_${store}.json`), data => {
     let version = nowUnix();
     for (const [key, value] of Object.entries(data)) if (key.endsWith('_updated_at') && Number.isFinite(Number(value))) version = Math.max(version, Number(value) + 1);
     for (const name of modules) data[name + '_updated_at'] = version;
     notificationVersion = data.notifications_updated_at;
+    orderVersion = data.orders_updated_at;
     return data;
   });
   if (modules.includes('notifications')) publishChange(store,notificationVersion);
+  if (modules.includes('orders')) publishOrderChange(store,orderVersion);
 }
 const dateJakarta = date => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
@@ -105,12 +107,15 @@ const dateJakarta = date => new Intl.DateTimeFormat('en-CA', {
 function updateOrderTrigger(storeId, orderId) {
   const store = storeKey(storeId),
     order = storeKey(orderId);
+  let version;
   writeMgoCacheFile(path.join(ordersDir, `store_${store}.json`), (data, modified) => {
     if (dateJakarta(modified) !== dateJakarta(new Date())) data = {};
     data[order] = Math.max(nowUnix(), Number(data[order] || 0) + 1);
+    version = data[order];
     for (const [key, value] of Object.entries(data)) if (Number(value) < nowUnix() - 86400) delete data[key];
     return data;
   });
+  publishOrderChange(store,version);
 }
 async function readDatasetFile(file) {
   try {

@@ -48,5 +48,21 @@ class ProductLaserConversionController {
     }
     return validOnly ? rows.filter(row => Number(row.valid) === 1) : rows;
   }
+
+  hasOrderMaterials() {
+    return this.model.hasOrderMaterials();
+  }
+  static matchRule(rules, size, finishing, allowLegacyFallback = true, material = 0) {
+    const normalized = this.normalizeSize(size).toLowerCase(),
+      ids = String(this.finishingIds(finishing)),
+      matches = [],
+      legacy = [];
+    for (const rule of rules) {
+      if (!Number(rule.valid) || Number(material) && Number(rule.laser_product_id) !== Number(material)) continue;
+      if (this.normalizeSize(rule.size).toLowerCase() === normalized && String(this.finishingIds(rule.finishing_ids)) === ids) matches.push(rule);
+      if (allowLegacyFallback && rule.price === null && rule.size === '' && rule.finishing_ids === '') legacy.push(rule);
+    }
+    return matches.length ? matches.length === 1 ? matches[0] : null : legacy.length === 1 ? legacy[0] : null;
+  }
 }
 module.exports = ProductLaserConversionController;

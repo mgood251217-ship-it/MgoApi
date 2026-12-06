@@ -29,5 +29,10 @@ class ProductBundle {
     const [rows] = await this.db.query('SELECT p.*,c.name AS category FROM products p JOIN categories c ON c.category_id=p.category_id AND c.store_id=? WHERE p.store_id=? AND p.product_id IN (?)', [store, store, ids]);
     return rows;
   }
+
+  async orderItems(store, start, end) {
+    const [rows] = await this.db.query("SELECT oi.quantity,oi.tier_price_data FROM order_items oi JOIN orders o ON o.order_id=oi.order_id AND o.store_id=? WHERE oi.store_id=? AND o.date BETWEEN ? AND ? AND JSON_EXTRACT(IF(JSON_VALID(oi.tier_price_data),oi.tier_price_data,'{}'),'$.bundle') IS NOT NULL", [store, store, start, end]);
+    return rows;
+  }
 }
 module.exports = ProductBundle;

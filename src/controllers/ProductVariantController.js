@@ -125,5 +125,42 @@ class ProductVariantController {
       unit_type: product.unit_type || 'PCS'
     };
   }
+
+  async productionRows(store, start, end, category = null, includeDefault = false, unitTypes = null) {
+    if (!(await this.isAvailable())) return [];
+    const hasMasters = await this.components.isAvailable(),
+      masters = new Map((await this.components.getByStore(store)).map(row => [Number(row.id), row.name]));
+    const categories = category === null ? null : [category].flat().map(name => String(name).trim().toUpperCase()),
+      units = unitTypes === null ? null : [unitTypes].flat().map(unit => String(unit).trim().toUpperCase()),
+      totals = new Map();
+    for (const row of await this.model.getProductionRows(store, start, end, units !== null)) {
+      const saved = ProductVariantController.snapshot(row);
+      let savedCategory = String(saved.category).trim().toUpperCase();
+      if (['JERSEY', 'PAKAIAN'].includes(savedCategory)) savedCategory = 'TEKSTIL';
+      if (categories !== null && !categories.includes(savedCategory)) continue;
+      const unit = row.current_unit_type ?? saved.unit_type ?? 'PCS';
+      if (units !== null && !units.includes(String(unit).trim().toUpperCase())) continue;
+      const useDefault = !saved.components.length && includeDefault,
+        components = useDefault ? [{
+          name: saved.product_name + ' - ' + saved.label,
+          quantity: 1
+        }] : saved.components;
+      for (const component of components) {
+        const id = Number(component.component_id || 0),
+          legacy = JSON.stringify([Number(saved.id), saved._legacy_options ?? saved.options, component.name]);
+        const key = id ? 'component:' + id : hasMasters ? 'legacy:' + legacy : 'name:' + component.name;
+        let name = masters.get(id) ?? component.name;
+        if (hasMasters && !id && !useDefault) name += ' - ' + saved.product_name + ' / ' + saved.label + ' (belum dihubungkan)';
+        if (!totals.has(key)) totals.set(key, {
+          component_id: id || null,
+          name,
+          total_qty: 0
+        });
+        const result = totals.get(key);
+        result.total_qty = round(result.total_qty + Number(component.quantity) * Math.trunc(Number(row.quantity)), 4);
+      }
+    }
+    return [...totals.values()];
+  }
 }
 module.exports = ProductVariantController;

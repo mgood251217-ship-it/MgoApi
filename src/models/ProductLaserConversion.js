@@ -14,5 +14,8 @@ class ProductLaserConversion {
     return rows;
   }
   async getFinishings(store) { const [rows] = await this.db.query('SELECT finishing_id,category_id,name FROM finishings WHERE store_id=?', [store]); return rows; }
+  hasOrderMaterials() {
+    return this.schema.has('order_items', 'laser_product_id');
+  }
 }
 module.exports = ProductLaserConversion;

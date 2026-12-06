@@ -50,5 +50,52 @@ class ProductBundleController {
     }
     return bundles;
   }
+
+  isAvailable() {
+    return this.model.isAvailable();
+  }
+  async orderItems(store, start, end) {
+    if (!(await this.isAvailable())) return [];
+    const items = [];
+    for (const row of await this.model.orderItems(store, start, end)) {
+      const bundle = JSON.parse(row.tier_price_data).bundle;
+      for (const item of bundle?.items || []) items.push({
+        ...item,
+        quantity: Number(item.quantity) * Math.trunc(Number(row.quantity))
+      });
+    }
+    return items;
+  }
+  async quantityRows(store, start, end, categories = null) {
+    const ProductionComponent = require('../models/ProductionComponent'),
+      masters = new ProductionComponent(this.model.db, this.model.schema);
+    const names = new Map((await masters.getByStore(store)).map(row => [Number(row.id), row.name])),
+      totals = new Map();
+    for (const item of await this.orderItems(store, start, end)) {
+      if (categories !== null && ![categories].flat().includes(String(item.product.category).trim().toUpperCase())) continue;
+      const recipe = item.variant?.components?.length ? item.variant.components : [{
+        name: item.product.name + (item.variant ? ' - ' + item.variant.label : ''),
+        quantity: 1
+      }];
+      for (const component of recipe) {
+        const name = names.get(Number(component.component_id || 0)) ?? component.name;
+        totals.set(name, (totals.get(name) || 0) + Number(component.quantity) * item.quantity);
+      }
+    }
+    const {
+      round
+    } = require('../utils/orderValues');
+    return [...totals].filter(([, qty]) => qty !== 0).map(([name, qty]) => ({
+      name,
+      total_qty: round(qty, 4)
+    }));
+  }
+  async laserRows(store, start, end) {
+    const totals = Object.create(null);
+    for (const item of await this.orderItems(store, start, end)) {
+      if (item.laser) totals[item.laser.laser_name] = (totals[item.laser.laser_name] || 0) + ProductLaserConversionController.printQuantity(item.quantity, item.laser);
+    }
+    return Object.keys(totals).length ? totals : [];
+  }
 }
 module.exports = ProductBundleController;

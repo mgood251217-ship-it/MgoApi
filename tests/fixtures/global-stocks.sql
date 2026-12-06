@@ -1,0 +1,10 @@
+CREATE TABLE global_stock_categories(id INT PRIMARY KEY,store_id INT,name VARCHAR(100));
+INSERT INTO global_stock_categories VALUES(1,8,'OUTDOOR'),(2,14,'OUTDOOR');
+CREATE TABLE global_stocks(id INT PRIMARY KEY,store_id INT,name VARCHAR(100),variant VARCHAR(100),unit_type VARCHAR(15),price DECIMAL(15,2),global_stock_category_id INT,global_stock_master_id INT NULL,current_stock DECIMAL(18,4));
+INSERT INTO global_stocks VALUES(1,8,'FX250','3.2','ROLL',100000,1,1,10.75),(2,14,'FX250','3.2','ROLL',100000,2,1,20.25),(3,8,'LAIN','','PCS',1000,1,NULL,0),(4,14,'LAIN','','PCS',1000,2,NULL,0);
+CREATE TABLE global_stock_monthly_values(id INT PRIMARY KEY AUTO_INCREMENT,store_id INT,global_stock_id INT,month_year VARCHAR(7),initial_stock DECIMAL(18,4),final_stock DECIMAL(18,4),opening_adjustment DECIMAL(18,4) DEFAULT 0);
+INSERT INTO global_stock_monthly_values VALUES(1,8,1,'{{MONTH}}',10,10.75,0),(2,14,2,'{{MONTH}}',20,20.25,0),(3,8,1,'{{NEXT}}',12.75,12.75,2),(4,14,2,'{{NEXT}}',22.25,22.25,2);
+CREATE TABLE global_stock_daily_values(id INT PRIMARY KEY AUTO_INCREMENT,global_stock_id INT,store_id INT,stock_in DECIMAL(18,4),stock_out DECIMAL(18,4),date DATE);
+INSERT INTO global_stock_daily_values VALUES(1,1,8,1,0.25,'{{TODAY}}'),(2,2,14,0.25,0,'{{TODAY}}');
+CREATE TABLE global_stock_deliveries(id INT PRIMARY KEY AUTO_INCREMENT,store_id INT,to_store_id INT,global_stock_id INT,to_global_stock_id INT,qty DECIMAL(18,4),date DATE);
+INSERT INTO global_stock_deliveries VALUES(1,8,14,1,2,0.25,'{{TODAY}}');

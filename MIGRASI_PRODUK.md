@@ -160,4 +160,4 @@ Jalankan `npm run test:products` dari MgoApi. Runner membutuhkan dependensi npm,
 
 ## Pekerjaan berikutnya
 
-Modul **User**, **Store**, **Setting**, **Order**, **Payment**, **Finance**, **Report**, **Meter**, **Failure**, dan **Stok Opname** juga sudah selesai pada tingkat implementasi dan uji integrasi; berikutnya **Location**, sesuai daftar induk. Sebelum pengalihan production, uji MgoApp terpasang dengan login/pindah toko, pencarian/detail katalog, mutasi yang tersedia, serta refresh cache pada server staging. Migrasi penuh login/logout, Order, dan modul lain tidak ditutup oleh pengujian Produk ini.
+Modul **User**, **Store**, **Setting**, **Order**, **Payment**, **Finance**, **Report**, **Meter**, **Failure**, **Stok Opname**, dan **Location** juga sudah selesai pada tingkat implementasi dan uji integrasi; berikutnya **Notification**, sesuai daftar induk. Sebelum pengalihan production, uji MgoApp terpasang dengan login/pindah toko, pencarian/detail katalog, mutasi yang tersedia, serta refresh cache pada server staging. Migrasi penuh login/logout, Order, dan modul lain tidak ditutup oleh pengujian Produk ini.

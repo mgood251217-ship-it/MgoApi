@@ -27,10 +27,12 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
 
-  allowedOrigins: (
-    process.env.ALLOWED_ORIGINS ||
-    'http://localhost:51730,http://localhost:5173,https://mgood.my.id,http://tauri.localhost'
-  ).split(',').map(value => value.trim()),
+  allowedOrigins: [...new Set([
+    ...(process.env.ALLOWED_ORIGINS || 'http://localhost:51730,http://localhost:5173,https://mgood.my.id').split(',').map(value => value.trim()).filter(Boolean),
+    'http://tauri.localhost',
+    'https://tauri.localhost',
+    'tauri://localhost',
+  ])],
 
   baseUrl: process.env.BASE_URL || '',
   uploadUrl: process.env.BASE_URL_UPLOAD || '',

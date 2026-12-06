@@ -6,61 +6,67 @@ const Product = require('../models/Product');
 const User = require('../models/User');
 const Maklun = require('./MaklunReportController');
 const asyncHandler = require('../middleware/asyncHandler');
-const {
-  success
-} = require('../utils/response');
-const {
-  dateTime
-} = require('../utils/orderValues');
-const {
-  sendMgoNotificationHeaders
-} = require('../utils/cacheHelpers');
+const { success } = require('../utils/response');
+const { dateTime } = require('../utils/orderValues');
+const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const files = require('../utils/financeFiles');
 const env = require('../config/env');
 const fs = require('fs/promises');
+
 const todayDate = () => dateTime().slice(0, 10);
+
 function getDateRange(req) {
   return {
     startDate: (req.query.start_date ?? todayDate()) + ' 00:00:00',
-    endDate: (req.query.end_date ?? todayDate()) + ' 23:59:59'
+    endDate: (req.query.end_date ?? todayDate()) + ' 23:59:59',
   };
 }
 // Satu snapshot untuk seluruh bagian laporan, termasuk tanggal berbentuk string seperti PHP.
-const endpoint = handler => asyncHandler(async (req, res) => {
-  const connection = await pool.getConnection();
-  try {
-    await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-    await connection.beginTransaction();
-    const db = {
-      query: (sql, values) => connection.query(typeof sql === 'string' ? {
-        sql,
-        dateStrings: true
-      } : sql, values)
-    };
-    req.report = Report.forConnection(db);
-    req.order = Order.forConnection(db);
-    req.finance = Finance.forConnection(db);
-    const data = await handler(req, db);
-    await connection.commit();
+const endpoint = (handler) =>
+  asyncHandler(async (req, res) => {
+    const connection = await pool.getConnection();
     try {
-      sendMgoNotificationHeaders(res, req.user.store_id);
+      await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+      await connection.beginTransaction();
+      const db = {
+        query: (sql, values) =>
+          connection.query(
+            typeof sql === 'string'
+              ? {
+                  sql,
+                  dateStrings: true,
+                }
+              : sql,
+            values
+          ),
+      };
+      req.report = Report.forConnection(db);
+      req.order = Order.forConnection(db);
+      req.finance = Finance.forConnection(db);
+      const data = await handler(req, db);
+      await connection.commit();
+      try {
+        sendMgoNotificationHeaders(res, req.user.store_id);
+      } catch (error) {
+        console.error('Report headers:', error.code || error.name);
+      }
+      return success(res, data);
     } catch (error) {
-      console.error('Report headers:', error.code || error.name);
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
     }
-    return success(res, data);
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
-});
-const index = endpoint(async req => {
+  });
+
+const index = endpoint(async (req) => {
   const model = req.report,
     store = req.user.store_id,
     today = todayDate(),
     start = today.slice(0, 7) + '-01 00:00:00';
-  const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
+  const last = new Date(
+    Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)
+  ).getUTCDate();
   const end = today.slice(0, 7) + '-' + last + ' 23:59:59';
   const summary = (await model.getPaymentSummary(store, today, start, end)) || {};
   const products = await model.getProductSales(store, start, end);
@@ -81,7 +87,10 @@ const index = endpoint(async req => {
       salesName = row.name;
     }
   }
-  const unused = await model.getUnusedProducts(store, products.map(row => row.product_id));
+  const unused = await model.getUnusedProducts(
+    store,
+    products.map((row) => row.product_id)
+  );
   const debt = await model.getDebtSummary(store),
     finance = (await model.getLatestFinance(store)) || {};
   return {
@@ -102,51 +111,51 @@ const index = endpoint(async req => {
     topSalesOmset: sales,
     topUserName: (await model.getTopPickupUser(store, start, end))?.name ?? '-',
     topCustomerName: (await model.getTopOrderUser(store, start, end))?.name ?? '-',
-    usedItem: products.slice(0, 3).map(row => row.name),
-    unusedItem: unused.map(row => row.name)
+    usedItem: products.slice(0, 3).map((row) => row.name),
+    unusedItem: unused.map((row) => row.name),
   };
 });
-const allDetailOrderByIntervalDate = endpoint(async req => {
-  const {
-      startDate,
-      endDate
-    } = getDateRange(req),
+const allDetailOrderByIntervalDate = endpoint(async (req) => {
+  const { startDate, endDate } = getDateRange(req),
     items = await req.order.getDetailedOrderByIntervalDate(req.user.store_id, startDate, endDate);
   const customers = Object.create(null),
     titles = Object.create(null);
   for (const item of items) {
-    const customer = item.customer_name && item.customer_name !== '0' ? item.customer_name : 'Tanpa Nama',
+    const customer =
+        item.customer_name && item.customer_name !== '0' ? item.customer_name : 'Tanpa Nama',
       title = item.judul && item.judul !== '0' ? item.judul : 'Item Tidak Diketahui';
     (customers[customer] ??= []).push(item);
     (titles[title] ??= []).push(item);
   }
   return {
     transaksi_konsumen: phpMap(customers),
-    transaksi_item: phpMap(titles)
+    transaksi_item: phpMap(titles),
   };
 });
+
 function phpMap(value) {
   return Object.keys(value).length ? value : [];
 }
-const piutang = endpoint(async req => {
+
+const piutang = endpoint(async (req) => {
   const data = await req.report.getReceivables(req.user.store_id);
   return {
     data,
-    total: data.reduce((sum, row) => sum + Number(row.hutang), 0)
+    total: data.reduce((sum, row) => sum + Number(row.hutang), 0),
   };
 });
-const transactionsCapture = endpoint(async req => {
-  const {
-      startDate,
-      endDate
-    } = getDateRange(req),
+const transactionsCapture = endpoint(async (req) => {
+  const { startDate, endDate } = getDateRange(req),
     rawPayments = await req.report.getPaymentsByIntervalDate(req.user.store_id, startDate, endDate);
-  const dpResult = await req.report.getFirstPayments([...new Set(rawPayments.map(row => row.order_id))]);
+  const dpResult = await req.report.getFirstPayments([
+    ...new Set(rawPayments.map((row) => row.order_id)),
+  ]);
   return captureData(rawPayments, dpResult);
 });
+
 function captureData(rawPayments, dpResult) {
   const dpData = {};
-  dpResult.forEach(d => {
+  dpResult.forEach((d) => {
     dpData[d.order_id] = d;
   });
   const dataHarian = [];
@@ -162,9 +171,9 @@ function captureData(rawPayments, dpResult) {
   let totalRekapCash = 0;
   let totalRekapNominal = 0;
   let totalRekapTransaksi = 0;
-  rawPayments.forEach(rowOrig => {
+  rawPayments.forEach((rowOrig) => {
     const row = {
-      ...rowOrig
+      ...rowOrig,
     };
     const oid = row.order_id;
     const status = String(row.status).toUpperCase();
@@ -172,7 +181,9 @@ function captureData(rawPayments, dpResult) {
     const tanggalBayar = String(row.payment_date).slice(0, 10);
     const tanggalOrder = String(row.order_date).slice(0, 10);
     const nominal = Number(row.nominal);
-    const method = String(row.payment_method || '').trim().toUpperCase();
+    const method = String(row.payment_method || '')
+      .trim()
+      .toUpperCase();
     if (!rekapPerTanggal[tanggalBayar]) {
       rekapPerTanggal[tanggalBayar] = {
         tanggal: tanggalBayar,
@@ -180,7 +191,7 @@ function captureData(rawPayments, dpResult) {
         jumlah_order: 0,
         jumlah_transaksi: 0,
         CASH: 0,
-        TF: 0
+        TF: 0,
       };
     }
     rekapPerTanggal[tanggalBayar].total_nominal += nominal;
@@ -214,7 +225,7 @@ function captureData(rawPayments, dpResult) {
     }
     harianTotal += nominal;
     dataHarian.push({
-      ...row
+      ...row,
     });
     if (statusLabel === 'PELUNASAN') {
       const dp = dpData[oid] || null;
@@ -230,7 +241,7 @@ function captureData(rawPayments, dpResult) {
       dataPelunasan.push(row);
     }
   });
-  const rekapValues = Object.keys(rekapPerTanggal).map(tgl => {
+  const rekapValues = Object.keys(rekapPerTanggal).map((tgl) => {
     const data = rekapPerTanggal[tgl];
     data.jumlah_order = Object.keys(uniqueOrdersPerDay[tgl]).length;
     return data;
@@ -240,24 +251,25 @@ function captureData(rawPayments, dpResult) {
       data: dataHarian,
       total_tf: harianTf,
       total_cash: harianCash,
-      grand_total: harianTotal
+      grand_total: harianTotal,
     },
     pelunasan: {
       data: dataPelunasan,
       total_tf: pelunasanTf,
       total_cash: pelunasanCash,
-      grand_total: pelunasanTf + pelunasanCash
+      grand_total: pelunasanTf + pelunasanCash,
     },
     rekap: {
       data_per_tanggal: rekapValues,
       total_bulan: totalRekapNominal,
       total_bulan_tf: totalRekapTf,
       total_bulan_cash: totalRekapCash,
-      total_transaksi_all: totalRekapTransaksi
-    }
+      total_transaksi_all: totalRekapTransaksi,
+    },
   };
 }
-const orderAnalysis = endpoint(async req => {
+
+const orderAnalysis = endpoint(async (req) => {
   const model = req.report,
     store = req.user.store_id;
   const rows30 = await model.getOrderChart30(store),
@@ -266,39 +278,45 @@ const orderAnalysis = endpoint(async req => {
     top = (await model.getTopCustomer(store)) || {};
   return {
     chart_30: {
-      tanggal: rows30.map(row => row.tanggal),
-      jumlah: rows30.map(row => Number(row.jumlah_order)),
-      total: rows30.map(row => Number(row.total_order))
+      tanggal: rows30.map((row) => row.tanggal),
+      jumlah: rows30.map((row) => Number(row.jumlah_order)),
+      total: rows30.map((row) => Number(row.total_order)),
     },
     chart_365: {
-      bulan: rows365.map(row => row.bulan),
-      jumlah: rows365.map(row => Number(row.jumlah_order)),
-      total: rows365.map(row => Number(row.total_order))
+      bulan: rows365.map((row) => row.bulan),
+      jumlah: rows365.map((row) => Number(row.jumlah_order)),
+      total: rows365.map((row) => Number(row.total_order)),
     },
     summary: {
       total_30: Number(summary.total30 || 0),
       total_today: Number(summary.total_today || 0),
       top_customer: top.customer_name ?? '-',
-      top_total: Number(top.total || 0)
-    }
+      top_total: Number(top.total || 0),
+    },
   };
 });
 const transactionsDetail = endpoint(async (req, db) => {
-  const {
-      startDate,
-      endDate
-    } = getDateRange(req),
+  const { startDate, endDate } = getDateRange(req),
     model = req.report;
-  const orders = await model.getTransactionOrders(req.user.store_id, startDate, endDate, req.query.search ?? ''),
-    ids = orders.map(row => row.order_id);
+  const orders = await model.getTransactionOrders(
+      req.user.store_id,
+      startDate,
+      endDate,
+      req.query.search ?? ''
+    ),
+    ids = orders.map((row) => row.order_id);
   const itemsByOrder = Object.create(null),
     paymentsByOrder = Object.create(null),
     transfersByOrder = Object.create(null),
     notesByOrder = Object.create(null);
-  for (const item of await model.getTransactionItems(ids)) (itemsByOrder[item.order_id] ??= []).push(item);
-  for (const payment of await model.getOrderPayments(ids)) (paymentsByOrder[payment.order_id] ??= []).push(payment);
+  for (const item of await model.getTransactionItems(ids))
+    (itemsByOrder[item.order_id] ??= []).push(item);
+  for (const payment of await model.getOrderPayments(ids))
+    (paymentsByOrder[payment.order_id] ??= []).push(payment);
   if (ids.length) {
-    const [[store]] = await db.query('SELECT name FROM stores WHERE store_id=?', [req.user.store_id]);
+    const [[store]] = await db.query('SELECT name FROM stores WHERE store_id=?', [
+      req.user.store_id,
+    ]);
     const name = req.user.store_name ?? store?.name ?? 'Toko';
     for (const transfer of await model.getOrderTransfers(ids)) {
       transfer.img_link = await transferLink(name, transfer);
@@ -311,37 +329,42 @@ const transactionsDetail = endpoint(async (req, db) => {
     itemsByOrder: phpMap(itemsByOrder),
     paymentsByOrder: phpMap(paymentsByOrder),
     transfersByOrder: phpMap(transfersByOrder),
-    notesByOrder: phpMap(notesByOrder)
+    notesByOrder: phpMap(notesByOrder),
   };
 });
+
 async function transferLink(name, row) {
   const base = env.uploadUrl + '/image/buktitf/';
   if (files.validFile(row.img)) {
     const target = files.paths('buktitf', name, row.date, row.img);
-    if (await fs.stat(target.file).then(() => true, () => false)) return files.datedFolder(base, name, row.date) + row.img;
-    if (await fs.stat(target.fallback).then(() => true, () => false)) return base + files.storeFolder(name) + '/' + row.img;
+    if (
+      await fs.stat(target.file).then(
+        () => true,
+        () => false
+      )
+    )
+      return files.datedFolder(base, name, row.date) + row.img;
+    if (
+      await fs.stat(target.fallback).then(
+        () => true,
+        () => false
+      )
+    )
+      return base + files.storeFolder(name) + '/' + row.img;
   }
   return base + 'errortf.png';
 }
-const omsetItem = endpoint(async req => {
-  const {
-    startDate,
-    endDate
-  } = getDateRange(req);
+
+const omsetItem = endpoint(async (req) => {
+  const { startDate, endDate } = getDateRange(req);
   return req.finance.getOmsetItemByIntervalDate(req.user.store_id, startDate, endDate);
 });
 const productUsed = endpoint(async (req, db) => {
-  const {
-    startDate,
-    endDate
-  } = getDateRange(req);
+  const { startDate, endDate } = getDateRange(req);
   return Product.getMaterialUsageByIntervalDate(req.user.store_id, startDate, endDate, db);
 });
 const statistics = endpoint(async (req, db) => {
-  const {
-      startDate,
-      endDate
-    } = getDateRange(req),
+  const { startDate, endDate } = getDateRange(req),
     store = req.user.store_id,
     model = req.report,
     users = await User.getUsersInitial(store, db);
@@ -349,44 +372,58 @@ const statistics = endpoint(async (req, db) => {
     pickupCounts = Object.create(null),
     settingCounts = Object.create(null),
     omsetPerUser = Object.create(null);
-  for (const [method, target] of [['getReceiverCounts', receiverCounts], ['getPickupCounts', pickupCounts], ['getSettingCounts', settingCounts]]) {
+  for (const [method, target] of [
+    ['getReceiverCounts', receiverCounts],
+    ['getPickupCounts', pickupCounts],
+    ['getSettingCounts', settingCounts],
+  ]) {
     for (const row of await model[method](store, startDate, endDate)) {
       if (users?.[row.user_id] != null) target[row.user_id] = Number(row.total);
     }
   }
-  for (const row of await model.getUserPayments(store, startDate, endDate)) omsetPerUser[row.user_id] = (omsetPerUser[row.user_id] || 0) + Number(row.nominal) / String(row.order_id).split(',').length;
+  for (const row of await model.getUserPayments(store, startDate, endDate))
+    omsetPerUser[row.user_id] =
+      (omsetPerUser[row.user_id] || 0) +
+      Number(row.nominal) / String(row.order_id).split(',').length;
   return {
     users,
     receiverCounts: phpMap(receiverCounts),
     pickupCounts: phpMap(pickupCounts),
     settingCounts: phpMap(settingCounts),
-    omsetPerUser: phpMap(omsetPerUser)
+    omsetPerUser: phpMap(omsetPerUser),
   };
 });
-const orderArchive = endpoint(async req => {
-  const {
-      startDate,
-      endDate
-    } = getDateRange(req),
+const orderArchive = endpoint(async (req) => {
+  const { startDate, endDate } = getDateRange(req),
     archive = await req.order.getOrderArchive(req.user.store_id, startDate, endDate),
     result = Object.create(null);
-  const fields = ['deleted_order_item_id', 'order_item_id', 'product_id', 'judul', 'finishing', 'finishing_names', 'size', 'quantity', 'unit', 'amount'];
+  const fields = [
+    'deleted_order_item_id',
+    'order_item_id',
+    'product_id',
+    'judul',
+    'finishing',
+    'finishing_names',
+    'size',
+    'quantity',
+    'unit',
+    'amount',
+  ];
   for (const row of archive) {
     const id = row.order_id ?? '';
-    if (!result[id]) result[id] = {
-      ...row,
-      items: []
-    };
-    if (row.deleted_order_item_id != null) result[id].items.push(Object.fromEntries(fields.map(field => [field, row[field]])));
+    if (!result[id])
+      result[id] = {
+        ...row,
+        items: [],
+      };
+    if (row.deleted_order_item_id != null)
+      result[id].items.push(Object.fromEntries(fields.map((field) => [field, row[field]])));
     for (const field of fields) delete result[id][field];
   }
   return phpMap(result);
 });
-const maklun = endpoint(async req => {
-  const {
-    startDate,
-    endDate
-  } = getDateRange(req);
+const maklun = endpoint(async (req) => {
+  const { startDate, endDate } = getDateRange(req);
   return new Maklun(req.report).getData(req.user.store_id, startDate, endDate);
 });
 module.exports = {
@@ -400,5 +437,5 @@ module.exports = {
   productUsed,
   statistics,
   orderArchive,
-  maklun
+  maklun,
 };

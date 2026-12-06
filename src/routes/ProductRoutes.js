@@ -6,11 +6,31 @@ const productController = require('../controllers/ProductController');
 const upload = multer();
 
 module.exports = {
-  search_order_products: { method: 'GET', middlewares: [protect], handler: productController.searchOrderProducts },
-  product_finishing_prices: { method: 'GET', middlewares: [protect], handler: productController.getProductFinishingPrices },
-  product_laser_conversions: { method: 'GET', middlewares: [protect], handler: productController.getProductLaserConversions },
-  product_variants: { method: 'GET', middlewares: [protect], handler: productController.getProductVariants },
-  product_bundles: { method: 'GET', middlewares: [protect], handler: productController.getProductBundles },
+  search_order_products: {
+    method: 'GET',
+    middlewares: [protect],
+    handler: productController.searchOrderProducts,
+  },
+  product_finishing_prices: {
+    method: 'GET',
+    middlewares: [protect],
+    handler: productController.getProductFinishingPrices,
+  },
+  product_laser_conversions: {
+    method: 'GET',
+    middlewares: [protect],
+    handler: productController.getProductLaserConversions,
+  },
+  product_variants: {
+    method: 'GET',
+    middlewares: [protect],
+    handler: productController.getProductVariants,
+  },
+  product_bundles: {
+    method: 'GET',
+    middlewares: [protect],
+    handler: productController.getProductBundles,
+  },
   products: { method: 'GET', middlewares: [protect], handler: productController.index },
   products_by_category: {
     method: 'GET',

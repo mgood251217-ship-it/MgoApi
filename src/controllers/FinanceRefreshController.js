@@ -2,11 +2,17 @@
 async function refreshFinance(model, store, date) {
   const payments = await model.getPaymentsForFinance(date + ' 00:00:00', date + ' 23:59:59');
   const ids = new Map();
-  for (const payment of payments) for (const value of String(payment.order_id).split(',')) {
-    const id = value.trim();
-    if (id !== '') ids.set(id, parseInt(id, 10) || 0);
-  }
-  const lookup = new Map((await model.getOrderSystemsByIds(store, [...ids.values()])).map(order => [String(order.order_id), order.system]));
+  for (const payment of payments)
+    for (const value of String(payment.order_id).split(',')) {
+      const id = value.trim();
+      if (id !== '') ids.set(id, parseInt(id, 10) || 0);
+    }
+  const lookup = new Map(
+    (await model.getOrderSystemsByIds(store, [...ids.values()])).map((order) => [
+      String(order.order_id),
+      order.system,
+    ])
+  );
   let offline = 0,
     online = 0,
     cash = 0,
@@ -18,13 +24,17 @@ async function refreshFinance(model, store, date) {
     for (const raw of orders) {
       const system = lookup.get(raw.trim());
       if (system === undefined) continue;
-      if (system === 'OFFLINE') offline += perOrder;else online += perOrder;
-      if (payment.payment_method === 'CASH') cash += perOrder;else transfer += perOrder;
+      if (system === 'OFFLINE') offline += perOrder;
+      else online += perOrder;
+      if (payment.payment_method === 'CASH') cash += perOrder;
+      else transfer += perOrder;
     }
   }
   const previous = new Date(date + 'T00:00:00Z');
   previous.setUTCDate(previous.getUTCDate() - 1);
-  const balance = Number(await model.getFinanceBalanceByDate(store, previous.toISOString().slice(0, 10)));
+  const balance = Number(
+    await model.getFinanceBalanceByDate(store, previous.toISOString().slice(0, 10))
+  );
   await model.saveAutomaticIncome(store, 'INPUT SALDO OTOMATIS ' + date, balance, date);
   const income = Number(await model.getOtherIncomeTotal(store, date));
   const expenditure = Number(await model.getExpenditureTotal(store, date));
@@ -35,12 +45,13 @@ async function refreshFinance(model, store, date) {
     saldo: balance + cash + income - expenditure,
     transfer,
     expenditure,
-    date
+    date,
   });
   return {
-    success: true
+    success: true,
   };
 }
+
 module.exports = {
-  refreshFinance
+  refreshFinance,
 };

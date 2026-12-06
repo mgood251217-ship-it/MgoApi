@@ -6,7 +6,10 @@ async function getStoreById(id) {
 }
 
 async function getStoreForMaklun(id) {
-  const [rows] = await db.query('SELECT store_id, name FROM stores WHERE NOT store_id = ? ORDER BY name', [id]);
+  const [rows] = await db.query(
+    'SELECT store_id, name FROM stores WHERE NOT store_id = ? ORDER BY name',
+    [id]
+  );
   return rows;
 }
 
@@ -28,12 +31,10 @@ async function createMachine(data) {
 }
 
 async function updateMachine(data) {
-  const [result] = await db.query('UPDATE machine SET name = ?, type = ? WHERE machine_id = ? AND store_id = ?', [
-    data.name,
-    data.type,
-    data.machine_id,
-    data.store_id,
-  ]);
+  const [result] = await db.query(
+    'UPDATE machine SET name = ?, type = ? WHERE machine_id = ? AND store_id = ?',
+    [data.name, data.type, data.machine_id, data.store_id]
+  );
   return result.affectedRows > 0;
 }
 

@@ -12,7 +12,12 @@ function integer(value) {
 async function create(data) {
   await db.query(
     'INSERT INTO user_setting (user_id, mode, preview_print, customer_limit) VALUES (?, ?, ?, ?)',
-    [data.user_id, data.mode == null ? null : integer(data.mode), data.preview_print == null ? null : integer(data.preview_print), data.customer_limit == null ? null : integer(data.customer_limit)]
+    [
+      data.user_id,
+      data.mode == null ? null : integer(data.mode),
+      data.preview_print == null ? null : integer(data.preview_print),
+      data.customer_limit == null ? null : integer(data.customer_limit),
+    ]
   );
   return true;
 }
@@ -24,7 +29,10 @@ async function updateOneValue(id, column, value) {
     return '';
   }
 
-  await db.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [integer(value), id]);
+  await db.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [
+    integer(value),
+    id,
+  ]);
   return true;
 }
 

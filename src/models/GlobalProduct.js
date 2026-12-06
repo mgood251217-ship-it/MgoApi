@@ -16,10 +16,13 @@ async function pricesForProducts(productIds, storeId) {
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'global_products' AND COLUMN_NAME = 'failed_price'`);
   const failedPrice = Number(failure.total) === 1 ? 'g.failed_price' : '0';
   const marks = ids.map(() => '?').join(',');
-  const [rows] = await db.query(`SELECT p.product_id,
+  const [rows] = await db.query(
+    `SELECT p.product_id,
       g.maklun_price AS reasonable_price, ${failedPrice} AS failed_price
     FROM products p JOIN global_products g ON g.id = p.global_product_id
-    WHERE p.store_id = ? AND p.product_id IN (${marks})`, [storeId, ...ids]);
+    WHERE p.store_id = ? AND p.product_id IN (${marks})`,
+    [storeId, ...ids]
+  );
   return rows;
 }
 

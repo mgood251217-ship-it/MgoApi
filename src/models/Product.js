@@ -9,21 +9,43 @@ async function writeCatalog(table, key, data, updating) {
     await connection.beginTransaction();
     const id = table === 'products' ? data.id : data.finishing_id;
     if (updating) {
-      const [[row]] = await connection.query(`SELECT ${key} FROM ${table} WHERE ${key}=? AND store_id=? FOR UPDATE`, [id, data.store_id]);
-      if (!row) { await connection.rollback(); return false; }
-      await connection.query(`UPDATE ${table} SET category_id=?,name=?,price=?,unit_type=? WHERE ${key}=? AND store_id=?`, [data.category_id, data.name, data.price, data.unit, id, data.store_id]);
+      const [[row]] = await connection.query(
+        `SELECT ${key} FROM ${table} WHERE ${key}=? AND store_id=? FOR UPDATE`,
+        [id, data.store_id]
+      );
+      if (!row) {
+        await connection.rollback();
+        return false;
+      }
+      await connection.query(
+        `UPDATE ${table} SET category_id=?,name=?,price=?,unit_type=? WHERE ${key}=? AND store_id=?`,
+        [data.category_id, data.name, data.price, data.unit, id, data.store_id]
+      );
       await saveStockTracking(connection, new Schema(connection), table, id, data);
     } else {
-      const [result] = await connection.query(`INSERT INTO ${table} (store_id,category_id,name,price,unit_type) VALUES (?,?,?,?,?)`, [data.store_id, data.category_id, data.name, data.price, data.unit]);
+      const [result] = await connection.query(
+        `INSERT INTO ${table} (store_id,category_id,name,price,unit_type) VALUES (?,?,?,?,?)`,
+        [data.store_id, data.category_id, data.name, data.price, data.unit]
+      );
       await saveStockTracking(connection, new Schema(connection), table, result.insertId, data);
     }
-    await connection.commit(); return true;
-  } catch (e) { await connection.rollback(); throw e; } finally { connection.release(); }
+    await connection.commit();
+    return true;
+  } catch (e) {
+    await connection.rollback();
+    throw e;
+  } finally {
+    connection.release();
+  }
 }
-const createProduct = data => writeCatalog('products', 'product_id', data, false);
-const createFinishing = data => writeCatalog('finishings', 'finishing_id', data, false);
-const updateProduct = data => writeCatalog('products', 'product_id', data, true);
-const updateFinishing = data => writeCatalog('finishings', 'finishing_id', data, true);
+
+const createProduct = (data) => writeCatalog('products', 'product_id', data, false);
+
+const createFinishing = (data) => writeCatalog('finishings', 'finishing_id', data, false);
+
+const updateProduct = (data) => writeCatalog('products', 'product_id', data, true);
+
+const updateFinishing = (data) => writeCatalog('finishings', 'finishing_id', data, true);
 
 async function getProductByStoreId(storeId) {
   const [rows] = await db.query(
@@ -75,12 +97,18 @@ async function getCategoryByStoreId(storeId) {
 }
 
 async function getProductByCategoryId(categoryId, storeId) {
-  const [rows] = await db.query('SELECT * FROM products WHERE category_id = ? AND store_id = ?', [categoryId, storeId]);
+  const [rows] = await db.query('SELECT * FROM products WHERE category_id = ? AND store_id = ?', [
+    categoryId,
+    storeId,
+  ]);
   return rows;
 }
 
 async function getFinishingByCategoryId(categoryId, storeId) {
-  const [rows] = await db.query('SELECT * FROM finishings WHERE category_id = ? AND store_id = ?', [categoryId, storeId]);
+  const [rows] = await db.query('SELECT * FROM finishings WHERE category_id = ? AND store_id = ?', [
+    categoryId,
+    storeId,
+  ]);
   return rows;
 }
 
@@ -104,12 +132,17 @@ async function getOneValue(id, column) {
 }
 
 async function deleteProductById(data) {
-  const [result] = await db.query('DELETE FROM products WHERE product_id = ? AND store_id = ? LIMIT 1', [data.id, data.store_id]);
+  const [result] = await db.query(
+    'DELETE FROM products WHERE product_id = ? AND store_id = ? LIMIT 1',
+    [data.id, data.store_id]
+  );
   return result.affectedRows > 0;
 }
 
 async function getMaterialUsageByIntervalDate(storeId, startDate, endDate, connection = db) {
-  const tracked = await new Schema(connection).has('products', 'track_stock') ? 'p.track_stock=1' : "p.unit_type<>'~'";
+  const tracked = (await new Schema(connection).has('products', 'track_stock'))
+    ? 'p.track_stock=1'
+    : "p.unit_type<>'~'";
   const [rows] = await connection.query(
     `SELECT
         p.product_id,
@@ -145,27 +178,39 @@ async function getProductByPlaceholders(ids) {
     return [];
   }
 
-  const [rows] = await db.query('SELECT product_id, name FROM products WHERE product_id IN (?)', [ids]);
+  const [rows] = await db.query('SELECT product_id, name FROM products WHERE product_id IN (?)', [
+    ids,
+  ]);
   return rows;
 }
 
 async function updateStock(id, quantity, storeId) {
-  const [result] = await db.query('UPDATE products SET stock = ? WHERE product_id = ? AND store_id = ?', [quantity, id, storeId]);
+  const [result] = await db.query(
+    'UPDATE products SET stock = ? WHERE product_id = ? AND store_id = ?',
+    [quantity, id, storeId]
+  );
   return result.affectedRows > 0;
 }
 
 async function updateStockFinishing(id, quantity, storeId) {
-  const [result] = await db.query('UPDATE finishings SET stock = ? WHERE finishing_id = ? AND store_id = ?', [quantity, id, storeId]);
+  const [result] = await db.query(
+    'UPDATE finishings SET stock = ? WHERE finishing_id = ? AND store_id = ?',
+    [quantity, id, storeId]
+  );
   return result.affectedRows > 0;
 }
 
 async function getStockByProductId(productId) {
-  const [rows] = await db.query('SELECT stock FROM products WHERE product_id = ? LIMIT 1', [productId]);
+  const [rows] = await db.query('SELECT stock FROM products WHERE product_id = ? LIMIT 1', [
+    productId,
+  ]);
   return rows[0] ? Number(rows[0].stock) : 0;
 }
 
 async function getFinishingStockByProductId(finishingId) {
-  const [rows] = await db.query('SELECT stock FROM finishings WHERE finishing_id = ? LIMIT 1', [finishingId]);
+  const [rows] = await db.query('SELECT stock FROM finishings WHERE finishing_id = ? LIMIT 1', [
+    finishingId,
+  ]);
   return rows[0] ? Number(rows[0].stock) : 0;
 }
 
@@ -178,10 +223,10 @@ async function reduceStock(quantity, productId) {
 }
 
 async function reduceFinishingStock(quantity, finishingId) {
-  const [result] = await db.query('UPDATE finishings SET stock = stock - ? WHERE finishing_id = ?', [
-    quantity,
-    finishingId,
-  ]);
+  const [result] = await db.query(
+    'UPDATE finishings SET stock = stock - ? WHERE finishing_id = ?',
+    [quantity, finishingId]
+  );
   return result.affectedRows > 0;
 }
 
@@ -194,10 +239,10 @@ async function addStock(quantity, productId) {
 }
 
 async function addFinishingStock(quantity, finishingId) {
-  const [result] = await db.query('UPDATE finishings SET stock = stock + ? WHERE finishing_id = ?', [
-    quantity,
-    finishingId,
-  ]);
+  const [result] = await db.query(
+    'UPDATE finishings SET stock = stock + ? WHERE finishing_id = ?',
+    [quantity, finishingId]
+  );
   return result.affectedRows > 0;
 }
 
@@ -205,20 +250,43 @@ function productSearch(storeId, search, withVariants) {
   const words = String(search).trim().split(/\s+/u).filter(Boolean);
   if (!words.length) return ['1=1', []];
   const names = words.map(() => 'p.name LIKE ?').join(' AND ');
-  const values = words.map(word => '%' + word + '%');
+  const values = words.map((word) => '%' + word + '%');
   if (!withVariants) return ['(' + names + ')', values];
-  const variants = words.map(() => "(p.name LIKE ? OR LOWER(JSON_UNQUOTE(JSON_EXTRACT(v.options_json,'$.*'))) LIKE LOWER(?))").join(' AND ');
-  return [`((${names}) OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id=p.product_id AND v.store_id=? AND ${variants}))`, [...values, storeId, ...values.flatMap(value => [value, value])]];
+  const variants = words
+    .map(
+      () =>
+        "(p.name LIKE ? OR LOWER(JSON_UNQUOTE(JSON_EXTRACT(v.options_json,'$.*'))) LIKE LOWER(?))"
+    )
+    .join(' AND ');
+  return [
+    `((${names}) OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id=p.product_id AND v.store_id=? AND ${variants}))`,
+    [...values, storeId, ...values.flatMap((value) => [value, value])],
+  ];
 }
+
 async function countProducts(storeId, search, categoryId = 0, withVariants = false) {
   const [filter, params] = productSearch(storeId, search, withVariants);
-  const [[row]] = await db.query(`SELECT COUNT(*) AS total FROM products p WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?)`, [storeId, ...params, categoryId, categoryId]);
+  const [[row]] = await db.query(
+    `SELECT COUNT(*) AS total FROM products p WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?)`,
+    [storeId, ...params, categoryId, categoryId]
+  );
   return Number(row?.total || 0);
 }
-async function getProductByPagination(storeId, page, search, limit, categoryId = 0, withVariants = false) {
+
+async function getProductByPagination(
+  storeId,
+  page,
+  search,
+  limit,
+  categoryId = 0,
+  withVariants = false
+) {
   const [filter, params] = productSearch(storeId, search, withVariants);
-  const [rows] = await db.query(`SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON p.category_id=c.category_id AND c.store_id=?
-    WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?) ORDER BY p.product_id DESC LIMIT ? OFFSET ?`, [storeId, storeId, ...params, categoryId, categoryId, limit, (page - 1) * limit]);
+  const [rows] = await db.query(
+    `SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON p.category_id=c.category_id AND c.store_id=?
+    WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?) ORDER BY p.product_id DESC LIMIT ? OFFSET ?`,
+    [storeId, storeId, ...params, categoryId, categoryId, limit, (page - 1) * limit]
+  );
   return rows;
 }
 

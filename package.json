@@ -21,7 +21,9 @@
     "test:help-tutorials": "node tests/help-tutorials.integration.cjs",
     "test:dataset": "node tests/dataset.integration.cjs",
     "test:auth": "node tests/auth.integration.cjs",
-    "test:notifications": "node tests/notifications.integration.cjs"
+    "test:notifications": "node tests/notifications.integration.cjs",
+    "format": "prettier --write \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\"",
+    "format:check": "prettier --check \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -36,6 +38,7 @@
     "sharp": "^0.33.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4"
+    "nodemon": "^3.1.4",
+    "prettier": "3.7.4"
   }
 }

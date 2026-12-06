@@ -16,7 +16,10 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
     throw new Error('Ukuran gambar maksimal 2 MB.');
   }
 
-  const ext = path.extname(file.originalname || '').slice(1).toLowerCase();
+  const ext = path
+    .extname(file.originalname || '')
+    .slice(1)
+    .toLowerCase();
 
   if (!ALLOWED_EXT.includes(ext)) {
     throw new Error('Format file tidak valid');

@@ -18,7 +18,10 @@ async function createActivity(data) {
 }
 
 async function updateActivity(data) {
-  const [result] = await db.query('UPDATE activity SET done = ? WHERE activity_id = ?', [data.done, data.id]);
+  const [result] = await db.query('UPDATE activity SET done = ? WHERE activity_id = ?', [
+    data.done,
+    data.id,
+  ]);
   return result.affectedRows > 0;
 }
 

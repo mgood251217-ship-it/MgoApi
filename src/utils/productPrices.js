@@ -9,4 +9,5 @@ function productPriceValues(data) {
   }
   return result;
 }
+
 module.exports = { productPriceValues };

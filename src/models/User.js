@@ -8,8 +8,13 @@ async function hasProductionSections(schema = new Schema(db)) {
 }
 
 async function getProductionSettings(id, storeId, schema = new Schema(db)) {
-  const field = await hasProductionSections(schema) ? 'production_sections' : 'NULL AS production_sections';
-  const [[row]] = await db.query(`SELECT user_id,role,picture,${field} FROM users WHERE user_id=? AND store_id=? AND is_deleted=0`, [id, storeId]);
+  const field = (await hasProductionSections(schema))
+    ? 'production_sections'
+    : 'NULL AS production_sections';
+  const [[row]] = await db.query(
+    `SELECT user_id,role,picture,${field} FROM users WHERE user_id=? AND store_id=? AND is_deleted=0`,
+    [id, storeId]
+  );
   return row || null;
 }
 
@@ -17,12 +22,17 @@ async function updateUser(data, schema = new Schema(db)) {
   const fields = ['name=?', 'username=?', 'role=?', 'initial=?', 'picture=?'];
   const values = [data.name, data.username, data.role, data.initial, data.picture];
   if (data.password && data.password !== '0') {
-    fields.push('password=?'); values.push(await hashPassword(data.password));
+    fields.push('password=?');
+    values.push(await hashPassword(data.password));
   }
-  if (data.production_sections != null && await hasProductionSections(schema)) {
-    fields.push('production_sections=?'); values.push(data.production_sections);
+  if (data.production_sections != null && (await hasProductionSections(schema))) {
+    fields.push('production_sections=?');
+    values.push(data.production_sections);
   }
-  const [result] = await db.query(`UPDATE users SET ${fields.join(',')} WHERE user_id=? AND store_id=? AND is_deleted=0`, [...values, data.id, data.store_id]);
+  const [result] = await db.query(
+    `UPDATE users SET ${fields.join(',')} WHERE user_id=? AND store_id=? AND is_deleted=0`,
+    [...values, data.id, data.store_id]
+  );
   return result.affectedRows > 0;
 }
 
@@ -52,8 +62,13 @@ async function getOneValue(id, column) {
 }
 
 async function getUsersByStoreId(storeId, schema = new Schema(db)) {
-  const field = await hasProductionSections(schema) ? 'production_sections' : 'NULL AS production_sections';
-  const [rows] = await db.query(`SELECT user_id,name,username,role,initial,picture,store_id,${field} FROM users WHERE store_id=? AND is_deleted=0`, [storeId]);
+  const field = (await hasProductionSections(schema))
+    ? 'production_sections'
+    : 'NULL AS production_sections';
+  const [rows] = await db.query(
+    `SELECT user_id,name,username,role,initial,picture,store_id,${field} FROM users WHERE store_id=? AND is_deleted=0`,
+    [storeId]
+  );
   return rows;
 }
 
@@ -74,10 +89,9 @@ async function getUserAuthData(username) {
 }
 
 async function checkUser(username) {
-  const [rows] = await db.query(
-    'SELECT 1 FROM users WHERE username = ? AND is_deleted = 0',
-    [username]
-  );
+  const [rows] = await db.query('SELECT 1 FROM users WHERE username = ? AND is_deleted = 0', [
+    username,
+  ]);
   return rows.length > 0;
 }
 
@@ -90,10 +104,10 @@ async function checkValidOperator(userId, storeId) {
 }
 
 async function checkDuplicateUser(data) {
-  const [rows] = await db.query(
-    'SELECT 1 FROM users WHERE username = ? AND user_id != ?',
-    [data.username, data.id]
-  );
+  const [rows] = await db.query('SELECT 1 FROM users WHERE username = ? AND user_id != ?', [
+    data.username,
+    data.id,
+  ]);
   return rows.length > 0;
 }
 

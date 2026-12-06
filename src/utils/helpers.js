@@ -27,8 +27,18 @@ function titleCase(teks) {
 }
 
 const BULAN_ID = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
 ];
 
 function formatTanggalId(tanggal) {
@@ -60,7 +70,11 @@ function hitungDeadline(deadlineStr) {
   }
 
   const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const deadlineDateOnly = new Date(deadline.getFullYear(), deadline.getMonth(), deadline.getDate());
+  const deadlineDateOnly = new Date(
+    deadline.getFullYear(),
+    deadline.getMonth(),
+    deadline.getDate()
+  );
   const diffDays = Math.round((deadlineDateOnly - todayDateOnly) / (1000 * 60 * 60 * 24));
 
   const jam = deadline.getHours();

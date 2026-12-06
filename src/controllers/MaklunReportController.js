@@ -1,43 +1,70 @@
 const Tier = require('./ProductPriceTierController');
-const {
-  productUnitType,
-  finishingUsesLegacyLength
-} = require('../utils/productStock');
+const { productUnitType, finishingUsesLegacyLength } = require('../utils/productStock');
+
 class MaklunReportController {
   constructor(model) {
     this.model = model;
   }
+
   async getData(store, start, end) {
     const maklunIn = await this.model.getMaklunIn(store, start, end),
       maklunOut = await this.model.getMaklunOut(store, start, end);
-    const ids = [...new Set([...maklunIn, ...maklunOut].flatMap(row => String(row.finishing || '').split(',').map(id => id.trim()).filter(id => /^\d+$/.test(id))))];
-    const names = new Map((await this.model.getMaklunFinishingNames(ids)).map(row => [String(row.finishing_id), row.name]));
-    const prices = new Map((await this.model.getMaklunFinishingPrices(ids)).map(row => [String(row.finishing_id), row]));
+    const ids = [
+      ...new Set(
+        [...maklunIn, ...maklunOut].flatMap((row) =>
+          String(row.finishing || '')
+            .split(',')
+            .map((id) => id.trim())
+            .filter((id) => /^\d+$/.test(id))
+        )
+      ),
+    ];
+    const names = new Map(
+      (await this.model.getMaklunFinishingNames(ids)).map((row) => [
+        String(row.finishing_id),
+        row.name,
+      ])
+    );
+    const prices = new Map(
+      (await this.model.getMaklunFinishingPrices(ids)).map((row) => [String(row.finishing_id), row])
+    );
     this.process(maklunIn, names, prices);
     this.process(maklunOut, names, prices);
     return {
       maklunIn,
-      maklunOut
+      maklunOut,
     };
   }
+
   finishingPrice(finishing, size) {
     const price = Number(finishing.reasonable_price),
       unit = productUnitType(finishing);
     if (['PCS', '~'].includes(unit)) return price;
-    if (finishingUsesLegacyLength({
-      ...finishing,
-      unit_type: String(finishing.unit_type || '').trim().toUpperCase()
-    }, size)) return price * parseFloat(size);
+    if (
+      finishingUsesLegacyLength(
+        {
+          ...finishing,
+          unit_type: String(finishing.unit_type || '')
+            .trim()
+            .toUpperCase(),
+        },
+        size
+      )
+    )
+      return price * parseFloat(size);
     const match = String(size).match(/^([\d.]+)[xX]([\d.]+)$/);
-    return ['M2', 'CM2'].includes(unit) && match ? price * parseFloat(match[1]) * parseFloat(match[2]) : 0;
+    return ['M2', 'CM2'].includes(unit) && match
+      ? price * parseFloat(match[1]) * parseFloat(match[2])
+      : 0;
   }
+
   process(rows, names, prices) {
     const extra = {
       XL: 10000,
       '2XL': 20000,
       '3XL': 30000,
       '4XL': 40000,
-      '5XL': 50000
+      '5XL': 50000,
     };
     for (const row of rows) {
       row.variant = null;
@@ -47,10 +74,16 @@ class MaklunReportController {
           options = JSON.parse(row.variant_options_json || '');
         } catch {}
         const values = options && typeof options === 'object' ? Object.values(options) : [];
-        const label = values.length && values.every(value => ['string', 'number', 'boolean'].includes(typeof value)) ? values.map(value => typeof value === 'boolean' ? value ? '1' : '' : value).join(' / ') : 'Varian tidak tersedia (#' + Number(row.product_variant_id) + ')';
+        const label =
+          values.length &&
+          values.every((value) => ['string', 'number', 'boolean'].includes(typeof value))
+            ? values
+                .map((value) => (typeof value === 'boolean' ? (value ? '1' : '') : value))
+                .join(' / ')
+            : 'Varian tidak tersedia (#' + Number(row.product_variant_id) + ')';
         row.variant = {
           id: Number(row.product_variant_id),
-          label
+          label,
         };
       }
       delete row.variant_options_json;
@@ -58,23 +91,37 @@ class MaklunReportController {
         labels = [];
       let finishing = 0,
         price = 0;
-      for (const id of String(row.finishing || '').split(',').map(id => id.trim())) {
+      for (const id of String(row.finishing || '')
+        .split(',')
+        .map((id) => id.trim())) {
         if (names.has(id)) labels.push(names.get(id));
-        if (prices.has(id)) finishing += standalone ? this.finishingPrice(prices.get(id), row.size || '') : Number(prices.get(id).reasonable_price);
+        if (prices.has(id))
+          finishing += standalone
+            ? this.finishingPrice(prices.get(id), row.size || '')
+            : Number(prices.get(id).reasonable_price);
       }
       row.finishing_names = labels.length ? labels.join(', ') : '-';
-      if (standalone) price = finishing;else if (Number(row.product_id)) {
+      if (standalone) price = finishing;
+      else if (Number(row.product_id)) {
         const unit = productUnitType(row),
           category = row.category || '',
           name = row.product_name || '',
           size = row.size || '',
           base = Number(row.reasonable_price || 0) + finishing;
-        if (unit === 'MENIT') price = base * Tier.timeFromSize(size);else if (unit === 'KG') price = base * Tier.weightFromSize(size);else if (['M2', 'CM2'].includes(unit)) {
+        if (unit === 'MENIT') price = base * Tier.timeFromSize(size);
+        else if (unit === 'KG') price = base * Tier.weightFromSize(size);
+        else if (['M2', 'CM2'].includes(unit)) {
           const m = size.match(/^([\d.]+)[xX]([\d.]+)$/);
-          if (m) price = parseFloat(m[1]) * (unit === 'M2' && ['DTF', 'DTF UV'].includes(category) ? 1 : parseFloat(m[2])) * base;
+          if (m)
+            price =
+              parseFloat(m[1]) *
+              (unit === 'M2' && ['DTF', 'DTF UV'].includes(category) ? 1 : parseFloat(m[2])) *
+              base;
         } else if (unit === 'PCS') {
           price = base;
-          if (['TEKSTIL', 'PAKAIAN', 'JERSEY'].includes(category)) price += Object.hasOwn(extra, size) ? extra[size] : 0;else if (category === 'SUBLIM' && name.includes('BAHAN')) {
+          if (['TEKSTIL', 'PAKAIAN', 'JERSEY'].includes(category))
+            price += Object.hasOwn(extra, size) ? extra[size] : 0;
+          else if (category === 'SUBLIM' && name.includes('BAHAN')) {
             const first = size.split(' ')[0];
             if (first.trim() !== '' && Number.isFinite(Number(first))) price *= Number(first);
           }
@@ -89,4 +136,5 @@ class MaklunReportController {
     }
   }
 }
+
 module.exports = MaklunReportController;

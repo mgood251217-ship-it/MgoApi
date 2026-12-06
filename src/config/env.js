@@ -27,17 +27,27 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
 
-  allowedOrigins: [...new Set([
-    ...(process.env.ALLOWED_ORIGINS || 'http://localhost:51730,http://localhost:5173,https://mgood.my.id').split(',').map(value => value.trim()).filter(Boolean),
-    'http://tauri.localhost',
-    'https://tauri.localhost',
-    'tauri://localhost',
-  ])],
+  allowedOrigins: [
+    ...new Set([
+      ...(
+        process.env.ALLOWED_ORIGINS ||
+        'http://localhost:51730,http://localhost:5173,https://mgood.my.id'
+      )
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean),
+      'http://tauri.localhost',
+      'https://tauri.localhost',
+      'tauri://localhost',
+    ]),
+  ],
 
   baseUrl: process.env.BASE_URL || '',
   uploadUrl: (process.env.BASE_URL_UPLOAD || '').trim().replace(/\/+$/, ''),
   appVersionFile: process.env.APP_VERSION_FILE || '',
-  authStatePath: process.env.AUTH_STATE_PATH || path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
+  authStatePath:
+    process.env.AUTH_STATE_PATH ||
+    path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
   trustProxy: process.env.TRUST_PROXY || false,
   ably: {
     key: (process.env.ABLY_API_KEY || '').trim(),
@@ -57,8 +67,7 @@ module.exports = {
     maxAge: Number(process.env.PHP_SESSION_MAX_AGE || 1440),
   },
 
-  localHosts: (
-    process.env.LOCAL_HOSTS ||
-    'localhost,192.168.100.110,127.0.0.1,::1'
-  ).split(',').map(value => value.trim()),
+  localHosts: (process.env.LOCAL_HOSTS || 'localhost,192.168.100.110,127.0.0.1,::1')
+    .split(',')
+    .map((value) => value.trim()),
 };

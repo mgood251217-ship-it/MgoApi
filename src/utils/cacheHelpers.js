@@ -112,18 +112,46 @@ function updateOrderTrigger(storeId, orderId) {
     return data;
   });
 }
-function getStoreDataset(storeId) {
-  const store = storeKey(storeId),
-    data = readJsonSafe(path.join(datasetDir, `store_${store}.json`));
-  const orderFile = path.join(ordersDir, `store_${store}.json`);
-  if (fs.existsSync(orderFile)) data.order_trigger = readJsonSafe(orderFile);
-  return data;
+async function readDatasetFile(file) {
+  try {
+    const value = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+    return value && typeof value === 'object' ? value : [];
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'EISDIR'].includes(error.code) || error instanceof SyntaxError) return [];
+    throw error;
+  }
 }
-function sendMgoNotificationHeaders(res, storeId) {
+async function getStoreDataset(storeId) {
+  const store = storeKey(storeId),
+    datasetFile = path.join(datasetDir, `store_${store}.json`),
+    orderFile = path.join(ordersDir, `store_${store}.json`);
+  // Penulis PHP memakai flock dan menulis langsung; baca dengan LOCK_SH selama transisi.
+  if (process.env.PHP_CACHE_HELPER) {
+    const code = `function readCache($path) { if (!is_file($path) || !is_readable($path)) return []; $file=@fopen($path,'r'); if (!$file) return []; try { if (!flock($file,LOCK_SH)) return []; $data=json_decode(stream_get_contents($file),true); return is_array($data)?$data:[]; } finally { flock($file,LOCK_UN); fclose($file); } } $data=readCache($argv[1]); $orders=readCache($argv[2]); if($orders)$data['order_trigger']=$orders; echo json_encode($data,JSON_THROW_ON_ERROR);`;
+    const exec = require('util').promisify(require('child_process').execFile);
+    const result = await exec(process.env.PHP_BINARY || 'php', ['-r', code, '--', datasetFile, orderFile], {
+      windowsHide: true,
+      timeout: 10000,
+      maxBuffer: 8 * 1024 * 1024
+    });
+    return JSON.parse(result.stdout);
+  }
+  const [dataset, orders] = await Promise.all([readDatasetFile(datasetFile), readDatasetFile(orderFile)]);
+  let data = dataset;
+  if (Object.keys(orders).length) {
+    data = {
+      ...data,
+      order_trigger: orders
+    };
+  }
+  return Object.keys(data).length ? data : [];
+}
+function sendMgoNotificationHeaders(res, storeId, dataset = null) {
   if (res.headersSent || !storeId) return;
-  const data = readJsonSafe(path.join(datasetDir, `store_${storeKey(storeId)}.json`));
+  const data = dataset ?? readJsonSafe(path.join(datasetDir, `store_${storeKey(storeId)}.json`));
   res.set('X-MGO-Store-ID', String(storeId));
-  res.set('X-MGO-Notifications-Version', String(Math.max(0, Number(data.notifications_updated_at) || 0)));
+  const value = typeof data.notifications_updated_at === 'boolean' ? Number(data.notifications_updated_at) : parseFloat(data.notifications_updated_at);
+  res.set('X-MGO-Notifications-Version', String(Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0));
 }
 module.exports = {
   updateStoreCache,

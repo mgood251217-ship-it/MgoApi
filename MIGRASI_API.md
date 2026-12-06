@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Stok Opname sudah lulus 12 perbandingan terarah pada seluruh 9 action. Location sudah lulus 5 perbandingan terarah untuk 2 action. Help dan Tutorial selesai dengan 6 perbandingan terarah PHP-Express pada 3 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Stok Opname sudah lulus 12 perbandingan terarah pada seluruh 9 action. Location sudah lulus 5 perbandingan terarah untuk 2 action. Help dan Tutorial selesai dengan 6 perbandingan terarah PHP-Express pada 3 action. Dataset lulus 7 perbandingan terarah untuk endpoint pembaruan cache. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -35,7 +35,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 13. Notification | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
 | [x] | 14. Help: implementasi dan uji terarah | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
 | [x] | 15. Tutorial: implementasi dan uji terarah | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
-| [ ] | 16. Dataset | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
+| [x] | 16. Dataset: implementasi dan uji terarah | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
@@ -68,7 +68,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `check_update_dataset` | `checkUpdate` | auth | Ada; belum diverifikasi |
+| [x] | `check_update_dataset` | `checkUpdate` | auth | Lulus uji terarah PHP-Express |
 
 ### UserController — 3 action
 
@@ -484,6 +484,18 @@ Help menyediakan create_help dan helps dengan controller/model sendiri. Tutorial
 
 Tidak ada perubahan MgoApp, polling/cache baru atau migrasi skema production. Pengujian menggunakan database dan folder upload sementara; db_lokal/production tidak diubah. Tidak menjalankan ulang regresi seluruh modul lain. Pembersihan gambar setelah insert gagal merupakan perbaikan yang disengaja terhadap PHP.
 
+## Hasil modul Dataset
+
+check_update_dataset menerima autentikasi cookie/sesi PHP dan JWT, membaca dataset/trigger dari cabang sesi, dan mempertahankan pesan success serta format respons aplikasi lama.
+
+- [x] Pembacaan file native asinkron dan paralel, tanpa cache memori permanen atau query database tambahan selain autentikasi. File hilang, JSON rusak, nilai bukan objek/array atau file tidak terbaca menghasilkan array kosong seperti PHP.
+- [x] order_trigger hanya ditambahkan jika berisi data. File order kosong tidak menambah key kosong dan tidak menimpa trigger yang sudah tersimpan pada dataset. Header X-MGO-Store-ID dan versi notifikasi memakai hasil pembacaan yang sama, tanpa membaca dataset lagi.
+- [x] Penulis Node tetap memakai file sementara dan rename, versi per modul meningkat, dan trigger order memakai tanggal Jakarta. Jika PHP_CACHE_HELPER aktif selama penulisan campuran PHP/Node, pembacaan Dataset memakai proses PHP asinkron dengan LOCK_SH. Jalur native tidak memanggil PHP.
+- [x] npm run test:dataset: 7 perbandingan terarah PHP-Express atas body/status dan header: file hilang, dataset normal dengan trigger, trigger kosong, JSON rusak pada masing-masing file, nilai bukan objek, serta bridge shared lock PHP. Tambahan assertion memeriksa versi monoton, trigger baru, autentikasi dan penolakan sesi toko lama.
+- [ ] Uji pembaruan cache otomatis dari MgoApp terpasang di staging.
+
+Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menutup tahap Notification/Auth yang masih terbuka.
+
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, dan Tutorial selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, dan Dataset selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

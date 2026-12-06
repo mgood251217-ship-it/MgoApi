@@ -17,7 +17,8 @@
     "test:failures": "node tests/failures.integration.cjs",
     "test:global-stocks": "node tests/global-stocks.integration.cjs",
     "test:locations": "node tests/locations.integration.cjs",
-    "test:help-tutorials": "node tests/help-tutorials.integration.cjs"
+    "test:help-tutorials": "node tests/help-tutorials.integration.cjs",
+    "test:dataset": "node tests/dataset.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

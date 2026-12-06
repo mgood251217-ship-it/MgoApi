@@ -1,4 +1,4 @@
-const { protect } = require('../middleware/AuthMiddleware');
+const { protect } = require('../middleware/ApiAuthMiddleware');
 const datasetController = require('../controllers/DatasetController');
 
 module.exports = {

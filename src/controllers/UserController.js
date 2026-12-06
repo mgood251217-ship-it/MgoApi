@@ -3,7 +3,6 @@ const fs = require('fs/promises');
 const db = require('../config/db');
 const Schema = require('../models/Schema');
 const asyncHandler = require('../middleware/asyncHandler');
-const { success, error } = require('../utils/response');
 const { compressImage } = require('../utils/imageHelpers');
 const { effectiveProductionSections, requestedProductionSections } = require('../utils/userProduction');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
@@ -82,42 +81,4 @@ const update = endpoint(async (req, res, schema) => {
   }
 });
 
-// Jalur Help lama dipertahankan sampai tahap migrasi Help; bukan bagian endpoint Users.
-const createHelp = asyncHandler(async (req, res) => {
-  const data = {
-    user_id: req.user.user_id,
-    category: (req.body.category || '').trim().toUpperCase(),
-    subject: (req.body.subject || '').trim().toUpperCase(),
-    detail: (req.body.detail || '').trim().toUpperCase(),
-    status: (req.body.status || '').trim().toUpperCase(),
-    datetime: (req.body.datetime || '').trim().toUpperCase(),
-  };
-
-  const created = await userModel.createHelp(data);
-
-  if (!created) {
-    return error(res, 'Gagal mengirim pengajuan');
-  }
-
-  return success(res, null, 'Berhasil mengirim pengajuan');
-});
-
-const updateHelpStatus = asyncHandler(async (req, res) => {
-  const id = parseInt(req.body.id || '0', 10);
-  const status = (req.body.status || '').trim().toUpperCase();
-
-  const updated = await userModel.updateHelpStatus(id, status);
-
-  if (!updated) {
-    return error(res, 'Gagal update pengajuan');
-  }
-
-  return success(res, null, 'Berhasil update pengajuan');
-});
-
-const getHelps = asyncHandler(async (req, res) => {
-  const data = await userModel.getHelps(req.user.user_id);
-  return success(res, data, 'Berhasil mengambil data pengajuan');
-});
-
-module.exports = { index, update, getInitial, createHelp, updateHelpStatus, getHelps };
+module.exports = { index, update, getInitial };

@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Stok Opname sudah lulus 12 perbandingan terarah pada seluruh 9 action. Location sudah lulus 5 perbandingan terarah untuk 2 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Stok Opname sudah lulus 12 perbandingan terarah pada seluruh 9 action. Location sudah lulus 5 perbandingan terarah untuk 2 action. Help dan Tutorial selesai dengan 6 perbandingan terarah PHP-Express pada 3 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -33,8 +33,8 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 11. Global Stock / Stok Opname: implementasi dan uji terarah | Semua endpoint stok, kelompok/kategori, stok toko lain, pengiriman, transaksi stok harian, hubungan master, riwayat dan laporan pendukung. |
 | [x] | 12. Location: implementasi dan uji terarah | Daftar dan pemilihan lokasi; validasi serta dampaknya pada sesi/data pengguna. |
 | [ ] | 13. Notification | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
-| [ ] | 14. Help | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
-| [ ] | 15. Tutorial | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
+| [x] | 14. Help: implementasi dan uji terarah | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
+| [x] | 15. Tutorial: implementasi dan uji terarah | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
 | [ ] | 16. Dataset | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
@@ -90,8 +90,8 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `create_help` | `create` | auth | Ada; belum diverifikasi |
-| [ ] | `helps` | `index` | auth | Ada; belum diverifikasi |
+| [x] | `create_help` | `create` | auth | Lulus uji terarah PHP-Express |
+| [x] | `helps` | `index` | auth | Lulus uji terarah PHP-Express |
 
 ### StoreController — 7 action
 
@@ -266,7 +266,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `tutorials` | `tutorials` | Tanpa auth pada route | Belum ada |
+| [x] | `tutorials` | `tutorials` | Tanpa auth pada route | Lulus uji terarah PHP-Express |
 
 ## Ringkasan cakupan awal
 
@@ -472,6 +472,18 @@ Dua action selesai: locations dan set_location. Pembacaan daftar tetap tersedia 
 
 Pengujian memakai database sementara; tidak mengubah db_lokal/production. Transaksi/kunci cabang dan peringatan cache merupakan perbaikan yang disengaja. Tidak menjalankan ulang regresi seluruh modul lain atau menambahkan migrasi skema.
 
+## Hasil modul Help dan Tutorial
+
+Help menyediakan create_help dan helps dengan controller/model sendiri. Tutorial menyediakan tutorials tanpa autentikasi, sesuai PHP. Jalur Help lama pada UserController/model User dibersihkan; LegacyHelpRoutes diganti HelpRoutes. update_help_status tetap 404 karena tidak ada pada routing PHP saat ini; helper model status dipertahankan tanpa menambah API.
+
+- [x] Daftar bantuan dibatasi user_id sesi, menyertakan answer dan picture_link. Pengiriman memakai user_id sesi, teks mengikuti strtoupper PHP, serta status selalu TERKIRIM. Input form-data/JSON dan respons array kosong tetap didukung.
+- [x] Upload menerima JPG/JPEG/PNG/GIF/WebP, maksimal 5 MB, disimpan pada BASE_PATH_UPLOAD/image/help_center dan ditautkan dari BASE_URL_UPLOAD. File diteruskan tanpa kompresi, mengikuti PHP; gambar baru dibersihkan bila insert database gagal.
+- [x] Tutorial diurutkan created_at DESC lalu id DESC, dengan seluruh kolom termasuk updated_at untuk cache aplikasi. video_url/thumbnail_url menggunakan BASE_URL_UPLOAD dan encoding nama file sesuai rawurlencode PHP; nama kosong menghasilkan null.
+- [x] npm run test:help-tutorials: 6 perbandingan terarah PHP-Express untuk daftar bantuan, pengiriman tanpa gambar, daftar tutorial, upload PNG nyata lewat HTTP, penolakan ekstensi dan batas 5 MB. Respons/status dan isi database dibandingkan; akses publik tutorial, autentikasi bantuan serta endpoint usang 404 ikut diperiksa.
+- [ ] Uji modal bantuan dan pemakaian cache/video tutorial langsung dari MgoApp terpasang di staging.
+
+Tidak ada perubahan MgoApp, polling/cache baru atau migrasi skema production. Pengujian menggunakan database dan folder upload sementara; db_lokal/production tidak diubah. Tidak menjalankan ulang regresi seluruh modul lain. Pembersihan gambar setelah insert gagal merupakan perbaikan yang disengaja terhadap PHP.
+
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, dan Tutorial selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

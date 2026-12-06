@@ -1,0 +1,4 @@
+CREATE TABLE help_center(id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,category VARCHAR(100),subject VARCHAR(255),detail TEXT,status VARCHAR(50),datetime VARCHAR(100),picture VARCHAR(255),answer TEXT NULL);
+INSERT INTO help_center VALUES(1,1,'BUG','UJI','DETAIL','TERJAWAB','2026-12-06 10:00:00','contoh.png','JAWABAN CENTER'),(2,3,'LAIN','LAIN','LAIN','TERKIRIM','2026-12-06 10:00:00','',NULL);
+CREATE TABLE tutorials(id INT PRIMARY KEY,title VARCHAR(255),video_filename VARCHAR(255) NULL,thumbnail_filename VARCHAR(255) NULL,created_at DATETIME,updated_at DATETIME);
+INSERT INTO tutorials VALUES(1,'VIDEO AWAL','video satu.mp4','contoh.png','2026-12-01 10:00:00','2026-12-05 10:00:00'),(2,'VIDEO TERBARU','video!''()*.mp4',NULL,'2026-12-01 10:00:00','2026-12-06 10:00:00'),(3,'TANPA FILE',NULL,'','2026-12-06 10:00:00','2026-12-06 10:00:00');

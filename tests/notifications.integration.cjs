@@ -30,7 +30,7 @@ async function freePort() {
   }
   assert(admin, 'Isolated MariaDB started');
   const upload=path.join(directory,'node-upload'),phpUpload=path.join(directory,'php-upload');
-  Object.assign(process.env,{MGO_NOTIFICATION_TEST:'1',DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'root',DB_PASS:password,DB_NAME:'mgo_product_test',JWT_SECRET:'integration-only-secret',BASE_PATH_UPLOAD:upload,MGO_PHP_TEST_UPLOAD:phpUpload,MGO_PHP_SOURCE:process.env.MGO_PHP_SOURCE||path.resolve(repo,'../MgoAll/admin')});
+  Object.assign(process.env,{MGO_NOTIFICATION_TEST:'1',DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'root',DB_PASS:password,DB_NAME:'mgo_product_test',JWT_SECRET:'integration-only-secret',ABLY_API_KEY:'',ABLY_CHANNEL_PREFIX:'mgo:notifications',BASE_PATH_UPLOAD:upload,MGO_PHP_TEST_UPLOAD:phpUpload,MGO_PHP_SOURCE:process.env.MGO_PHP_SOURCE||path.resolve(repo,'../MgoAll/admin')});
   delete process.env.PHP_CACHE_HELPER;
   const sql=await fs.readFile(path.join(fixtures,'notifications.sql'),'utf8');
   async function reset(missing=false){
@@ -63,6 +63,30 @@ async function freePort() {
   const read=await request('read_notification',{store_id:'8',id:'35'}, {},user);assert(read.body.success);const repeat=await request('read_notification',{store_id:'8',id:'35'});assert(repeat.body.success);assert.equal(repeat.body.data.unread_count,34);
   await request('read_notification',{store_id:'8',all:'1',through_id:'34'});await admin.query("INSERT INTO store_notifications(notification_type_id,store_id,created_at) VALUES(5,8,'2026-12-03 10:00:00')");
   assert.equal((await request('notifications')).body.data.unread_count,1);assert.equal((await request('notifications',undefined,{},{})).status,401);
+  // Ably menggunakan key uji dan transport tiruan; tidak menghubungi layanan nyata.
+  assert.deepEqual((await request('notification_realtime',undefined,{expected_store_id:8})).body.data,{enabled:false});
+  const env=require('../src/config/env'),fakeKey='test.key:secret-for-ably-test';env.ably.key=fakeKey;process.env.ABLY_API_KEY=fakeKey;
+  const native=await request('notification_realtime',undefined,{expected_store_id:8});assert.equal(native.headers.get('cache-control'),'no-store');
+  const legacy=await phpCase({handler:'realtime',query:{expected_store_id:8}});
+  for(const result of [native,legacy]){const data=result.body.data;assert.equal(data.channel,'mgo:notifications:8');assert.equal(data.clientId,'mgo:user:1');
+    const claims=require('jsonwebtoken').verify(data.token,'secret-for-ably-test',{algorithms:['HS256']});assert.equal(claims.exp-claims.iat,900);assert.deepEqual(JSON.parse(claims['x-ably-capability']),{'mgo:notifications:8':['subscribe']});assert.equal(claims['x-ably-clientId'],'mgo:user:1');assert(!JSON.stringify(data).includes(fakeKey));}
+  assert.equal((await request('notification_realtime',undefined,{expected_store_id:14})).status,403);
+  assert.equal((await request('notification_realtime',undefined,{expected_store_id:8},{})).status,401);
+  const queue=await phpCase({mode:'queue'});assert.deepEqual(Object.keys(queue),['8']);
+  const originalFetch=global.fetch,batches=[];global.fetch=async(url,options)=>{
+    if(String(url)==='https://main.realtime.ably.net/messages?clientType=server'){assert.equal(options.headers.Authorization,'Basic '+Buffer.from(fakeKey).toString('base64'));batches.push(JSON.parse(options.body));return new Response('[]',{status:200});}
+    return originalFetch(url,options);
+  };
+  const cache=require('../src/utils/cacheHelpers');cache.updateStoreCache(8,'notifications');cache.updateStoreCache(8,'notifications');cache.updateStoreCache(14,'products');
+  for(let i=0;i<30&&!batches.length;i++)await sleep(10);
+  assert.equal(batches.length,1);assert.equal(batches[0].length,1);assert.equal(batches[0][0].channels,'mgo:notifications:8');assert.equal(batches[0][0].messages.name,'changed');
+  const current=JSON.parse(await fs.readFile(path.join(upload,'temp/dataset/store_8.json'),'utf8'));assert.deepEqual(batches[0][0].messages.data,{store_id:8,version:current.notifications_updated_at});
+  process.env.PHP_CACHE_HELPER=path.join(process.env.MGO_PHP_SOURCE,'functions/cacheHelpers.php');process.env.PHP_BINARY=php;
+  cache.updateStoreCache(8,'notifications');for(let i=0;i<30&&batches.length<2;i++)await sleep(10);assert.equal(batches.length,2);delete process.env.PHP_CACHE_HELPER;
+  global.fetch=async(url,options)=>{if(String(url)==='https://main.realtime.ably.net/messages?clientType=server')throw Error('Offline test');return originalFetch(url,options);};
+  cache.updateStoreCache(8,'notifications');await sleep(100);assert(JSON.parse(await fs.readFile(path.join(upload,'temp/dataset/store_8.json'),'utf8')).notifications_updated_at>current.notifications_updated_at);
+  global.fetch=originalFetch;env.ably.key='';process.env.ABLY_API_KEY='';
+  console.log('PASS: Ably token isolation/expiry for PHP and Express, batch coalescing, PHP publisher queue/bridge, missing config and offline fallback.');
   console.log('PASS: '+checks+' focused PHP/Express notification comparisons; pagination, Center/archive messages, Jakarta timestamps, read-one/all, branch isolation, missing schema, cache version and authenticated USER. Artifacts: '+directory);
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
  if(server){server.close();server.closeAllConnections();}if(pool)await pool.end();if(admin){try{await admin.query('SHUTDOWN');}catch{}await admin.end();}if(daemon&&daemon.exitCode===null){await sleep(300);if(daemon.exitCode===null)daemon.kill();}

@@ -5,6 +5,7 @@ const {
   execFileSync
 } = require('child_process');
 const env = require('../config/env');
+const {publishChange} = require('./notificationRealtime');
 const datasetDir = path.join(env.uploadPath, 'temp/dataset');
 const ordersDir = path.join(env.uploadPath, 'temp/orders');
 const nowUnix = () => Math.floor(Date.now() / 1000);
@@ -74,19 +75,23 @@ function updateStoreCache(storeId, module) {
   // Saat PHP dan Node menulis dataset yang sama, pakai flock milik PHP selama transisi.
   // Setelah seluruh penulis beralih ke Node, helper native di bawah tidak membutuhkan PHP.
   if (process.env.PHP_CACHE_HELPER) {
-    execFileSync(process.env.PHP_BINARY || 'php', ['-r', 'require $argv[1]; $_ENV["BASE_PATH_UPLOAD"]=$argv[2]; updateStoreCache((int)$argv[3],json_decode($argv[4],true,512,JSON_THROW_ON_ERROR));', '--', process.env.PHP_CACHE_HELPER, env.uploadPath, store, JSON.stringify(modules)], {
+    execFileSync(process.env.PHP_BINARY || 'php', ['-r', 'require $argv[1]; $_ENV["BASE_PATH_UPLOAD"]=$argv[2]; updateStoreCache((int)$argv[3],json_decode($argv[4],true,512,JSON_THROW_ON_ERROR),false);', '--', process.env.PHP_CACHE_HELPER, env.uploadPath, store, JSON.stringify(modules)], {
       windowsHide: true,
       timeout: 10000,
       stdio: 'pipe'
     });
+    if (modules.includes('notifications')) publishChange(store,readJsonSafe(path.join(datasetDir, `store_${store}.json`)).notifications_updated_at);
     return;
   }
+  let notificationVersion;
   writeMgoCacheFile(path.join(datasetDir, `store_${store}.json`), data => {
     let version = nowUnix();
     for (const [key, value] of Object.entries(data)) if (key.endsWith('_updated_at') && Number.isFinite(Number(value))) version = Math.max(version, Number(value) + 1);
     for (const name of modules) data[name + '_updated_at'] = version;
+    notificationVersion = data.notifications_updated_at;
     return data;
   });
+  if (modules.includes('notifications')) publishChange(store,notificationVersion);
 }
 const dateJakarta = date => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',

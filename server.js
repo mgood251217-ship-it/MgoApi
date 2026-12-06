@@ -2,10 +2,8 @@ const env = require('./src/config/env');
 const http = require('http');
 const app = require('./src/app');
 const db = require('./src/config/db');
-const { initSocket } = require('./src/config/socket');
 
 const server = http.createServer(app);
-initSocket(server);
 
 async function start() {
   try {

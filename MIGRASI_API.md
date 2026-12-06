@@ -528,3 +528,19 @@ Dua action selesai: notifications (GET) dan read_notification (POST). MgoApp men
 - [ ] Uji lonceng/popup dari aplikasi terpasang dengan notifikasi nyata lintas cabang.
 
 Tidak menambah tabel, SQL migrasi, polling atau API pembuatan notifikasi publik. Tes memakai MariaDB/folder sementara dan tidak mengubah db_lokal/production. Tetap gunakan PHP_CACHE_HELPER selama PHP dan Express sama-sama menulis cache pada penyimpanan bersama.
+
+## Realtime notifikasi melalui Ably
+
+notification_realtime tersedia pada Express dan PHP dengan autentikasi sesi. Endpoint mengembalikan token JWT Ably 15 menit, clientId pengguna, dan hak subscribe hanya untuk channel cabang sesi; expected_store_id diperiksa. Tanpa ABLY_API_KEY, respons enabled:false mempertahankan alur biasa.
+
+updateStoreCache mengirim sinyal cabang/versi saat modul notifications diperbarui sesudah commit. Node mengelompokkan pengiriman dalam 50 ms tanpa menahan respons API; PHP menggabungkan cabang dalam satu request HTTPS pada shutdown. Bridge PHP untuk cache menonaktifkan penerbit PHP agar tidak mengirim dua kali. Gangguan Ably tidak membatalkan transaksi/database. Tidak ada worker atau polling database. Socket.IO server lama dilepas.
+
+MgoApp memuat SDK Ably setelah realtime diaktifkan server dan menjaga satu koneksi per sesi, menutupnya saat logout/pergantian cabang. Perubahan beruntun digabung 250 ms; reconnect/attach mengambil daftar terkini melalui cache. Pembaruan tetap memakai mekanisme aktivitas/tab saat realtime tidak tersedia.
+
+Uji terarah notifications tetap lulus 11 perbandingan PHP?Express. Tambahan assertion memeriksa token kedua backend, masa berlaku, batas subscribe/cabang, penolakan tanpa sesi/cabang salah, batch/deduplikasi penerbit, bridge PHP tanpa kiriman ganda, serta gangguan pengiriman tanpa kegagalan cache. Alur koneksi/renewal/cleanup klien diuji dengan SDK tiruan; build Vite dan ESLint lulus. HTTPS publik Ably berhasil dari Node dan PHP lokal setelah CA XAMPP disiapkan. Pengujian live berikutnya berhasil menerima sinyal Express dan PHP Apache pada channel diagnostik tanpa mengubah database.
+
+ABLY_API_KEY hanya di environment server PHP/Express, dengan ABLY_CHANNEL_PREFIX sama. Petunjuk pemasangan ada di README MgoApp dan .env.example. Tidak ada migrasi database tambahan; aplikasi PHP lama tetap dapat dipakai.
+
+Perbaikan development Ably: gunakan @ably/pubsub-device v3 untuk akun MAU, dan tambahkan clientType=server pada publish HTTP agar server tidak dianggap pengguna anonim. HTTP 200/201 diterima sebagai sukses. PHP memakai HTTPS stream dengan verifikasi SSL bila cURL tidak tersedia; CA lokal dapat ditentukan lewat ABLY_CA_BUNDLE. Token/key lokal PHP dan Express harus dikonfigurasi pada file env masing-masing. Nodemon development juga memantau ../.env.
+
+Klien mencoba ulang saat focus/online jika konfigurasi awal belum aktif. Event dideduplikasi berdasarkan ID Ably, bukan urutan versi cache PHP/Express yang mungkin terpisah. Event realtime tetap menyegarkan lonceng ketika aplikasi tidak fokus. Tidak menambahkan polling periodik.

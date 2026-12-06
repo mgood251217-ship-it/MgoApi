@@ -6,6 +6,13 @@ const {protect} = require('../middleware/ApiAuthMiddleware');
 const asyncHandler = require('../middleware/asyncHandler');
 const {sendMgoNotificationHeaders} = require('../utils/cacheHelpers');
 const upload = multer();
+const realtime = asyncHandler(async (req,res) => {
+  res.set('Cache-Control','no-store');
+  if (String(req.query.expected_store_id) !== String(req.user.store_id)) {
+    return res.status(403).json({success:false,message:'Sesi toko berubah. Muat ulang notifikasi.',data:[]});
+  }
+  return res.json({success:true,message:'Success',data:require('../utils/notificationRealtime').credentials(req.user)});
+});
 
 const handle = method => asyncHandler(async (req,res) => {
   res.set('Cache-Control','no-store');
@@ -21,6 +28,7 @@ const handle = method => asyncHandler(async (req,res) => {
   }
 });
 module.exports = {
+  notification_realtime:{method:'GET',middlewares:[protect],handler:realtime},
   notifications:{method:'GET',middlewares:[protect],handler:handle('index')},
   read_notification:{method:'POST',middlewares:[protect,upload.none()],handler:handle('read')}
 };

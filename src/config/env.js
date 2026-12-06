@@ -39,6 +39,10 @@ module.exports = {
   appVersionFile: process.env.APP_VERSION_FILE || '',
   authStatePath: process.env.AUTH_STATE_PATH || path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
   trustProxy: process.env.TRUST_PROXY || false,
+  ably: {
+    key: (process.env.ABLY_API_KEY || '').trim(),
+    prefix: process.env.ABLY_CHANNEL_PREFIX || 'mgo:notifications',
+  },
 
   recaptcha: {
     secret: process.env.RECAPTCHA_SECRET || process.env.RECAPTCHA_SECRET_KEY || '',

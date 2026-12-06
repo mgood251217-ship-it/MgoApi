@@ -10,7 +10,8 @@
     "test:stores": "node tests/stores.integration.cjs",
     "test:settings": "node tests/settings.integration.cjs",
     "test:orders": "node tests/orders.integration.cjs",
-    "test:payments": "node tests/payments.integration.cjs"
+    "test:payments": "node tests/payments.integration.cjs",
+    "test:finance": "node tests/finance.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

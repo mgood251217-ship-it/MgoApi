@@ -33,6 +33,7 @@ module.exports = {
   ).split(',').map(value => value.trim()),
 
   baseUrl: process.env.BASE_URL || '',
+  uploadUrl: process.env.BASE_URL_UPLOAD || '',
 
   recaptcha: {
     secret: process.env.RECAPTCHA_SECRET || '',

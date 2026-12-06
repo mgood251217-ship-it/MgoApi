@@ -1,6 +1,6 @@
 const multer = require('multer');
 const { isAdminOrManager } = require('../middleware/AuthMiddleware');
-const { protect } = require('../middleware/ProductAuthMiddleware');
+const { protect } = require('../middleware/ApiAuthMiddleware');
 const productController = require('../controllers/ProductController');
 
 const upload = multer();

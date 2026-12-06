@@ -2,6 +2,7 @@ const express = require('express');
 const { error } = require('../utils/response');
 const authActions = require('./AuthRoutes');
 const userActions = require('./UserRoutes');
+const helpActions = require('./LegacyHelpRoutes');
 const settingActions = require('./SettingRoutes');
 const datasetActions = require('./DatasetRoutes');
 const productActions = require('./ProductRoutes');
@@ -16,6 +17,7 @@ const meterActions = require('./MeterRoutes');
 const actions = {
   ...authActions,
   ...userActions,
+  ...helpActions,
   ...settingActions,
   ...datasetActions,
   ...productActions,

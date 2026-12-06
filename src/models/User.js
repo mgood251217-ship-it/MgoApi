@@ -1,29 +1,28 @@
 const db = require('../config/db');
 const { hashPassword } = require('../utils/password');
 
-async function createUser(data) {
-  const passwordHash = await hashPassword(data.password);
-  const [result] = await db.query(
-    'INSERT INTO users (name, username, password, role, initial, picture, store_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [data.name, data.username, passwordHash, data.role, data.initial, data.picture, data.store_id]
-  );
-  return result.affectedRows > 0;
+const Schema = require('./Schema');
+
+async function hasProductionSections(schema = new Schema(db)) {
+  return schema.has('users', 'production_sections');
 }
 
-async function updateUser(data) {
-  if (data.password) {
-    const passwordHash = await hashPassword(data.password);
-    const [result] = await db.query(
-      'UPDATE users SET name = ?, username = ?, password = ?, role = ?, initial = ?, picture = ? WHERE user_id = ? AND store_id = ?',
-      [data.name, data.username, passwordHash, data.role, data.initial, data.picture, data.id, data.store_id]
-    );
-    return result.affectedRows > 0;
-  }
+async function getProductionSettings(id, storeId, schema = new Schema(db)) {
+  const field = await hasProductionSections(schema) ? 'production_sections' : 'NULL AS production_sections';
+  const [[row]] = await db.query(`SELECT user_id,role,picture,${field} FROM users WHERE user_id=? AND store_id=? AND is_deleted=0`, [id, storeId]);
+  return row || null;
+}
 
-  const [result] = await db.query(
-    'UPDATE users SET name = ?, username = ?, role = ?, initial = ?, picture = ? WHERE user_id = ? AND store_id = ?',
-    [data.name, data.username, data.role, data.initial, data.picture, data.id, data.store_id]
-  );
+async function updateUser(data, schema = new Schema(db)) {
+  const fields = ['name=?', 'username=?', 'role=?', 'initial=?', 'picture=?'];
+  const values = [data.name, data.username, data.role, data.initial, data.picture];
+  if (data.password && data.password !== '0') {
+    fields.push('password=?'); values.push(await hashPassword(data.password));
+  }
+  if (data.production_sections != null && await hasProductionSections(schema)) {
+    fields.push('production_sections=?'); values.push(data.production_sections);
+  }
+  const [result] = await db.query(`UPDATE users SET ${fields.join(',')} WHERE user_id=? AND store_id=? AND is_deleted=0`, [...values, data.id, data.store_id]);
   return result.affectedRows > 0;
 }
 
@@ -38,7 +37,7 @@ async function getUsersInitial(storeId) {
     users[u.user_id] = u.initial;
   });
 
-  return users;
+  return rows.length ? users : null;
 }
 
 async function getOneValue(id, column) {
@@ -52,11 +51,9 @@ async function getOneValue(id, column) {
   return rows[0] ? rows[0][column] : '';
 }
 
-async function getUsersByStoreId(storeId) {
-  const [rows] = await db.query(
-    'SELECT user_id, name, username, role, initial, picture, store_id FROM users WHERE store_id = ? AND is_deleted = 0',
-    [storeId]
-  );
+async function getUsersByStoreId(storeId, schema = new Schema(db)) {
+  const field = await hasProductionSections(schema) ? 'production_sections' : 'NULL AS production_sections';
+  const [rows] = await db.query(`SELECT user_id,name,username,role,initial,picture,store_id,${field} FROM users WHERE store_id=? AND is_deleted=0`, [storeId]);
   return rows;
 }
 
@@ -100,16 +97,6 @@ async function checkDuplicateUser(data) {
   return rows.length > 0;
 }
 
-async function checkUserStore(storeId) {
-  const [rows] = await db.query('SELECT COUNT(*) AS total FROM users WHERE store_id = ?', [storeId]);
-  return rows[0] ? Number(rows[0].total) : 0;
-}
-
-async function deleteUserById(id) {
-  const [result] = await db.query('UPDATE users SET is_deleted = 1 WHERE user_id = ? LIMIT 1', [id]);
-  return result.affectedRows > 0;
-}
-
 async function getUserMode(userId) {
   const [rows] = await db.query('SELECT mode FROM user_setting WHERE user_id = ?', [userId]);
   return rows[0] ? Number(rows[0].mode) : 0;
@@ -134,7 +121,8 @@ async function getHelps(userId) {
 }
 
 module.exports = {
-  createUser,
+  hasProductionSections,
+  getProductionSettings,
   updateUser,
   getUsersInitial,
   getOneValue,
@@ -145,8 +133,6 @@ module.exports = {
   checkUser,
   checkValidOperator,
   checkDuplicateUser,
-  checkUserStore,
-  deleteUserById,
   createHelp,
   updateHelpStatus,
   getHelps,

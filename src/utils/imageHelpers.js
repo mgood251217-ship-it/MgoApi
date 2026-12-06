@@ -4,7 +4,6 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'gif'];
-const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/gif'];
 const MAX_UPLOAD_SIZE = 2 * 1024 * 1024;
 const MAX_DIMENSION = 1200;
 
@@ -19,7 +18,7 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
 
   const ext = path.extname(file.originalname || '').slice(1).toLowerCase();
 
-  if (!ALLOWED_EXT.includes(ext) || !ALLOWED_MIME.includes(file.mimetype)) {
+  if (!ALLOWED_EXT.includes(ext)) {
     throw new Error('Format file tidak valid');
   }
 
@@ -35,6 +34,10 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
     throw new Error('File gambar rusak atau tidak valid');
   }
 
+  if (metadata.format !== (ext === 'jpg' ? 'jpeg' : ext)) {
+    throw new Error('File gambar rusak atau tidak valid');
+  }
+
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
@@ -45,8 +48,8 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
   let scale = Math.min(MAX_DIMENSION / width, MAX_DIMENSION / height, 1);
 
   do {
-    const newWidth = Math.max(1, Math.round(width * scale));
-    const newHeight = Math.max(1, Math.round(height * scale));
+    const newWidth = Math.max(1, Math.floor(width * scale));
+    const newHeight = Math.max(1, Math.floor(height * scale));
 
     let pipeline = sharp(file.buffer).resize(newWidth, newHeight);
 

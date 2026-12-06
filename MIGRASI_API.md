@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, Store, Setting, dan Order sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, Setting, Order, dan Payment sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -25,7 +25,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 3. Store: implementasi dan uji integrasi | Detail/nama/logo toko, mesin dan CRUD mesin, izin toko/pengguna, pembacaan file logo. Tidak ada endpoint upload logo atau update toko di API admin PHP saat ini. |
 | [x] | 4. Setting: implementasi dan uji integrasi | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
 | [x] | 5. Order: implementasi dan uji integrasi | Seluruh action aktif order/item, harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses, maklun, catatan/project dan cache. delete_order adalah deklarasi usang; arsip dikerjakan pada Report. |
-| [ ] | 6. Payment | Tambah/ubah/hapus pembayaran, pembayaran nota, nominal desimal, status, metode, transaksi dan pembaruan total/keuangan. |
+| [x] | 6. Payment: implementasi dan uji integrasi | Tambah pembayaran dan daftar pembayaran nota; nominal desimal, status/metode, proses order, transaksi dan rekap keuangan. Deklarasi update_payment/delete_payment usang; pengelolaannya ada di Center. |
 | [ ] | 7. Finance | Rekap, pemasukan, pengeluaran/kategori, transfer, sinkronisasi interval. `refreshFinance` dan rumus PHP harus tetap akurat. |
 | [ ] | 8. Report | Laporan, detail transaksi, piutang, capture, analisis, omset, pemakaian, statistik, arsip dan maklun; termasuk controller/model pendukung laporan. |
 | [ ] | 9. Meter | Semua kelompok meteran dan alias lama, perhitungan varian/komponen, bundle, finishing, bahan, rasio print dan pembulatan. |
@@ -39,7 +39,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
-Centang tahap Produk, User, Store, Setting, dan Order menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+Centang tahap Produk, User, Store, Setting, Order, dan Payment menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
 
 ## Definisi satu modul selesai
 
@@ -52,7 +52,7 @@ Centang tahap Produk, User, Store, Setting, dan Order menyatakan implementasi da
 
 ## Inventaris seluruh action PHP
 
-Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, dan Order sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, Order, dan Payment sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
 ### AuthController — 5 action
 
@@ -175,10 +175,11 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `create_payment` | `create` | auth | Ada; belum diverifikasi |
-| [ ] | `update_payment` | `update` | auth | Ada; belum diverifikasi |
-| [ ] | `delete_payment` | `delete` | auth | Ada; belum diverifikasi |
-| [ ] | `order_payment` | `orderPayment` | auth | Ada; belum diverifikasi |
+| [x] | `create_payment` | `create` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_payment` | `update` | auth | Usang: metode PHP tidak ada; Express 404 |
+| [x] | `delete_payment` | `delete` | auth | Usang: metode PHP tidak ada; Express 404 |
+| [x] | `order_payment` | `orderPayment` | auth | Lulus PHP-Express (fixture) |
+
 
 ### FinanceController — 11 action
 
@@ -361,6 +362,29 @@ NotificationController/model baru dalam tahap ini hanya menerjemahkan dependensi
 
 Pengujian tidak membaca atau mengubah database production. SQL fixture hanya untuk instance sementara, bukan migrasi skema produksi. Instance MariaDB sementara dihentikan setelah runner selesai; folder uji dan artefak cache tetap tersedia pada direktori yang dicetak runner. Fixture PHP memanggil kode sumber asli dengan koneksi terisolasi.
 
+## Hasil modul Payment
+
+Dua action aktif selesai: `create_payment` dan `order_payment`. Deklarasi `update_payment` dan `delete_payment` pada routes.php menunjuk metode yang sudah tidak ada di PaymentController PHP; keduanya tetap 404 di Express. Kode aktivitas lama dan mutasi tanpa pembatasan toko dari kerangka Express tidak diaktifkan kembali.
+
+- [x] Input nominal dan selisih pelunasan dihitung dalam satuan sen memakai BigInt, mengikuti helper uang PHP: maksimal 13 digit nominal dan 2 desimal, tanpa pemotongan dengan parseInt.
+- [x] DP/pelunasan, pembayaran lebih, nominal nol/negatif/tidak valid, tagihan nol, paid dan is_lunas, label Rupiah serta keterangan proses mengikuti PHP. Total nota nol tetap bukan lunas pada order_payment.
+- [x] Respons tambah pembayaran menyertakan payment_id, order_id, nominal desimal, metode/status dan tanggal Jakarta untuk cache/backup lokal MgoApp. Metode CASH/TF tetap mendukung variasi huruf besar/kecil yang diterima ENUM.
+- [x] Seluruh metode model Payment dicocokkan, termasuk mutasi payment_id pada createPayment, lookup/jumlah, transfer, update status terakhir, dan hasil query tanpa perubahan. getPaymentsByDate tetap null karena sumber PHP juga belum mengimplementasikannya; tidak dibuat endpoint baru untuk fungsi itu.
+- [x] Pembuatan pembayaran, rekap keuangan, saldo otomatis dan update proses Project memakai satu koneksi/transaksi. Project tetap dipertahankan bila prosesnya sudah berjalan, sesuai PHP.
+- [x] Dependensi refreshFinance diterjemahkan pada FinanceRefreshController dan metode model Finance, dipakai bersama oleh Payment/Finance. Rumus pembagian pembayaran lama berdasarkan daftar order_id, omset OFFLINE/ONLINE, CASH/transfer, saldo sebelumnya, pemasukan lain, pengeluaran dan saldo akhir tetap sama.
+- [x] Kompatibilitas data pembayaran lama yang memiliki beberapa ID order, termasuk lintas toko, ID tidak ditemukan dan bagian kosong; tahun baru/tahun kabisat, saldo negatif/kosong, serta pembaruan rekap berulang tanpa menggandakan saldo otomatis.
+- [x] Cache orders/payments/finance diperbarui setelah commit, beserta trigger order. Bila cache gagal setelah pembayaran tersimpan, respons tetap berhasil dengan peringatan dan data pembayaran agar klien tidak mengulang transaksi.
+- [x] Autentikasi cookie/sesi PHP dan JWT, pembatasan toko, USER biasa tetap boleh membayar, form-data/JSON/urlencoded; order_payment dibaca pada snapshot REPEATABLE READ yang sama.
+- [x] `npm run test:payments`: 57 perbandingan langsung PHP-Express pada MariaDB terisolasi, mencakup respons/status, seluruh metode model, perubahan database/cache dan rekap Finance.
+- [x] Pemeriksaan tambahan: pembayaran lintas toko ditolak, sesi toko lama ditolak, rollback ketika insert pembayaran/rekap/update project gagal, pelunasan bersamaan hanya tersimpan sekali, dan gangguan cache setelah commit tidak menghasilkan pembayaran ganda.
+- [ ] Uji langsung bayar DP/lunas, daftar pembayaran dan backup lokal dari MgoApp terpasang di staging sebelum pengalihan production.
+
+Perbedaan yang disengaja: nominal/tagihan dibaca setelah order dan cabang dikunci, sehingga dua permintaan pelunasan tidak sama-sama memakai sisa lama. Kegagalan refreshFinance tidak lagi diabaikan: seluruh transaksi pembayaran dibatalkan bila rekap/project gagal. PHP lama menulis beberapa tabel tanpa satu transaksi dan mengabaikan hasil gagal helper Finance. Order harus dimiliki toko pengguna; parameter store_id dari klien diabaikan. Metode selain CASH/TF ditolak sebelum query, tanpa bergantung pada skema ENUM/VARCHAR lama. Tanggal rekap mengikuti tanggal pembayaran yang sama agar tidak bergeser bila melewati tengah malam.
+
+Helper Finance bersama mempertahankan hitungan float untuk pembagian pembayaran multiorder dan penyimpanan DECIMAL, mengikuti sumber PHP. Perhitungan input/selisih/label pembayaran memakai sen bilangan bulat. Tahap Finance belum selesai: endpoint keuangan, upload, pengeluaran, pemasukan dan sinkronisasi interval tetap diperiksa pada tahap berikutnya. Helper wrapper refreshFinance tetap mengembalikan hasil gagal kepada pemanggil Finance lama; Payment memakai inti yang melempar error untuk rollback.
+
+Tidak ada API baru, SQL migrasi production, atau perubahan MgoApp pada tahap ini. SQL fixture hanya dipakai database sementara; fixture PHP memanggil controller/model asli. Folder uji dipertahankan untuk pemeriksaan dan instance MariaDB dihentikan setelah runner selesai.
+
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, dan Order selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Payment**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, dan Payment selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Finance**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

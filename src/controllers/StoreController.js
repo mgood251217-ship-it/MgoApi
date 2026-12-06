@@ -1,68 +1,87 @@
+const path = require('path');
+const fs = require('fs/promises');
+const { pipeline } = require('stream/promises');
 const asyncHandler = require('../middleware/asyncHandler');
-const { success, error } = require('../utils/response');
-const { updateStoreCache } = require('../utils/cacheHelpers');
+const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const BusinessError = require('../utils/BusinessError');
+const env = require('../config/env');
 const storeModel = require('../models/Store');
 
-const store = asyncHandler(async (req, res) => {
-  const storeData = await storeModel.getStoreById(req.user.store_id);
-  return success(res, storeData, 'Berhasil mengambil data Store');
-});
-
-const createMachine = asyncHandler(async (req, res) => {
-  const data = {
-    name: (req.body.name || '').trim(),
-    type: (req.body.type || '').trim(),
-    store_id: req.user.store_id,
-  };
-
-  const created = await storeModel.createMachine(data);
-
-  if (!created) {
-    return error(res, 'Gagal menyimpan data ke database', 500);
+function respond(req, res, ok, message, data = [], status = 200) {
+  if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+  return res.status(status).json({ success: ok, message, data });
+}
+const endpoint = handler => asyncHandler(async (req, res) => {
+  try { return await handler(req, res); }
+  catch (e) {
+    if (!e.business) throw e;
+    return respond(req, res, false, e.message);
   }
-
+});
+function text(value = '') {
+  if (!['string', 'number'].includes(typeof value)) throw new BusinessError('Data mesin tidak valid.');
+  return String(value).replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '');
+}
+function requestMachineData(req) {
+  return { name: text(req.body.name), type: text(req.body.type), store_id: req.user.store_id };
+}
+const store = endpoint(async (req, res) => respond(req, res, true, 'Berhasil mengambil data Store', await storeModel.getStoreById(req.user.store_id)));
+const machines = endpoint(async (req, res) => respond(req, res, true, 'Berhasil mengambil data mesin', await storeModel.getMachineByStoreId(req.user.store_id)));
+const storeName = endpoint(async (req, res) => respond(req, res, true, 'Berhasil mengambil data mesin', await storeModel.getStoreForMaklun(req.user.store_id)));
+const createMachine = endpoint(async (req, res) => {
+  if (!await storeModel.createMachine(requestMachineData(req))) return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
   updateStoreCache(req.user.store_id, 'machines');
-  return success(res, null, 'Mesin baru berhasil ditambahkan.');
+  return respond(req, res, true, 'Mesin baru berhasil ditambahkan.');
 });
-
-const updateMachine = asyncHandler(async (req, res) => {
-  const data = {
-    name: (req.body.name || '').trim(),
-    type: (req.body.type || '').trim(),
-    machine_id: (req.body.machine_id || '').trim(),
-  };
-
-  const updated = await storeModel.updateMachine(data);
-
-  if (!updated) {
-    return error(res, 'Gagal menyimpan data ke database', 500);
-  }
-
+const updateMachine = endpoint(async (req, res) => {
+  const data = requestMachineData(req);
+  data.machine_id = text(req.body.machine_id);
+  if (!data.machine_id || data.machine_id === '0') throw new BusinessError('ID mesin tidak ditemukan.');
+  if (!await storeModel.updateMachine(data)) return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
   updateStoreCache(req.user.store_id, 'machines');
-  return success(res, null, 'Mesin berhasil diperbaharui.');
+  return respond(req, res, true, 'Mesin berhasil diperbaharui.');
 });
-
-const deleteMachine = asyncHandler(async (req, res) => {
-  const id = req.body.machine_id || 0;
-
-  const deleted = await storeModel.deleteMachine(id, req.user.store_id);
-
-  if (!deleted) {
-    return error(res, 'Gagal menghapus mesin', 500);
-  }
-
+const deleteMachine = endpoint(async (req, res) => {
+  const id = req.body.machine_id ?? 0;
+  if (!id || id === '0') throw new BusinessError('ID mesin tidak ditemukan.');
+  if (!['number', 'string'].includes(typeof id)) throw new BusinessError('Data mesin tidak valid.');
+  if (!await storeModel.deleteMachine(id, req.user.store_id)) return respond(req, res, false, 'Gagal menghapus mesin', [], 500);
   updateStoreCache(req.user.store_id, 'machines');
-  return success(res, null, 'Mesin berhasil dihapus.');
+  return respond(req, res, true, 'Mesin berhasil dihapus.');
 });
 
-const machines = asyncHandler(async (req, res) => {
-  const machineList = await storeModel.getMachineByStoreId(req.user.store_id);
-  return success(res, machineList, 'Berhasil mengambil data mesin');
+// Tentukan MIME dari isi file, bukan ekstensi yang diberikan pengguna.
+function logoMime(buffer) {
+  const hex = buffer.subarray(0, 12).toString('hex');
+  if (hex.startsWith('89504e470d0a1a0a')) return 'image/png';
+  if (hex.startsWith('ffd8ff')) return 'image/jpeg';
+  if (/^GIF8[79]a/.test(buffer.toString('ascii', 0, 6))) return 'image/gif';
+  if (hex.startsWith('52494646') && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (hex.startsWith('00000100')) return 'image/vnd.microsoft.icon';
+  if (/^(?:\s|\uFEFF)*(?:<\?xml[^>]*>\s*)?<svg\b/i.test(buffer.toString('utf8'))) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+const storeLogo = endpoint(async (req, res) => {
+  const requested = req.query.path;
+  if (!requested || requested === '0' || typeof requested !== 'string') return respond(req, res, false, 'path required', [], 400);
+  const relative = requested.replace(/\.\.|\\/g, '').replace(/^\/+/, '');
+  let file;
+  try {
+    const root = await fs.realpath(path.join(env.uploadPath, 'image'));
+    const full = await fs.realpath(path.resolve(root, relative));
+    const resolved = path.relative(root, full);
+    if (!resolved || resolved.startsWith('..') || path.isAbsolute(resolved)) return respond(req, res, false, 'Logo not found', [], 404);
+    file = await fs.open(full, 'r');
+    const info = await file.stat();
+    if (!info.isFile()) return respond(req, res, false, 'Logo not found', [], 404);
+    const buffer = Buffer.alloc(512); const { bytesRead } = await file.read(buffer, 0, 512, 0);
+    res.set({ 'Content-Type': logoMime(buffer.subarray(0, bytesRead)), 'Content-Length': String(info.size),
+      'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' });
+    await pipeline(file.createReadStream({ start: 0 }), res);
+  } catch (e) {
+    if (res.headersSent) { res.destroy(e); return; }
+    if (['ENOENT', 'ENOTDIR', 'EISDIR', 'EINVAL'].includes(e.code) || e instanceof TypeError) return respond(req, res, false, 'Logo not found', [], 404);
+    throw e;
+  } finally { if (file) await file.close(); }
 });
-
-const storeName = asyncHandler(async (req, res) => {
-  const stores = await storeModel.getStoreForMaklun(req.user.store_id);
-  return success(res, stores, 'Berhasil mengambil data mesin');
-});
-
-module.exports = { store, createMachine, updateMachine, deleteMachine, machines, storeName };
+module.exports = { store, createMachine, updateMachine, deleteMachine, machines, storeName, storeLogo };

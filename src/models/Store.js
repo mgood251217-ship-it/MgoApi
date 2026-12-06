@@ -18,22 +18,6 @@ async function getMachineByStoreId(id) {
   return rows;
 }
 
-async function countNotif(id) {
-  const [rows] = await db.query(
-    'SELECT COUNT(*) as total FROM notifications WHERE is_read = 0 AND store_id = ?',
-    [id]
-  );
-  return rows[0] ? rows[0].total : '';
-}
-
-async function getNotifByStoreId(id) {
-  const [rows] = await db.query(
-    'SELECT * FROM notifications WHERE store_id = ? ORDER BY created_at DESC LIMIT 5',
-    [id]
-  );
-  return rows;
-}
-
 async function createMachine(data) {
   const [result] = await db.query('INSERT INTO machine (store_id, name, type) VALUES (?, ?, ?)', [
     data.store_id,
@@ -44,25 +28,24 @@ async function createMachine(data) {
 }
 
 async function updateMachine(data) {
-  const [result] = await db.query('UPDATE machine SET name = ?, type = ? WHERE machine_id = ?', [
+  const [result] = await db.query('UPDATE machine SET name = ?, type = ? WHERE machine_id = ? AND store_id = ?', [
     data.name,
     data.type,
     data.machine_id,
+    data.store_id,
   ]);
   return result.affectedRows > 0;
 }
 
 async function deleteMachine(id, storeId) {
-  const [result] = await db.query('DELETE FROM machine WHERE machine_id = ? AND store_id = ?', [id, storeId]);
-  return result.affectedRows > 0;
+  await db.query('DELETE FROM machine WHERE machine_id = ? AND store_id = ?', [id, storeId]);
+  return true;
 }
 
 module.exports = {
   getStoreById,
   getStoreForMaklun,
   getMachineByStoreId,
-  countNotif,
-  getNotifByStoreId,
   createMachine,
   updateMachine,
   deleteMachine,

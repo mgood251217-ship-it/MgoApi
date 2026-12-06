@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, dan Store sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -22,7 +22,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 0. Fondasi bersama | Konfigurasi DB/penyimpanan, koneksi dan transaksi, router, parser request, respons/error, CORS, autentikasi sesi/cookie/login desktop, izin dan pembatasan toko, waktu Asia/Jakarta, uang/desimal, penanda cache/notifikasi. |
 | [x] | 1. Produk: implementasi dan uji integrasi | Semua 19 action produk/kategori/finishing; CRUD/stok, pagination/pencarian varian, global master harga, varian/komponen, tingkatan, promo, paket, laser, bundle, penghapusan finishing dengan pemeriksaan referensi. |
 | [x] | 2. User: implementasi dan uji integrasi | Daftar, update, initial, pengaturan/foto/role dan validasi. Jangan menghidupkan kembali tambah/hapus user yang sudah dipindah ke Center. |
-| [ ] | 3. Store | Detail/nama/logo toko, mesin dan CRUD mesin, akses toko, upload/file dan pengaturan yang dikirim ke MgoApp. |
+| [x] | 3. Store: implementasi dan uji integrasi | Detail/nama/logo toko, mesin dan CRUD mesin, izin toko/pengguna, pembacaan file logo. Tidak ada endpoint upload logo atau update toko di API admin PHP saat ini. |
 | [ ] | 4. Setting | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
 | [ ] | 5. Order | Seluruh order dan item, kalkulasi harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses produksi, maklun, catatan, project, trigger cache dan arsip. |
 | [ ] | 6. Payment | Tambah/ubah/hapus pembayaran, pembayaran nota, nominal desimal, status, metode, transaksi dan pembaruan total/keuangan. |
@@ -39,7 +39,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
-Centang tahap Produk dan User menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+Centang tahap Produk, User, dan Store menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
 
 ## Definisi satu modul selesai
 
@@ -52,7 +52,7 @@ Centang tahap Produk dan User menyatakan implementasi dan uji integrasi selesai;
 
 ## Inventaris seluruh action PHP
 
-Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk dan User sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, dan Store sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
 ### AuthController — 5 action
 
@@ -97,13 +97,14 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `store` | `store` | auth | Ada; belum diverifikasi |
-| [ ] | `machines` | `machines` | auth | Ada; belum diverifikasi |
-| [ ] | `create_machine` | `createMachine` | auth | Ada; belum diverifikasi |
-| [ ] | `update_machine` | `updateMachine` | auth | Ada; belum diverifikasi |
-| [ ] | `delete_machine` | `deleteMachine` | auth | Ada; belum diverifikasi |
-| [ ] | `store_names` | `storeName` | auth | Ada; belum diverifikasi |
-| [ ] | `store_logo` | `storeLogo` | Tanpa auth pada route | Belum ada |
+| [x] | `store` | `store` | auth | Lulus PHP-Express (fixture) |
+| [x] | `machines` | `machines` | auth | Lulus PHP-Express (fixture) |
+| [x] | `create_machine` | `createMachine` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_machine` | `updateMachine` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_machine` | `deleteMachine` | auth | Lulus PHP-Express (fixture) |
+| [x] | `store_names` | `storeName` | auth | Lulus PHP-Express (fixture) |
+| [x] | `store_logo` | `storeLogo` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
+
 
 ### SettingController — 3 action
 
@@ -293,6 +294,25 @@ Penolakan izin mengembalikan 403 dan sesi tidak valid 401, tanpa redirect HTML. 
 
 Jalur Help lama dipisahkan pada `LegacyHelpRoutes`; perilakunya belum dimigrasikan dan status Help tetap terbuka. Login/logout menyeluruh juga tetap menjadi pekerjaan modul Auth.
 
+## Hasil modul Store
+
+Seluruh 7 action selesai: `store`, `machines`, `create_machine`, `update_machine`, `delete_machine`, `store_names`, dan `store_logo`. Semua metode model Store yang masih dipakai sudah dicocokkan. Helper notifikasi lama yang tidak lagi digunakan dihapus dari model Store; modul Notification tetap memiliki tahap tersendiri.
+
+- [x] Detail toko dan daftar mesin berdasarkan toko pengguna; urutan mesin menurut type/name mengikuti PHP.
+- [x] Daftar toko untuk maklun mengecualikan toko pengguna dan tetap diurutkan berdasarkan nama. Field dan pesan respons mengikuti sumber, termasuk pesan lama store_names.
+- [x] CRUD mesin untuk ADMIN/MANAGER, normalisasi input, validasi ID, respons data kosong berupa array, dan cache machines pada toko terkait.
+- [x] Cookie/sesi PHP dan JWT memakai ApiAuthMiddleware; role/toko pengguna diperiksa ulang dari database.
+- [x] Logo publik melalui `store_logo&path=store/nama-file`, berasal dari `BASE_PATH_UPLOAD/image/`, tanpa autentikasi seperti PHP. File dikirim sebagai stream dengan MIME dari isi gambar, Content-Length, cache satu hari dan CORS seperti sumber. PNG/JPEG/GIF/WebP/SVG/ICO diuji.
+- [x] `npm run test:stores`: 33 perbandingan langsung PHP-Express pada MariaDB sementara. Membandingkan status HTTP, respons, perubahan database/cache, serta isi biner dan header logo melalui HTTP PHP asli.
+- [x] Pemeriksaan tambahan: cookie/sesi/JWT, izin USER/MANAGER, pindah toko, JSON/form-data/urlencoded, data kosong, update tanpa perubahan, ID tidak ada/lintas toko, dan penolakan direktori/symlink logo yang keluar dari folder gambar.
+- [ ] Uji langsung halaman Store dan logo nota dari MgoApp terpasang di staging sebelum pengalihan production.
+
+Perbedaan yang disengaja: update mesin dibatasi `machine_id` **dan** `store_id`; ID yang tidak ditemukan pada toko pengguna ditolak dengan respons gagal, tanpa mengubah cache. PHP lama hanya membatasi update berdasarkan ID mesin, sehingga dapat mengubah mesin cabang lain. Hapus mesin tetap mengikuti PHP: query yang berhasil, meskipun tidak menghapus baris, dianggap sukses; SQL tetap membatasi toko. Izin ditolak 403 dan sesi tidak valid 401, tanpa redirect HTML.
+
+Path logo tetap dinormalisasi seperti PHP, lalu realpath diperiksa agar hanya file di dalam direktori image yang dapat dibaca. Direktori dan symlink keluar ditolak. Format gambar di luar PNG/JPEG/GIF/WebP/SVG/ICO memakai MIME application/octet-stream; deteksi MIME umum PHP untuk file bukan gambar tidak diterjemahkan seluruhnya.
+
+Pengujian Store memakai kebutuhan dan override lokasi binary yang sama dengan Produk/User. Fixture hanya untuk runner terisolasi, tidak untuk diunggah sebagai endpoint production. Modul ini tidak memindahkan CRUD toko dari Center maupun mengubah alur login/logout Auth yang belum dimigrasikan.
+
 ## Pekerjaan aktif
 
-**Produk dan User selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Store**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, dan Store selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Setting**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

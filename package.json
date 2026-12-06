@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon --watch src --watch server.js --watch ../.env --ext js,json,env server.js",
+    "test:cache": "node tests/cache.native.cjs",
     "test:products": "node tests/products.integration.cjs",
     "test:users": "node tests/users.integration.cjs",
     "test:stores": "node tests/stores.integration.cjs",

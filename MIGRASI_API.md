@@ -351,7 +351,7 @@ Seluruh 17 action aktif selesai dari 18 deklarasi route PHP. `delete_order` menu
 - [x] Diskon baru bisa dihapus setelah seluruh referensi itemnya, termasuk migration_product_ids, tidak lagi dipakai. Transaksi, rollback dan pesan konflik mengikuti PHP.
 - [x] Tujuan/proses maklun, validasi item/toko, reset proses ketika tujuan berubah, notifikasi masuk/perubahan proses, serta cache cabang sumber/tujuan setelah commit. Kompatibel ketika skema notifikasi atau kolom proses belum tersedia.
 - [x] Cookie/sesi PHP dan JWT, pembatasan toko pada seluruh jalur order, form-data/JSON, metadata per request, koneksi transaksi bersama untuk model Order/Project/Payment dan dependensi harga.
-- [x] Cache mengikuti jalur PHP, termasuk legacy item yang menunggu trigger dari klien. Penulis PHP/Node bersama dapat menggunakan PHP_CACHE_HELPER untuk dataset **dan** trigger order, dengan timezone Asia/Jakarta.
+- [x] Cache mengikuti jalur PHP, termasuk legacy item yang menunggu trigger dari klien. Penulis Center/Node memakai kunci cache bersama serta penggantian file atomik; trigger order mengikuti timezone Asia/Jakarta.
 - [x] `npm run test:orders`: 122 perbandingan PHP-Express pada MariaDB sementara. Mencakup respons/status, database, cache, harga, stok, pembayaran, notifikasi, urutan tambah/edit/hapus, aturan yang sudah berubah di katalog, promo per baris, produk lama terhapus dan fallback skema.
 - [x] Pemeriksaan tambahan: rollback kegagalan insert item/project/notifikasi; stale session dan akses lintas toko; satu stok terakhir hanya dipakai satu request; dua order bersamaan memperoleh nomorator berbeda. Regresi Produk juga lulus 40 perbandingan setelah dependensi harga ditambahkan.
 - [ ] Uji MgoApp terpasang pada staging, termasuk nota lama dan alur operasional cabang, sebelum pengalihan production.
@@ -490,11 +490,11 @@ check_update_dataset menerima autentikasi cookie/sesi PHP dan JWT, membaca datas
 
 - [x] Pembacaan file native asinkron dan paralel, tanpa cache memori permanen atau query database tambahan selain autentikasi. File hilang, JSON rusak, nilai bukan objek/array atau file tidak terbaca menghasilkan array kosong seperti PHP.
 - [x] order_trigger hanya ditambahkan jika berisi data. File order kosong tidak menambah key kosong dan tidak menimpa trigger yang sudah tersimpan pada dataset. Header X-MGO-Store-ID dan versi notifikasi memakai hasil pembacaan yang sama, tanpa membaca dataset lagi.
-- [x] Penulis Node tetap memakai file sementara dan rename, versi per modul meningkat, dan trigger order memakai tanggal Jakarta. Jika PHP_CACHE_HELPER aktif selama penulisan campuran PHP/Node, pembacaan Dataset memakai proses PHP asinkron dengan LOCK_SH. Jalur native tidak memanggil PHP.
+- [x] Penulis Node tetap memakai file sementara dan rename, versi per modul meningkat, dan trigger order memakai tanggal Jakarta. Dataset selalu dibaca secara native oleh Node tanpa proses PHP.
 - [x] npm run test:dataset: 7 perbandingan terarah PHP-Express atas body/status dan header: file hilang, dataset normal dengan trigger, trigger kosong, JSON rusak pada masing-masing file, nilai bukan objek, serta bridge shared lock PHP. Tambahan assertion memeriksa versi monoton, trigger baru, autentikasi dan penolakan sesi toko lama.
 - [ ] Uji pembaruan cache otomatis dari MgoApp terpasang di staging.
 
-Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menggantikan pengujian Notification tersendiri.
+Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. Upload helper cache Center terbaru jika Center dan Express menulis ke folder yang sama; keduanya memakai kunci dan penggantian file atomik tanpa bridge PHP. Pengujian ini tidak menggantikan uji staging atau menggantikan pengujian Notification tersendiri.
 
 ## Pekerjaan aktif
 
@@ -527,7 +527,7 @@ Dua action selesai: notifications (GET) dan read_notification (POST). MgoApp men
 - [x] npm run test:notifications: 11 perbandingan terarah PHP?Express untuk respons/status dan database, termasuk pagination, pesan Center/arsip, baca satu/semua, validasi, isolasi cabang dan tabel belum tersedia. Assertion tambahan memeriksa timestamp Jakarta, versi cache, izin USER, pemakaian ulang dan pesan baru di atas through_id.
 - [ ] Uji lonceng/popup dari aplikasi terpasang dengan notifikasi nyata lintas cabang.
 
-Tidak menambah tabel, SQL migrasi, polling atau API pembuatan notifikasi publik. Tes memakai MariaDB/folder sementara dan tidak mengubah db_lokal/production. Tetap gunakan PHP_CACHE_HELPER selama PHP dan Express sama-sama menulis cache pada penyimpanan bersama.
+Tidak menambah tabel, SQL migrasi, polling atau API pembuatan notifikasi publik. Tes memakai MariaDB/folder sementara dan tidak mengubah db_lokal/production. Gunakan helper cache Center terbaru untuk penguncian yang kompatibel dengan Node pada penyimpanan bersama.
 
 ## Realtime notifikasi melalui Ably
 
@@ -554,3 +554,14 @@ Klien memilih EXE/APK/DEB sesuai platform dan tidak menggunakan EXE sebagai cada
 Validasi: endpoint production PHP/Express mengembalikan metadata identik; HEAD kedua installer Windows/Android pada GitHub mendapat HTTP 200. Rilis belum menyediakan DEB, sehingga tidak ditambahkan URL Linux fiktif. Uji terarah meliputi routing Express/PHP, 12 skenario updater klien, metadata publik/paritas PHP, perubahan file langsung, file rusak/hilang dan header cache; tidak menulis database atau menjalankan installer. Build Vite dan lint file yang diubah lulus.
 
 Sumber metadata default MgoApi/src/controllers/version.json; APP_VERSION_FILE opsional harus menunjuk file yang dapat dibaca proses Express. Selama PHP lama masih dipakai, perbarui juga MgoAll/admin/controllers/version.json pada rilis berikutnya. Uji pemasangan installer penuh dari aplikasi terpasang tetap diperlukan saat rilis baru.
+
+
+## Cache Express tanpa runtime PHP
+
+Express memperbarui dataset, trigger order, dan membaca cache langsung melalui Node. `PHP_CACHE_HELPER` dan `PHP_BINARY` tidak dipakai lagi. Format JSON, versi monoton, notifikasi Ably, dan timezone Jakarta tetap dipertahankan.
+
+Untuk folder cache yang dipakai bersama Center/aplikasi PHP lama, upload `MgoAll/admin/functions/cacheHelpers.php` terbaru terlebih dahulu, lalu deploy/restart Express. Helper Center memakai kunci yang sama dan mengganti JSON secara atomik, sehingga perubahan bersamaan tidak saling menimpa. `BASE_PATH_UPLOAD` kedua server tetap harus menunjuk penyimpanan bersama yang sama. Tidak ada SQL tambahan. Environment `PHP_CACHE_HELPER` dan `PHP_BINARY` lama boleh dihapus.
+
+Kompatibilitas cookie/sesi lama tetap berupa pembacaan dan verifikasi JavaScript; bukan pemanggilan executable PHP. Center tetap aplikasi PHP tersendiri.
+
+Validasi `npm run test:cache`: runtime Node tetap bekerja meskipun binary/helper PHP diarahkan ke lokasi tidak ada, 180 penulisan bersamaan oleh Node dan Center mempertahankan seluruh versi/trigger, pembaca selalu mendapat JSON lengkap, pergantian hari Jakarta dan pemulihan JSON rusak lulus. Tes memakai folder sementara, tanpa mengubah database.

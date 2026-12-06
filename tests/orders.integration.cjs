@@ -34,7 +34,7 @@ async function freePort() {
   Object.assign(process.env, { MGO_ORDER_TEST: '1', MGO_PRODUCT_TEST: '1', DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_USER: 'root', DB_PASS: password, DB_NAME: 'mgo_product_test',
     ENCRYPTION_KEY: 'php-key-short-for-parity', JWT_SECRET: 'integration-only-secret', BASE_PATH_UPLOAD: upload, BASE_URL_UPLOAD: 'https://upload.example.test', PHP_SESSION_PATH: sessions,
     MGO_PHP_TEST_UPLOAD: phpUpload, MGO_PHP_SOURCE: process.env.MGO_PHP_SOURCE || path.resolve(repo, '../MgoAll/admin') });
-  delete process.env.PHP_CACHE_HELPER;
+
   const sql = await fs.readFile(path.join(fixtures,'products.sql'),'utf8') + '\n' + await fs.readFile(path.join(fixtures,'orders.sql'),'utf8');
   const marker = { orders_updated_at:2000000000, products_updated_at:500, notifications_updated_at:123 };
   async function reset() {
@@ -237,7 +237,7 @@ async function freePort() {
   const multipart=await fetch(base+'/api/?action=create_order_item',{method:'POST',headers:{Cookie:credentials.header,Connection:'close'},body:form});assert.equal((await multipart.json()).success,true);
   const alias=await request('item_price',{...baseItem,product_id:407});assert.equal(alias.body.success,true);
   assert.deepEqual(await phpCase({mode:'obsolete'}),{implemented:false});assert.equal((await request('delete_order',{order_id:101})).status,404);
-  const cacheHelper=require('../src/utils/cacheHelpers');process.env.PHP_CACHE_HELPER=path.join(process.env.MGO_PHP_SOURCE,'functions/cacheHelpers.php');process.env.PHP_BINARY=php;cacheHelper.updateOrderTrigger(8,101);delete process.env.PHP_CACHE_HELPER;
+  const cacheHelper=require('../src/utils/cacheHelpers');cacheHelper.updateOrderTrigger(8,101);
   await reset();await admin.query('UPDATE products SET stock=1 WHERE product_id=407');
   const racedItems=await Promise.all([104,102].map(order_id=>request('create_order_item',{...baseItem,order_id,product_id:407,judul:'CONCURRENT'})));
   assert.equal(racedItems.filter(row=>row.body.success).length,1,'Only one request can consume final stock');

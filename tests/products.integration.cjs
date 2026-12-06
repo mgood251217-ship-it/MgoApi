@@ -35,7 +35,7 @@ let daemon, admin, pool, server;
   Object.assign(process.env, { MGO_PRODUCT_TEST: '1', DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_USER: 'root', DB_PASS: password, DB_NAME: 'mgo_product_test',
     ENCRYPTION_KEY: 'php-key-short-for-parity', JWT_SECRET: 'integration-only-secret', BASE_PATH_UPLOAD: upload, PHP_SESSION_PATH: sessions,
     MGO_PHP_TEST_UPLOAD: phpUpload, MGO_PHP_SOURCE: process.env.MGO_PHP_SOURCE || path.resolve(repo, '../MgoAll/admin') });
-  delete process.env.PHP_CACHE_HELPER;
+
   const sql = await fs.readFile(path.join(fixtures, 'products.sql'), 'utf8');
   const marker = { products_updated_at: 2000000000, notifications_updated_at: 123 };
   async function reset() {
@@ -121,8 +121,8 @@ let daemon, admin, pool, server;
   assert.equal((await posted.json()).success,true);
   await reset();
   const cache = require('../src/utils/cacheHelpers');
-  process.env.PHP_CACHE_HELPER=path.join(process.env.MGO_PHP_SOURCE,'functions/cacheHelpers.php'); process.env.PHP_BINARY=php;
-  cache.updateStoreCache(8,['products','finishings']); delete process.env.PHP_CACHE_HELPER;
+
+  cache.updateStoreCache(8,['products','finishings']);
   const shared=JSON.parse(await fs.readFile(path.join(upload,'temp/dataset/store_8.json')));assert.equal(shared.products_updated_at,2000000001);assert.equal(shared.finishings_updated_at,2000000001);
   // Fallback: setiap request mengecek metadata sendiri; tidak perlu restart setelah migrasi skema.
   await admin.query('DROP TABLE product_variant_price_tiers; DROP TABLE product_promotions; DROP TABLE global_product_variants; DROP TABLE global_finishings; DROP TABLE product_bundle_items; DROP TABLE product_bundles; DROP TABLE production_components; ALTER TABLE products DROP finishing_ids; ALTER TABLE finishings DROP track_stock;');

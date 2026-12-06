@@ -1,9 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const {
-  execFileSync
-} = require('child_process');
 const env = require('../config/env');
 const {publishChange} = require('./notificationRealtime');
 const datasetDir = path.join(env.uploadPath, 'temp/dataset');
@@ -27,6 +24,7 @@ function writeMgoCacheFile(file, update) {
   fs.mkdirSync(path.dirname(file), {
     recursive: true
   });
+  // Protokol kunci yang sama dengan Center; JSON diganti secara atomik.
   const lock = file + '.node-lock';
   let descriptor;
   const deadline = Date.now() + 5000;
@@ -35,7 +33,7 @@ function writeMgoCacheFile(file, update) {
       descriptor = fs.openSync(lock, 'wx');
       fs.writeFileSync(descriptor, String(process.pid));
     } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
+      if (!['EEXIST', 'EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
       try {
         const pid = Number(fs.readFileSync(lock, 'utf8'));
         if (pid > 0) {
@@ -60,11 +58,27 @@ function writeMgoCacheFile(file, update) {
     const modified = fs.existsSync(file) ? fs.statSync(file).mtime : new Date();
     const data = update(readJsonSafe(file), modified);
     fs.writeFileSync(temporary, JSON.stringify(data));
-    fs.renameSync(temporary, file);
+    // Windows dapat menahan handle pembaca sebentar saat rename.
+    const renameDeadline = Date.now() + 1000;
+    for (;;) {
+      try { fs.renameSync(temporary, file); break; }
+      catch (error) {
+        if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || Date.now() >= renameDeadline) throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
   } finally {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
     fs.closeSync(descriptor);
-    fs.unlinkSync(lock);
+    const unlockDeadline = Date.now() + 1000;
+    for (;;) {
+      try { fs.unlinkSync(lock); break; }
+      catch (error) {
+        if (error.code === 'ENOENT') break;
+        if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || Date.now() >= unlockDeadline) throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
   }
 }
 function updateStoreCache(storeId, module) {
@@ -72,17 +86,6 @@ function updateStoreCache(storeId, module) {
     modules = [...new Set(Array.isArray(module) ? module : [module])];
   if (!modules.length) return;
   if (modules.some(name => typeof name !== 'string' || !/^[a-z_]+$/.test(name))) throw Error('Modul cache tidak valid.');
-  // Saat PHP dan Node menulis dataset yang sama, pakai flock milik PHP selama transisi.
-  // Setelah seluruh penulis beralih ke Node, helper native di bawah tidak membutuhkan PHP.
-  if (process.env.PHP_CACHE_HELPER) {
-    execFileSync(process.env.PHP_BINARY || 'php', ['-r', 'require $argv[1]; $_ENV["BASE_PATH_UPLOAD"]=$argv[2]; updateStoreCache((int)$argv[3],json_decode($argv[4],true,512,JSON_THROW_ON_ERROR),false);', '--', process.env.PHP_CACHE_HELPER, env.uploadPath, store, JSON.stringify(modules)], {
-      windowsHide: true,
-      timeout: 10000,
-      stdio: 'pipe'
-    });
-    if (modules.includes('notifications')) publishChange(store,readJsonSafe(path.join(datasetDir, `store_${store}.json`)).notifications_updated_at);
-    return;
-  }
   let notificationVersion;
   writeMgoCacheFile(path.join(datasetDir, `store_${store}.json`), data => {
     let version = nowUnix();
@@ -102,14 +105,6 @@ const dateJakarta = date => new Intl.DateTimeFormat('en-CA', {
 function updateOrderTrigger(storeId, orderId) {
   const store = storeKey(storeId),
     order = storeKey(orderId);
-  if (process.env.PHP_CACHE_HELPER) {
-    execFileSync(process.env.PHP_BINARY || 'php', ['-r', 'date_default_timezone_set("Asia/Jakarta"); require $argv[1]; $_ENV["BASE_PATH_UPLOAD"]=$argv[2]; updateOrderTrigger((int)$argv[3],(int)$argv[4]);', '--', process.env.PHP_CACHE_HELPER, env.uploadPath, store, order], {
-      windowsHide: true,
-      timeout: 10000,
-      stdio: 'pipe'
-    });
-    return;
-  }
   writeMgoCacheFile(path.join(ordersDir, `store_${store}.json`), (data, modified) => {
     if (dateJakarta(modified) !== dateJakarta(new Date())) data = {};
     data[order] = Math.max(nowUnix(), Number(data[order] || 0) + 1);
@@ -130,17 +125,6 @@ async function getStoreDataset(storeId) {
   const store = storeKey(storeId),
     datasetFile = path.join(datasetDir, `store_${store}.json`),
     orderFile = path.join(ordersDir, `store_${store}.json`);
-  // Penulis PHP memakai flock dan menulis langsung; baca dengan LOCK_SH selama transisi.
-  if (process.env.PHP_CACHE_HELPER) {
-    const code = `function readCache($path) { if (!is_file($path) || !is_readable($path)) return []; $file=@fopen($path,'r'); if (!$file) return []; try { if (!flock($file,LOCK_SH)) return []; $data=json_decode(stream_get_contents($file),true); return is_array($data)?$data:[]; } finally { flock($file,LOCK_UN); fclose($file); } } $data=readCache($argv[1]); $orders=readCache($argv[2]); if($orders)$data['order_trigger']=$orders; echo json_encode($data,JSON_THROW_ON_ERROR);`;
-    const exec = require('util').promisify(require('child_process').execFile);
-    const result = await exec(process.env.PHP_BINARY || 'php', ['-r', code, '--', datasetFile, orderFile], {
-      windowsHide: true,
-      timeout: 10000,
-      maxBuffer: 8 * 1024 * 1024
-    });
-    return JSON.parse(result.stdout);
-  }
   const [dataset, orders] = await Promise.all([readDatasetFile(datasetFile), readDatasetFile(orderFile)]);
   let data = dataset;
   if (Object.keys(orders).length) {

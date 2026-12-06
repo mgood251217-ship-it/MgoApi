@@ -34,7 +34,7 @@ async function freePort() {
   Object.assign(process.env, { MGO_DATASET_TEST: '1', MGO_PRODUCT_TEST: '1', DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_USER: 'root', DB_PASS: password, DB_NAME: 'mgo_product_test',
     ENCRYPTION_KEY: 'php-key-short-for-parity', JWT_SECRET: 'integration-only-secret', BASE_PATH_UPLOAD: upload, BASE_URL_UPLOAD: 'https://upload.example.test', PHP_SESSION_PATH: sessions,
     MGO_PHP_TEST_UPLOAD: phpUpload, MGO_PHP_SOURCE: process.env.MGO_PHP_SOURCE || path.resolve(repo, '../MgoAll/admin') });
-  delete process.env.PHP_CACHE_HELPER;
+
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const previous=new Date(today+'T00:00:00Z');previous.setUTCDate(previous.getUTCDate()-1);
   const next=new Date(today+'T00:00:00Z');next.setUTCMonth(next.getUTCMonth()+1,1);
@@ -89,15 +89,15 @@ async function freePort() {
    await writeFiles(dataset,orders);const actual=await request('check_update_dataset');const response=await fetch(phpUrl),expected=await response.json();
    assert.equal(actual.status,response.status);assert.deepEqual(actual.body,expected);for(const header of ['x-mgo-store-id','x-mgo-notifications-version'])assert.equal(actual.headers.get(header),response.headers.get(header));checks++;
   }
-  // Pembaca transisi memakai shared flock saat helper penulis PHP diaktifkan.
-  process.env.PHP_CACHE_HELPER=path.join(process.env.MGO_PHP_SOURCE,'functions/cacheHelpers.php');process.env.PHP_BINARY=php;
-  await writeFiles(...cases[1]);const bridged=await request('check_update_dataset'),phpResponse=await fetch(phpUrl);assert.deepEqual(bridged.body,await phpResponse.json());checks++;
-  delete process.env.PHP_CACHE_HELPER;
+  // Pembaca native mempertahankan respons dataset yang dipakai klien lama.
+
+  await writeFiles(...cases[1]);const nativeDataset=await request('check_update_dataset'),phpResponse=await fetch(phpUrl);assert.deepEqual(nativeDataset.body,await phpResponse.json());checks++;
+
   const helper=require('../src/utils/cacheHelpers');helper.updateStoreCache(8,['products','finishings']);const first=await helper.getStoreDataset(8);helper.updateStoreCache(8,'products');const second=await helper.getStoreDataset(8);assert(second.products_updated_at>first.products_updated_at);assert.equal(second.finishings_updated_at,first.finishings_updated_at);
   helper.updateOrderTrigger(8,103);assert((await helper.getStoreDataset(8)).order_trigger['103']);
   assert.equal((await request('check_update_dataset',undefined,{})).status,401);
   const wrong=await request('check_update_dataset',undefined,{Authorization:'Bearer '+token({user_id:1,store_id:14,role:'ADMIN'})});assert.equal(wrong.status,401);
-  console.log(`PASS: ${checks} focused PHP/Express Dataset comparisons; empty/corrupt files, order triggers, notification headers, PHP flock bridge, increasing cache versions and auth. Artifacts: ${directory}`);
+  console.log(`PASS: ${checks} focused PHP/Express Dataset comparisons; empty/corrupt files, order triggers, notification headers, native cache, increasing cache versions and auth. Artifacts: ${directory}`);
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
  if(phpServer&&phpServer.exitCode===null)phpServer.kill();if(server){server.close();server.closeAllConnections();}if(pool)await pool.end();if(admin){try{await admin.query('SHUTDOWN');}catch{}await admin.end();}if(daemon&&daemon.exitCode===null){await sleep(300);if(daemon.exitCode===null)daemon.kill();}
 });

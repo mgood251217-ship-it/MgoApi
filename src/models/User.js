@@ -26,8 +26,8 @@ async function updateUser(data, schema = new Schema(db)) {
   return result.affectedRows > 0;
 }
 
-async function getUsersInitial(storeId) {
-  const [rows] = await db.query(
+async function getUsersInitial(storeId, connection = db) {
+  const [rows] = await connection.query(
     'SELECT user_id, initial FROM users WHERE store_id = ? AND is_deleted = 0',
     [storeId]
   );

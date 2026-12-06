@@ -108,9 +108,9 @@ async function deleteProductById(data) {
   return result.affectedRows > 0;
 }
 
-async function getMaterialUsageByIntervalDate(storeId, startDate, endDate) {
-  const tracked = await new Schema(db).has('products', 'track_stock') ? 'p.track_stock=1' : "p.unit_type<>'~'";
-  const [rows] = await db.query(
+async function getMaterialUsageByIntervalDate(storeId, startDate, endDate, connection = db) {
+  const tracked = await new Schema(connection).has('products', 'track_stock') ? 'p.track_stock=1' : "p.unit_type<>'~'";
+  const [rows] = await connection.query(
     `SELECT
         p.product_id,
         p.name AS nama_barang,

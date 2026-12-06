@@ -179,18 +179,24 @@ function forConnection(db = pool) {
     return rows;
   }
   async function getDetailedOrderByIntervalDate(storeId, startDate, endDate) {
-    const [rows] = await db.query(`SELECT i.*, o.nomorator, o.customer_name, o.date, o.order_id, p.price, p.name AS product_name,
-        COALESCE(
-            (SELECT GROUP_CONCAT(f.name SEPARATOR ' ')
-             FROM finishings f
-             WHERE FIND_IN_SET(f.finishing_id, REPLACE(i.finishing, ' ', '')) > 0
-            ), '-'
-        ) AS finishing_names
-     FROM order_items i
-     INNER JOIN orders o ON i.order_id = o.order_id
-     LEFT JOIN products p ON i.product_id = p.product_id
-     WHERE o.store_id = ? AND o.date BETWEEN ? AND ?
-     ORDER BY o.customer_name DESC`, [storeId, startDate, endDate]);
+    const variants = (await schema.has('product_variants')) && (await schema.has('product_variant_components')) && (await schema.has('order_items', 'product_variant_id', 'product_variant_data'));
+    const material = await schema.has('order_items', 'laser_product_id');
+    const variantFields = variants ? ', variant_master.options_json AS variant_options_json,variant_master.price AS variant_master_price,variant_product.name AS variant_product_name,variant_product.unit_type AS variant_unit_type,variant_category.name AS variant_category_name' : '';
+    const variantJoins = variants ? 'LEFT JOIN product_variants variant_master ON variant_master.id=i.product_variant_id AND variant_master.product_id=i.product_id AND variant_master.store_id=i.store_id LEFT JOIN products variant_product ON variant_product.product_id=i.product_id AND variant_product.store_id=i.store_id LEFT JOIN categories variant_category ON variant_category.category_id=variant_product.category_id AND variant_category.store_id=i.store_id' : '';
+    const materialJoin = material ? 'LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=i.store_id' : '';
+    const [rows] = await db.query(`SELECT i.*, ${material ? 'laser.name' : 'NULL'} AS laser_material_name${variantFields}, o.nomorator, o.customer_name, o.date, o.order_id, p.price, COALESCE(p.name,i.judul) AS product_name,
+          COALESCE(
+              (SELECT GROUP_CONCAT(f.name SEPARATOR ' ')
+               FROM finishings f
+               WHERE FIND_IN_SET(f.finishing_id, REPLACE(i.finishing, ' ', '')) > 0
+              ), '-'
+          ) AS finishing_names
+       FROM order_items i
+       ${materialJoin} ${variantJoins}
+       INNER JOIN orders o ON i.order_id = o.order_id
+       LEFT JOIN products p ON i.product_id = p.product_id
+       WHERE o.store_id = ? AND o.date BETWEEN ? AND ?
+       ORDER BY o.customer_name DESC`, [storeId, startDate, endDate]);
     return rows;
   }
   async function getOrderArchive(storeId, startDate, endDate) {

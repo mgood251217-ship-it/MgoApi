@@ -11,7 +11,8 @@
     "test:settings": "node tests/settings.integration.cjs",
     "test:orders": "node tests/orders.integration.cjs",
     "test:payments": "node tests/payments.integration.cjs",
-    "test:finance": "node tests/finance.integration.cjs"
+    "test:finance": "node tests/finance.integration.cjs",
+    "test:reports": "node tests/reports.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

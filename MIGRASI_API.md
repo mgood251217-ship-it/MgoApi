@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, dan Meter sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, dan Failure sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -29,7 +29,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 7. Finance: implementasi dan uji integrasi | Rekap, pemasukan, pengeluaran/kategori, transfer dan sinkronisasi interval; rumus refreshFinance dipertahankan. Empat deklarasi mutasi usang tetap 404. |
 | [x] | 8. Report: implementasi dan uji integrasi | Laporan, detail transaksi, piutang, capture, analisis, omset, pemakaian, statistik, arsip dan maklun; termasuk controller/model pendukung laporan. |
 | [x] | 9. Meter: implementasi dan uji integrasi | Semua kelompok meteran dan alias lama, perhitungan varian/komponen, bundle, finishing, bahan, rasio print dan pembulatan. |
-| [ ] | 10. Failure | Master alasan, daftar/tambah/update/hapus kegagalan, harga global per varian, stok, format alasan aplikasi lama/baru sesuai PHP. |
+| [x] | 10. Failure: implementasi dan uji terarah | Master alasan, daftar/tambah/update/hapus kegagalan, harga global per varian, stok, format alasan aplikasi lama/baru sesuai PHP. |
 | [ ] | 11. Global Stock / Stok Opname | Semua endpoint stok, kelompok/kategori, stok toko lain, pengiriman, transaksi stok harian, hubungan master, riwayat dan laporan pendukung. |
 | [ ] | 12. Location | Daftar dan pemilihan lokasi; validasi serta dampaknya pada sesi/data pengguna. |
 | [ ] | 13. Notification | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
@@ -39,7 +39,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
-Centang tahap Produk, User, Store, Setting, Order, Payment, Finance, Report, dan Meter menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+Centang tahap Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, dan Failure menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
 
 ## Definisi satu modul selesai
 
@@ -52,7 +52,7 @@ Centang tahap Produk, User, Store, Setting, Order, Payment, Finance, Report, dan
 
 ## Inventaris seluruh action PHP
 
-Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, Order, Payment, Finance, Report, dan Meter sudah diverifikasi dengan fixture/database lokal; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, dan Failure sudah diverifikasi dengan fixture/database lokal; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
 ### AuthController — 5 action
 
@@ -217,16 +217,16 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `failure_reasons` | `index` | auth | Belum ada |
+| [x] | `failure_reasons` | `index` | auth | Lulus uji terarah PHP-Express |
 
 ### FailureController — 4 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `failure` | `index` | auth | Belum ada |
-| [ ] | `create_failure` | `create` | auth | Belum ada |
-| [ ] | `update_failure_info` | `updateInfo` | auth | Belum ada |
-| [ ] | `delete_failure` | `delete` | auth | Belum ada |
+| [x] | `failure` | `index` | auth | Lulus uji terarah PHP-Express |
+| [x] | `create_failure` | `create` | auth | Lulus uji terarah PHP-Express |
+| [x] | `update_failure_info` | `updateInfo` | auth | Lulus uji terarah PHP-Express |
+| [x] | `delete_failure` | `delete` | auth | Lulus uji terarah PHP-Express |
 
 ### GlobalStockController — 9 action
 
@@ -432,6 +432,19 @@ Seluruh 15 action PHP aktif diterjemahkan, termasuk meter_pakaian, meter_compone
 
 Rumus, kondisi data lama dan pembatasan kategori mengikuti sumber PHP saat ini. Tidak ada perubahan PHP, MgoApp atau skema production. Pengujian lokal ini memvalidasi data/skema yang tersedia; fallback pada skema yang tidak ada di db_lokal belum diuji secara terpisah. Helper yang baru mengembalikan hasil kosong dengan bentuk array PHP yang sama.
 
+## Hasil modul Failure
+
+Lima action tersedia: failure_reasons, failure, create_failure, update_failure_info dan delete_failure. Controller/routing Failure sebelumnya belum ada di Express; model lama diganti agar memakai failure_reason_ids dan varian sesuai PHP saat ini.
+
+- [x] Daftar kegagalan menampilkan alasan master dan teks kompatibilitas aplikasi lama, operator/mesin, nama finishing, label varian, tanggal serta nilai kerugian dari harga global produk/varian dan finishing. Varian tanpa tarif memakai harga global produk.
+- [x] Pembuatan menerima form-data/JSON, ID master atau teks lama. Teks desain/cetak/finishing tetap dicocokkan atau dibuat sebagai master; penyebab manual hanya disimpan di failure_cause_other dan tidak menambah checkbox.
+- [x] Perhitungan harga dan kebutuhan stok memakai helper OrderItem yang sudah diterjemahkan. Produk dan finishing dikunci; simpan kegagalan, master alasan serta pengurangan stok berada dalam satu transaksi. Kegagalan stok membatalkan semuanya. Cache failures/products/finishings diperbarui setelah commit.
+- [x] Ubah info dan hapus tetap tersedia untuk pengguna terautentikasi. Penghapusan tidak mengembalikan stok, mengikuti PHP. Ubah info ditambah pembatasan store_id; PHP lama belum membatasi toko pada query tersebut.
+- [x] npm run test:failures: 8 perbandingan terarah PHP-Express atas respons/status serta isi database: daftar, master alasan, tambah dengan input lama/ID, tambah varian, varian salah, stok kurang, ubah info dan hapus. Tambahan assertion memeriksa isolasi toko serta penolakan tanpa autentikasi.
+- [ ] Uji langsung formulir kegagalan dari MgoApp terpasang di staging.
+
+Pengujian mutasi memakai database sementara; data db_lokal dan production tidak diubah. Sesuai permintaan, tidak menjalankan kembali seluruh regresi modul lain. Ini pengujian alur utama, bukan seluruh kombinasi input/skema lama. Tidak ada SQL migrasi production atau perubahan MgoApp.
+
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, dan Meter selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Failure**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, dan Failure selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Global Stock / Stok Opname**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

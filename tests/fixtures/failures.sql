@@ -1,0 +1,11 @@
+ALTER TABLE products ADD stock DECIMAL(15,4) DEFAULT 1000;
+ALTER TABLE finishings ADD stock DECIMAL(15,4) DEFAULT 1000,ADD track_stock INT DEFAULT 1,ADD price DECIMAL(15,2) DEFAULT 1000,ADD category_id INT DEFAULT 1;
+ALTER TABLE global_products ADD failed_price DECIMAL(15,2) DEFAULT 5000;
+ALTER TABLE global_product_variants ADD failed_price DECIMAL(15,2) NULL;
+UPDATE global_product_variants SET failed_price=6000 WHERE id=1;
+CREATE TABLE machine(machine_id INT PRIMARY KEY,name VARCHAR(100),type VARCHAR(100));
+INSERT INTO machine VALUES(1,'MESIN','OUTDOOR');
+CREATE TABLE failure_reasons(failure_reason_id INT PRIMARY KEY AUTO_INCREMENT,type VARCHAR(30),name VARCHAR(255),UNIQUE(type,name));
+INSERT INTO failure_reasons VALUES(1,'print','BERGARIS'),(2,'design','TYPO'),(3,'cause','LAMA');
+CREATE TABLE failure(failure_id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,store_id INT,nomorator VARCHAR(30),customer_name VARCHAR(100),machine_id INT,product_id INT,judul TEXT,size VARCHAR(100),quantity INT,finishing TEXT,date DATE,failure_cause_other TEXT,loss_burden TEXT,info TEXT,failure_reason_ids TEXT,product_variant_id INT NULL);
+INSERT INTO failure VALUES(1,1,8,'000101','TEST',1,10,'MILANO','XL',2,'102','{{TODAY}}','MANUAL','TOKO','AWAL','[1,2]',1),(2,3,14,'000103','LAIN',1,6,'LAIN','1x1',1,'-','{{TODAY}}','','TOKO','LAIN','[]',NULL);

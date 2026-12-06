@@ -13,7 +13,8 @@
     "test:payments": "node tests/payments.integration.cjs",
     "test:finance": "node tests/finance.integration.cjs",
     "test:reports": "node tests/reports.integration.cjs",
-    "test:meters:local": "node tests/meters.local.cjs"
+    "test:meters:local": "node tests/meters.local.cjs",
+    "test:failures": "node tests/failures.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

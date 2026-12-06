@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location sudah menerima cookie/sesi PHP dan JWT; Auth juga sudah diterjemahkan dan diuji; Notification tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location sudah menerima cookie/sesi PHP dan JWT; Auth juga sudah diterjemahkan dan diuji; Notification juga sudah diterjemahkan dan diuji. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -32,7 +32,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 10. Failure: implementasi dan uji terarah | Master alasan, daftar/tambah/update/hapus kegagalan, harga global per varian, stok, format alasan aplikasi lama/baru sesuai PHP. |
 | [x] | 11. Global Stock / Stok Opname: implementasi dan uji terarah | Semua endpoint stok, kelompok/kategori, stok toko lain, pengiriman, transaksi stok harian, hubungan master, riwayat dan laporan pendukung. |
 | [x] | 12. Location: implementasi dan uji terarah | Daftar dan pemilihan lokasi; validasi serta dampaknya pada sesi/data pengguna. |
-| [ ] | 13. Notification | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
+| [x] | 13. Notification: implementasi dan uji integrasi | Notifikasi masuk/proses maklun dan tindakan Center, judul/isi, target cabang, status dibaca per cabang, timezone dan penanda pembaruan tanpa polling tambahan. |
 | [x] | 14. Help: implementasi dan uji terarah | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
 | [x] | 15. Tutorial: implementasi dan uji terarah | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
 | [x] | 16. Dataset: implementasi dan uji terarah | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
@@ -83,8 +83,8 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `notifications` | `index` | auth | Belum ada |
-| [ ] | `read_notification` | `read` | auth | Belum ada |
+| [x] | `notifications` | `index` | auth | Lulus uji terarah PHP?Express |
+| [x] | `read_notification` | `read` | auth | Lulus uji terarah PHP?Express |
 
 ### HelpController — 2 action
 
@@ -494,11 +494,11 @@ check_update_dataset menerima autentikasi cookie/sesi PHP dan JWT, membaca datas
 - [x] npm run test:dataset: 7 perbandingan terarah PHP-Express atas body/status dan header: file hilang, dataset normal dengan trigger, trigger kosong, JSON rusak pada masing-masing file, nilai bukan objek, serta bridge shared lock PHP. Tambahan assertion memeriksa versi monoton, trigger baru, autentikasi dan penolakan sesi toko lama.
 - [ ] Uji pembaruan cache otomatis dari MgoApp terpasang di staging.
 
-Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menutup tahap Notification yang masih terbuka.
+Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menggantikan pengujian Notification tersendiri.
 
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, Dataset, dan Auth selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, Dataset, Auth, dan Notification selesai pada tingkat implementasi serta uji integrasi.** Berikutnya pengalihan **updater** dan pengujian MgoApp terpasang. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
 
 ## Hasil modul Auth
 
@@ -514,3 +514,17 @@ Lima action tersedia: login, desktop_login, session, logout dan test_connection.
 Sebelum mengaktifkan Auth: jalankan migrations/auth.sql pada database bersama untuk menambahkan mgo_auth_sessions dan desktop_login_tickets; tidak mengubah tabel lama. Upload admin/functions/DesktopLoginTicket.php pada server PHP agar Center membuat tiket database. Tanpa tabel, PHP tetap memakai tiket file lama; tiket tersebut tidak dapat dipakai oleh Express pada server terpisah. Pasang JWT_SECRET dan ENCRYPTION_KEY (sama dengan PHP), direktori AUTH_STATE_PATH yang dapat ditulis, kemudian restart Express. Tabel login_activity perlu memiliki source dan administrator_id sesuai skema PHP saat ini.
 
 SQL belum dijalankan pada db_lokal maupun production. PHP lama tidak dihapus atau dialihkan. Pengujian terarah ini belum mencakup reCAPTCHA Google langsung, proxy hosting nyata atau seluruh frontend terpasang.
+
+## Hasil modul Notification
+
+Dua action selesai: notifications (GET) dan read_notification (POST). MgoApp mengarahkannya ke Express jika VITE_API_BACKEND=express; konfigurasi php tetap memakai endpoint PHP.
+
+- [x] Daftar dibatasi cabang sesi, 30 pesan per halaman dengan before_id/next_cursor. expected_store_id mencegah pembacaan cabang lama setelah Kelola/pindah sesi. Jumlah belum dibaca dan latest_id dihitung per cabang.
+- [x] Judul/isi mengikuti master notification_types. Nama produk, cabang, administrator/pengguna serta nomor nota aktif/arsip diambil sekaligus per halaman; tidak ada query per pesan. Status aktif maklun dan tanggal order mengikuti PHP. Tanggal notifikasi dikirim dengan offset Jakarta +07:00.
+- [x] Baca satu/semua dibatasi store_id sesi. Baca semua hanya sampai through_id agar pesan yang baru datang tetap belum dibaca. read_at yang sudah ada dipertahankan; seluruh akun dalam cabang berbagi status dibaca.
+- [x] Cache notifications diperbarui sesudah perubahan dan respons membawa versi serta cabang. Kegagalan cache tidak membatalkan perubahan status yang sudah tersimpan. Mekanisme aktivitas/tab/focus dan popup MgoApp tetap dipakai tanpa polling baru.
+- [x] Helper pembuatan maklun tetap tersedia untuk Order; centerChanged juga diterjemahkan sebagai helper internal tanpa route publik tambahan. Tindakan Center tetap dapat menulis melalui PHP pada tabel/cache bersama.
+- [x] npm run test:notifications: 11 perbandingan terarah PHP?Express untuk respons/status dan database, termasuk pagination, pesan Center/arsip, baca satu/semua, validasi, isolasi cabang dan tabel belum tersedia. Assertion tambahan memeriksa timestamp Jakarta, versi cache, izin USER, pemakaian ulang dan pesan baru di atas through_id.
+- [ ] Uji lonceng/popup dari aplikasi terpasang dengan notifikasi nyata lintas cabang.
+
+Tidak menambah tabel, SQL migrasi, polling atau API pembuatan notifikasi publik. Tes memakai MariaDB/folder sementara dan tidak mengubah db_lokal/production. Tetap gunakan PHP_CACHE_HELPER selama PHP dan Express sama-sama menulis cache pada penyimpanan bersama.

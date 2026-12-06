@@ -16,6 +16,7 @@ const locationActions = require('./LocationRoutes');
 const meterActions = require('./MeterRoutes');
 const failureActions = require('./FailureRoutes');
 const stockActions = require('./GlobalStockRoutes');
+const notificationActions = require('./NotificationRoutes');
 
 const actions = {
   ...authActions,
@@ -34,6 +35,7 @@ const actions = {
   ...meterActions,
   ...failureActions,
   ...stockActions,
+  ...notificationActions,
 };
 
 // Express menghentikan alur ketika middleware mengirim respons (misalnya 401).

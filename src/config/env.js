@@ -37,9 +37,11 @@ module.exports = {
   baseUrl: process.env.BASE_URL || '',
   uploadUrl: process.env.BASE_URL_UPLOAD || '',
   appVersionFile: process.env.APP_VERSION_FILE || '',
+  authStatePath: process.env.AUTH_STATE_PATH || path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
+  trustProxy: process.env.TRUST_PROXY || false,
 
   recaptcha: {
-    secret: process.env.RECAPTCHA_SECRET || '',
+    secret: process.env.RECAPTCHA_SECRET || process.env.RECAPTCHA_SECRET_KEY || '',
   },
 
   encryptionKey: process.env.ENCRYPTION_KEY,

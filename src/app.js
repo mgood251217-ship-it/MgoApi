@@ -11,6 +11,7 @@ const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
+app.set('trust proxy', env.trustProxy);
 
 const corsOptions = {
   origin(origin, callback) {

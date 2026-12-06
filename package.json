@@ -4,7 +4,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js",
+    "dev": "nodemon --watch src --watch server.js --ext js,json server.js",
     "test:products": "node tests/products.integration.cjs",
     "test:users": "node tests/users.integration.cjs",
     "test:stores": "node tests/stores.integration.cjs",
@@ -18,7 +18,8 @@
     "test:global-stocks": "node tests/global-stocks.integration.cjs",
     "test:locations": "node tests/locations.integration.cjs",
     "test:help-tutorials": "node tests/help-tutorials.integration.cjs",
-    "test:dataset": "node tests/dataset.integration.cjs"
+    "test:dataset": "node tests/dataset.integration.cjs",
+    "test:auth": "node tests/auth.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

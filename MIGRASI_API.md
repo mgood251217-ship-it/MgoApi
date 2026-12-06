@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location sudah menerima cookie/sesi PHP dan JWT; Auth juga sudah diterjemahkan dan diuji; Notification tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -36,7 +36,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 14. Help: implementasi dan uji terarah | Daftar dan pembuatan bantuan, jawaban, izin, file/upload dan respons aplikasi. |
 | [x] | 15. Tutorial: implementasi dan uji terarah | Data tutorial, `updated_at`, URL/file video dan kontrak cache lokal aplikasi. |
 | [x] | 16. Dataset: implementasi dan uji terarah | Semua penanda update modul dan trigger order sesuai toko/sesi; pembacaan/penulisan cache dan kompatibilitas MgoApp lama. |
-| [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
+| [x] | 17. Auth: implementasi dan uji integrasi | Login, desktop_login, logout, session dan test_connection lulus 12 uji terarah. Uji MgoApp terpasang tetap diperlukan; tidak menutup fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
 Centang tahap Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
@@ -58,11 +58,11 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `test_connection` | `testConnection` | Tanpa auth pada route | Ada; belum diverifikasi |
-| [ ] | `login` | `login` | Tanpa auth pada route | Ada; belum diverifikasi |
-| [ ] | `desktop_login` | `desktopLogin` | Tanpa auth pada route | Belum ada |
-| [ ] | `logout` | `logout` | auth | Ada; belum diverifikasi |
-| [ ] | `session` | `session` | Tanpa auth pada route | Ada; belum diverifikasi |
+| [x] | `test_connection` | `testConnection` | Tanpa auth pada route | Lulus uji Auth terarah |
+| [x] | `login` | `login` | Tanpa auth pada route | Lulus uji Auth terarah |
+| [x] | `desktop_login` | `desktopLogin` | Tanpa auth pada route | Lulus tiket PHP?Express |
+| [x] | `logout` | `logout` | auth | Lulus uji Auth terarah |
+| [x] | `session` | `session` | Tanpa auth pada route | Lulus uji Auth terarah |
 
 ### DatasetController — 1 action
 
@@ -494,8 +494,23 @@ check_update_dataset menerima autentikasi cookie/sesi PHP dan JWT, membaca datas
 - [x] npm run test:dataset: 7 perbandingan terarah PHP-Express atas body/status dan header: file hilang, dataset normal dengan trigger, trigger kosong, JSON rusak pada masing-masing file, nilai bukan objek, serta bridge shared lock PHP. Tambahan assertion memeriksa versi monoton, trigger baru, autentikasi dan penolakan sesi toko lama.
 - [ ] Uji pembaruan cache otomatis dari MgoApp terpasang di staging.
 
-Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menutup tahap Notification/Auth yang masih terbuka.
+Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Pengujian memakai database autentikasi dan folder cache sementara; db_lokal/production tidak diubah. PHP_CACHE_HELPER diperlukan saat masih ada penulis PHP karena file PHP ditulis langsung dengan flock; setelah seluruh penulis beralih ke Node, kosongkan variabel itu untuk jalur native yang lebih ringan. Pengujian ini tidak menggantikan uji staging atau menutup tahap Notification yang masih terbuka.
 
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, dan Dataset selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, Dataset, dan Auth selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Notification**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+
+## Hasil modul Auth
+
+Lima action tersedia: login, desktop_login, session, logout dan test_connection. MgoApp memakai Auth Express jika VITE_API_BACKEND=express; konfigurasi php tetap memakai API lama. Respons login Express menambahkan sesi pengguna/toko serta token agar aplikasi tidak bergantung pada bootstrap cookie lintas domain.
+
+- [x] Login desktop/mobile mengikuti PHP tanpa reCAPTCHA; browser memverifikasi reCAPTCHA. Pembatasan 10 percobaan akun dan 100 per IP selama 5 menit memakai file lokal proses server, tidak dibagikan otomatis antar instance/PHP.
+- [x] Token baru terdaftar di database dan dicabut saat logout. Token JWT lama tanpa sid serta cookie/sesi PHP masih diterima untuk transisi; pencabutan native berlaku untuk token baru. Identitas, toko dan role diperiksa ulang.
+- [x] Cookie bertanda tangan PHP tetap diterbitkan untuk action yang belum berpindah. LoginActivity mencatat sumber, IP dan administrator Kelola. IP proxy hanya dipercaya jika TRUST_PROXY berisi alamat proxy tepercaya.
+- [x] Tiket Kelola Center disimpan sebagai hash, berlaku 120 detik dan dikonsumsi sekali melalui transaksi. Izin administrator serta pengguna/cabang diperiksa ulang saat dipakai.
+- [x] npm run test:auth lulus 12 alur terarah pada database sementara: login/sesi/cookie, pencabutan logout, kompatibilitas cookie PHP, tiket dari PHP, pemakaian ulang/kedaluwarsa, peran produksi, log/IP dan pembatasan percobaan. Build Vite MgoApp lulus.
+- [ ] Uji login/logout dan Kelola Center dari MgoApp terpasang di server staging.
+
+Sebelum mengaktifkan Auth: jalankan migrations/auth.sql pada database bersama untuk menambahkan mgo_auth_sessions dan desktop_login_tickets; tidak mengubah tabel lama. Upload admin/functions/DesktopLoginTicket.php pada server PHP agar Center membuat tiket database. Tanpa tabel, PHP tetap memakai tiket file lama; tiket tersebut tidak dapat dipakai oleh Express pada server terpisah. Pasang JWT_SECRET dan ENCRYPTION_KEY (sama dengan PHP), direktori AUTH_STATE_PATH yang dapat ditulis, kemudian restart Express. Tabel login_activity perlu memiliki source dan administrator_id sesuai skema PHP saat ini.
+
+SQL belum dijalankan pada db_lokal maupun production. PHP lama tidak dihapus atau dialihkan. Pengujian terarah ini belum mencakup reCAPTCHA Google langsung, proxy hosting nyata atau seluruh frontend terpasang.

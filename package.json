@@ -8,7 +8,8 @@
     "test:products": "node tests/products.integration.cjs",
     "test:users": "node tests/users.integration.cjs",
     "test:stores": "node tests/stores.integration.cjs",
-    "test:settings": "node tests/settings.integration.cjs"
+    "test:settings": "node tests/settings.integration.cjs",
+    "test:orders": "node tests/orders.integration.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

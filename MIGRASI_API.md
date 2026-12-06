@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, Store, dan Setting sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, Setting, dan Order sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -24,7 +24,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 2. User: implementasi dan uji integrasi | Daftar, update, initial, pengaturan/foto/role dan validasi. Jangan menghidupkan kembali tambah/hapus user yang sudah dipindah ke Center. |
 | [x] | 3. Store: implementasi dan uji integrasi | Detail/nama/logo toko, mesin dan CRUD mesin, izin toko/pengguna, pembacaan file logo. Tidak ada endpoint upload logo atau update toko di API admin PHP saat ini. |
 | [x] | 4. Setting: implementasi dan uji integrasi | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
-| [ ] | 5. Order | Seluruh order dan item, kalkulasi harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses produksi, maklun, catatan, project, trigger cache dan arsip. |
+| [x] | 5. Order: implementasi dan uji integrasi | Seluruh action aktif order/item, harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses, maklun, catatan/project dan cache. delete_order adalah deklarasi usang; arsip dikerjakan pada Report. |
 | [ ] | 6. Payment | Tambah/ubah/hapus pembayaran, pembayaran nota, nominal desimal, status, metode, transaksi dan pembaruan total/keuangan. |
 | [ ] | 7. Finance | Rekap, pemasukan, pengeluaran/kategori, transfer, sinkronisasi interval. `refreshFinance` dan rumus PHP harus tetap akurat. |
 | [ ] | 8. Report | Laporan, detail transaksi, piutang, capture, analisis, omset, pemakaian, statistik, arsip dan maklun; termasuk controller/model pendukung laporan. |
@@ -39,7 +39,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
-Centang tahap Produk, User, Store, dan Setting menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+Centang tahap Produk, User, Store, Setting, dan Order menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
 
 ## Definisi satu modul selesai
 
@@ -52,7 +52,7 @@ Centang tahap Produk, User, Store, dan Setting menyatakan implementasi dan uji i
 
 ## Inventaris seluruh action PHP
 
-Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, dan Setting sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, dan Order sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
 ### AuthController — 5 action
 
@@ -144,24 +144,25 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `get_orders` | `index` | auth | Ada; belum diverifikasi |
-| [ ] | `create_order` | `create` | auth | Ada; belum diverifikasi |
-| [ ] | `update_order` | `update` | auth | Ada; belum diverifikasi |
-| [ ] | `delete_order` | `delete` | auth | Ada; belum diverifikasi |
-| [ ] | `history_name_and_nomor` | `getHistoryNameAndNomor` | auth | Ada; belum diverifikasi |
-| [ ] | `trigger_order_update` | `triggerOrderUpdate` | auth | Ada; belum diverifikasi |
-| [ ] | `order_detail` | `orderDetail` | auth | Ada; belum diverifikasi |
-| [ ] | `item_price` | `fullPrice` | auth | Ada; belum diverifikasi |
-| [ ] | `create_order_item` | `createItem` | auth | Ada; belum diverifikasi |
-| [ ] | `update_item` | `updateItem` | auth | Belum ada |
-| [ ] | `delete_order_item` | `deleteItem` | auth | Ada; belum diverifikasi |
-| [ ] | `delete_order_discount` | `deleteDiscount` | auth | Belum ada |
-| [ ] | `full_price_item` | `fullPrice` | auth | Ada; belum diverifikasi |
-| [ ] | `update_maklun` | `updateMaklun` | auth | Ada; belum diverifikasi |
-| [ ] | `update_maklun_process` | `updateMaklunProcess` | auth | Belum ada |
-| [ ] | `update_project` | `updateProject` | auth | Ada; belum diverifikasi |
-| [ ] | `update_customer_note` | `createNote` | auth | Ada; belum diverifikasi |
-| [ ] | `update_detail_note` | `createNoteDetail` | auth | Ada; belum diverifikasi |
+| [x] | `get_orders` | `index` | auth | Lulus PHP-Express (fixture) |
+| [x] | `create_order` | `create` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_order` | `update` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_order` | `delete` | auth | Usang: metode PHP tidak ada; Express 404 |
+| [x] | `history_name_and_nomor` | `getHistoryNameAndNomor` | auth | Lulus PHP-Express (fixture) |
+| [x] | `trigger_order_update` | `triggerOrderUpdate` | auth | Lulus PHP-Express (fixture) |
+| [x] | `order_detail` | `orderDetail` | auth | Lulus PHP-Express (fixture) |
+| [x] | `item_price` | `fullPrice` | auth | Lulus PHP-Express (fixture) |
+| [x] | `create_order_item` | `createItem` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_item` | `updateItem` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_order_item` | `deleteItem` | auth | Lulus PHP-Express (fixture) |
+| [x] | `delete_order_discount` | `deleteDiscount` | auth | Lulus PHP-Express (fixture) |
+| [x] | `full_price_item` | `fullPrice` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_maklun` | `updateMaklun` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_maklun_process` | `updateMaklunProcess` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_project` | `updateProject` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_customer_note` | `createNote` | auth | Lulus PHP-Express (fixture) |
+| [x] | `update_detail_note` | `createNoteDetail` | auth | Lulus PHP-Express (fixture) |
+
 
 ### LocationController — 2 action
 
@@ -336,6 +337,30 @@ Perbedaan yang disengaja: JSON versi berupa scalar nonkosong (misalnya string) d
 
 Fixture pengujian memanggil kode SettingController PHP asli; hanya path hardcoded version.json yang dialihkan ke file sementara. Tidak ada file atau database production yang diubah. Binary dan override lokasi runner sama dengan pengujian modul sebelumnya.
 
+## Hasil modul Order
+
+Seluruh 17 action aktif selesai dari 18 deklarasi route PHP. `delete_order` menunjuk metode `delete` yang tidak ada pada OrderController PHP sekarang. Endpoint tersebut tetap 404 di Express; penghapusan nota tidak dihidupkan kembali dari kerangka lama. Arsip dan helper khusus Report diverifikasi ketika modul Report dimigrasikan.
+
+- [x] Daftar order: interval tanggal Jakarta, pencarian, batas pelanggan per sistem, hak akses role, minimal satu kategori cocok untuk bagian produksi, initial operator/proses, pembayaran dan status terbaru.
+- [x] Tambah/update order, nomorator OFFLINE/ONLINE beserta pergantian sesi, project awal, ID terenkripsi yang bisa dibaca PHP, operator sesuai toko, catatan pelanggan/operator dan pembatasan sesi catatan, proses beberapa order, history nama/nomor.
+- [x] Preview harga melalui item_price/full_price_item memakai perhitungan yang sama dengan simpan item: PCS, M/M2, CM/CM2, DTF/DTF UV, MENIT, KG, bahan kiloan lama, tambahan ukuran TEKSTIL/KAOS, minimum PRINT UV, serta diskon desimal.
+- [x] Varian dengan komponen, snapshot nota lama dan tarif menit lama, harga bertingkat produk/varian, promo per baris, paket finishing, konversi laser dan paket gabungan. Aturan/harga nota yang sudah dimulai tetap mengikuti snapshot sesuai PHP.
+- [x] Tambah/edit/hapus item, penggabungan baris sesuai PHP, refresh harga bertingkat setelah perubahan jumlah, stok utama/finishing, stock tracking, pengembalian stok, minimum satu meter dan pembulatan total nota ke bawah per Rp500, serta status pembayaran setelah perubahan yang relevan.
+- [x] Finishing terpisah mendukung luas maupun nota panjang lama. Hapus item lama tetap mengembalikan stok finishing ketika produk utama sudah dihapus.
+- [x] Diskon baru bisa dihapus setelah seluruh referensi itemnya, termasuk migration_product_ids, tidak lagi dipakai. Transaksi, rollback dan pesan konflik mengikuti PHP.
+- [x] Tujuan/proses maklun, validasi item/toko, reset proses ketika tujuan berubah, notifikasi masuk/perubahan proses, serta cache cabang sumber/tujuan setelah commit. Kompatibel ketika skema notifikasi atau kolom proses belum tersedia.
+- [x] Cookie/sesi PHP dan JWT, pembatasan toko pada seluruh jalur order, form-data/JSON, metadata per request, koneksi transaksi bersama untuk model Order/Project/Payment dan dependensi harga.
+- [x] Cache mengikuti jalur PHP, termasuk legacy item yang menunggu trigger dari klien. Penulis PHP/Node bersama dapat menggunakan PHP_CACHE_HELPER untuk dataset **dan** trigger order, dengan timezone Asia/Jakarta.
+- [x] `npm run test:orders`: 122 perbandingan PHP-Express pada MariaDB sementara. Mencakup respons/status, database, cache, harga, stok, pembayaran, notifikasi, urutan tambah/edit/hapus, aturan yang sudah berubah di katalog, promo per baris, produk lama terhapus dan fallback skema.
+- [x] Pemeriksaan tambahan: rollback kegagalan insert item/project/notifikasi; stale session dan akses lintas toko; satu stok terakhir hanya dipakai satu request; dua order bersamaan memperoleh nomorator berbeda. Regresi Produk juga lulus 40 perbandingan setelah dependensi harga ditambahkan.
+- [ ] Uji MgoApp terpasang pada staging, termasuk nota lama dan alur operasional cabang, sebelum pengalihan production.
+
+Perbedaan yang disengaja: transaksi juga melindungi jalur item/order lama yang dahulu menulis beberapa tabel tanpa transaksi. Order dan nomorator baru dibatalkan bila project awal gagal. Order dikunci sebelum perubahan item; stok dikunci sebelum pengurangan agar request bersamaan tidak memakai stok yang sama. Update/detail/catatan/proses/preview order lintas toko ditolak, dan operator untuk order baru harus berasal dari toko yang sama. Perubahan ini menutup akses/hasil parsial yang mungkin terjadi pada PHP lama.
+
+NotificationController/model baru dalam tahap ini hanya menerjemahkan dependensi pembuatan notifikasi maklun, bukan endpoint daftar/dibaca atau seluruh tindakan Center. Tahap Notification tetap terbuka. Model Payment baru menyediakan koneksi transaksi terikat untuk status pembayaran; seluruh API pembayaran tetap menjadi tahap berikutnya. Model Order mempertahankan helper Report lama sampai tahap Report; helper arsip tidak dipanggil oleh action Order aktif.
+
+Pengujian tidak membaca atau mengubah database production. SQL fixture hanya untuk instance sementara, bukan migrasi skema produksi. Instance MariaDB sementara dihentikan setelah runner selesai; folder uji dan artefak cache tetap tersedia pada direktori yang dicetak runner. Fixture PHP memanggil kode sumber asli dengan koneksi terisolasi.
+
 ## Pekerjaan aktif
 
-**Produk, User, Store, dan Setting selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Order**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, dan Order selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Payment**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

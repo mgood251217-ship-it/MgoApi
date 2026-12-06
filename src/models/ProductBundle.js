@@ -1,5 +1,17 @@
 class ProductBundle {
   constructor(db, schema) { this.db = db; this.schema = schema; }
+  async find(store, product) {
+    if (!await this.isAvailable()) return null;
+    const [[row]] = await this.db.query('SELECT * FROM product_bundles WHERE store_id=? AND product_id=?',[store,product]);
+    if (!row) return null;
+    const [items] = await this.db.query('SELECT * FROM product_bundle_items WHERE bundle_id=? ORDER BY id',[row.id]);
+    return {...row,items};
+  }
+  async parentIds(store, ids) {
+    if (!ids.length || !await this.isAvailable()) return [];
+    const [rows] = await this.db.query('SELECT product_id FROM product_bundles WHERE store_id=? AND product_id IN (?)',[store,ids]);
+    return rows.map(row=>Number(row.product_id));
+  }
   async isAvailable() { return await this.schema.has('product_bundles') && await this.schema.has('product_bundle_items') && await this.schema.has('product_price_tiers') && await this.schema.has('order_items', 'tier_price_data'); }
   async countsForProducts(store, ids) { return await this.isAvailable() ? this.schema.counts('product_bundles', store, ids) : {}; }
   async getByStore(store) {

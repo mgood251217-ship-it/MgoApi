@@ -1,20 +1,18 @@
 {
-  "version": "2.1.5",
-  "min_required_version": "2.1.5",
-  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.5/MgoDesktop_2.1.5_x64-setup.exe",
-  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.5/MgoDesktop_2.1.5.apk",
+  "version": "2.1.6",
+  "min_required_version": "2.1.6",
+  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6_x64-setup.exe",
+  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6.apk",
   "force_update": false,
   "release_notes": [
-    "🏭 feat: Bagian Produksi Baru: Menambahkan bagian produksi OUTDOOR, INDOOR, SUBLIM, DTF, dan ENGRAVE supaya pekerjaan bisa dikelompokkan sesuai jenis produksi.",
-    "☑️ feat: Ganti Icon Progress Order: Menambahkan checkbox untuk mengganti icon saat update progress order supaya status pekerjaan lebih mudah dibedakan.",
-    "🔄 feat: Proses Maklun Cabang: Menambahkan proses maklun antar cabang supaya pekerjaan yang dikirim ke cabang lain bisa dipantau dengan lebih mudah.",
-    "📅 feat: Deadline Maklun: Sekarang deadline pekerjaan ditampilkan di detail maklun supaya batas waktu pengerjaan lebih jelas.",
-    "🎨 feat: Varian Produk Maklun & Kegagalan: Menambahkan informasi varian produk pada maklun dan pencatatan kegagalan supaya detail produk lebih lengkap.",
-    "🔔 feat: Notifikasi Aplikasi: Menambahkan notifikasi untuk maklun masuk, proses maklun, hapus order, update pembayaran, hapus pembayaran, tambah user, pindah user, update toko, tambah produk, dan aktivitas lainnya.",
-    "📦 fix: Perbaikan Stok Global: Memperbaiki error saat stok tidak mencukupi atau nilai yang dimasukkan tidak sesuai.",
-    "🏪 fix: Validasi Stok Antar Toko: Menambahkan validasi perpindahan stok antar toko supaya jumlah stok yang dikirim dan diterima lebih sesuai.",
-    "📥 fix: Perbaikan Import Stok: Memperbaiki tombol import stok supaya menggunakan endpoint yang benar dan proses import berjalan dengan baik.",
-    "⚖️ fix: Perbaikan Saldo Stok: Memperbaiki perhitungan stok awal dan stok akhir yang sebelumnya tidak balance supaya laporan stok lebih akurat.",
-    "📅 fix: Penyesuaian Jumlah Hari Stok Global: Jumlah hari di stok global sekarang otomatis mengikuti bulan yang dipilih, jadi tidak selalu 31 hari. Termasuk penyesuaian bulan Februari dan tahun kabisat."
+    "🔐 update: Login Android Lebih Mudah: Login Android sekarang tidak lagi menggunakan reCAPTCHA, tapi diganti dengan rate limiter supaya lebih mudah masuk tanpa mengurangi keamanan.",
+    "📦 feat: Pengelolaan Stok Global di Center: Pengaturan dan pengelolaan data stok global sekarang dilakukan melalui Panel Center. Sedangkan stok masuk, stok keluar, dan pengiriman tetap bisa dilakukan di aplikasi MGO.",
+    "🚚 feat: Pengiriman Stok Otomatis: Pengiriman stok sekarang otomatis menyesuaikan dengan master data stok global, jadi tidak perlu mengatur ulang data secara manual.",
+    "🔔 feat: Notifikasi Realtime & Popup: Notifikasi sekarang muncul secara realtime dengan popup seperti WhatsApp. Meskipun aplikasi berjalan di latar belakang, notifikasi tetap bisa muncul di layar.",
+    "⚡ update: Backend Menggunakan Express: Backend sekarang menggunakan Express.js supaya proses pengambilan data lebih cepat dan mendukung fitur realtime.",
+    "🔄 feat: List Order Realtime: Daftar order sekarang otomatis diperbarui di semua komputer. Jadi kalau ada perubahan order dari satu komputer, komputer lain juga langsung mendapatkan pembaruannya.",
+    "🛡️ fix: Pencegahan Stok Duplikat: Menambahkan validasi supaya data stok yang sama tidak tercatat dua kali.",
+    "📋 update: Pembaruan Kolom Produk: Kolom Ukuran sekarang diganti menjadi Varian, sekaligus menambahkan kolom Satuan supaya informasi produk lebih lengkap.",
+    "📝 fix: Perbaikan Form Kegagalan: Mengganti pilihan checkbox yang terlalu banyak menjadi input supaya pengisian data kegagalan lebih mudah dan tidak membingungkan."
   ]
 }

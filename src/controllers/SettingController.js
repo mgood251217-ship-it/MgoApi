@@ -10,6 +10,7 @@ function respond(req, res, ok, message, data = [], status = 200) {
   return res.status(status).json({ success: ok, message, data });
 }
 const appVersion = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const filePath = env.appVersionFile || path.join(__dirname, 'version.json');
   let data;
   try {

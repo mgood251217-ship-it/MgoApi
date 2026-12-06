@@ -498,7 +498,7 @@ Tidak menambah model/tabel Dataset, polling, API baru atau migrasi skema. Penguj
 
 ## Pekerjaan aktif
 
-**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, Dataset, Auth, dan Notification selesai pada tingkat implementasi serta uji integrasi.** Berikutnya pengalihan **updater** dan pengujian MgoApp terpasang. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, Location, Help, Tutorial, Dataset, Auth, dan Notification selesai pada tingkat implementasi serta uji integrasi.** Updater juga sudah dialihkan pada konfigurasi Express; berikutnya pengujian MgoApp terpasang. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
 
 ## Hasil modul Auth
 
@@ -544,3 +544,13 @@ ABLY_API_KEY hanya di environment server PHP/Express, dengan ABLY_CHANNEL_PREFIX
 Perbaikan development Ably: gunakan @ably/pubsub-device v3 untuk akun MAU, dan tambahkan clientType=server pada publish HTTP agar server tidak dianggap pengguna anonim. HTTP 200/201 diterima sebagai sukses. PHP memakai HTTPS stream dengan verifikasi SSL bila cURL tidak tersedia; CA lokal dapat ditentukan lewat ABLY_CA_BUNDLE. Token/key lokal PHP dan Express harus dikonfigurasi pada file env masing-masing. Nodemon development juga memantau ../.env.
 
 Klien mencoba ulang saat focus/online jika konfigurasi awal belum aktif. Event dideduplikasi berdasarkan ID Ably, bukan urutan versi cache PHP/Express yang mungkin terpisah. Event realtime tetap menyegarkan lonceng ketika aplikasi tidak fokus. Tidak menambahkan polling periodik.
+
+## Pengalihan updater ke Express
+
+app_version sudah dipetakan pada routing MgoApp. Mode php tetap memakai endpoint PHP; mode express memakai API Express tanpa autentikasi sehingga pemeriksaan update tetap bisa berjalan sebelum login. Respons metadata Express memakai Cache-Control: no-store dan membaca file setiap request. Metadata bawaan saat pemeriksaan sama dengan PHP/production, versi 2.1.5; tidak menaikkan versi rilis.
+
+Klien memilih EXE/APK/DEB sesuai platform dan tidak menggunakan EXE sebagai cadangan APK. Metadata versi/URL yang tidak valid atau installer platform yang belum tersedia tidak menampilkan prompt update. force_update=true serta min_required_version didukung; versi/catatan/minimum platform khusus memakai akhiran _mobile/_linux. Nama APK workflow disamakan dengan metadata yang dipakai pada rilis.
+
+Validasi: endpoint production PHP/Express mengembalikan metadata identik; HEAD kedua installer Windows/Android pada GitHub mendapat HTTP 200. Rilis belum menyediakan DEB, sehingga tidak ditambahkan URL Linux fiktif. Uji terarah meliputi routing Express/PHP, 12 skenario updater klien, metadata publik/paritas PHP, perubahan file langsung, file rusak/hilang dan header cache; tidak menulis database atau menjalankan installer. Build Vite dan lint file yang diubah lulus.
+
+Sumber metadata default MgoApi/src/controllers/version.json; APP_VERSION_FILE opsional harus menunjuk file yang dapat dibaca proses Express. Selama PHP lama masih dipakai, perbarui juga MgoAll/admin/controllers/version.json pada rilis berikutnya. Uji pemasangan installer penuh dari aplikasi terpasang tetap diperlukan saat rilis baru.

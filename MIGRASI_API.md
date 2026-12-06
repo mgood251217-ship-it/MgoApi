@@ -2,7 +2,7 @@
 
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
-**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
+**Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
 
 ## Cara mengerjakan
 
@@ -10,7 +10,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 - Selesaikan Produk dahulu, lalu User, dan lanjut menurut urutan di bawah. Fondasi autentikasi/response/cache yang dibutuhkan harus dikerjakan bersama modul pertama; bukan ditunda sampai production dipindahkan.
 - Checklist rinci Produk ada di [MIGRASI_PRODUK.md](MIGRASI_PRODUK.md). Dokumen ini adalah daftar induk seluruh API.
 - Pertahankan action, parameter, method, format respons, tipe data, dan perilaku yang dipakai aplikasi lama. Alias REST boleh ditambahkan, tetapi bukan pengganti action lama.
-- Endpoint Produk, User, dan Store sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
+- Endpoint Produk, User, Store, dan Setting sudah menerima cookie/sesi PHP dan JWT; modul lain serta alur login/logout tetap perlu dimigrasikan. Uji autentikasi terisolasi belum menggantikan uji langsung MgoApp.
 - Terjemahkan dependensi yang tidak mempunyai route sendiri: validasi, harga/satuan, komponen, transaksi, stok, global master, arsip, file, cache, dan notifikasi.
 - Setiap modul diperiksa terhadap PHP terbaru dan pemanggilan MgoApp. Catat perbedaan atau bug sumber; jangan mengubah hasil diam-diam.
 - Tidak termasuk memindahkan tampilan Center/customer/shopee. Semua dependensi API admin yang diperlukan tetap termasuk.
@@ -23,7 +23,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [x] | 1. Produk: implementasi dan uji integrasi | Semua 19 action produk/kategori/finishing; CRUD/stok, pagination/pencarian varian, global master harga, varian/komponen, tingkatan, promo, paket, laser, bundle, penghapusan finishing dengan pemeriksaan referensi. |
 | [x] | 2. User: implementasi dan uji integrasi | Daftar, update, initial, pengaturan/foto/role dan validasi. Jangan menghidupkan kembali tambah/hapus user yang sudah dipindah ke Center. |
 | [x] | 3. Store: implementasi dan uji integrasi | Detail/nama/logo toko, mesin dan CRUD mesin, izin toko/pengguna, pembacaan file logo. Tidak ada endpoint upload logo atau update toko di API admin PHP saat ini. |
-| [ ] | 4. Setting | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
+| [x] | 4. Setting: implementasi dan uji integrasi | Tema, versi aplikasi dan fungsi setting yang masih dipakai, termasuk respons file/update jika dipanggil aplikasi. |
 | [ ] | 5. Order | Seluruh order dan item, kalkulasi harga, varian/paket/laser/promo/tingkatan, finishing terpisah, diskon, stok/refund, transaksi, proses produksi, maklun, catatan, project, trigger cache dan arsip. |
 | [ ] | 6. Payment | Tambah/ubah/hapus pembayaran, pembayaran nota, nominal desimal, status, metode, transaksi dan pembaruan total/keuangan. |
 | [ ] | 7. Finance | Rekap, pemasukan, pengeluaran/kategori, transfer, sinkronisasi interval. `refreshFinance` dan rumus PHP harus tetap akurat. |
@@ -39,7 +39,7 @@ Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, d
 | [ ] | 17. Penyelesaian Auth | Login web/desktop, logout, session dan test koneksi diuji menyeluruh setelah semua modul; tidak menggantikan kebutuhan fondasi tahap 0. |
 | [ ] | 18. Verifikasi dan pengalihan | Uji semua action pada salinan database yang sama, uji MgoApp yang sudah beredar, konfigurasi hosting/reverse proxy, file bersama, restart/deployment, backup dan rollback pengalihan PHP ke Express. |
 
-Centang tahap Produk, User, dan Store menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
+Centang tahap Produk, User, Store, dan Setting menyatakan implementasi dan uji integrasi selesai; syarat pengalihan tetap terbuka pada tahap 18. Fondasi bersama yang diterapkan untuk Produk belum otomatis menutup kebutuhan semua modul lain.
 
 ## Definisi satu modul selesai
 
@@ -52,7 +52,7 @@ Centang tahap Produk, User, dan Store menyatakan implementasi dan uji integrasi 
 
 ## Inventaris seluruh action PHP
 
-Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, dan Store sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
+Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, dan Setting sudah diverifikasi dengan fixture; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
 ### AuthController — 5 action
 
@@ -110,9 +110,10 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
-| [ ] | `theme` | `changeTheme` | auth | Ada; belum diverifikasi |
-| [ ] | `test` | `test` | Tanpa auth pada route | Belum ada |
-| [ ] | `app_version` | `appVersion` | Tanpa auth pada route | Ada; belum diverifikasi |
+| [x] | `theme` | `changeTheme` | auth | Lulus PHP-Express (fixture) |
+| [x] | `test` | `test` | Tanpa auth pada route | Usang: fungsi PHP tidak ada; Express tetap 404 |
+| [x] | `app_version` | `appVersion` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
+
 
 ### ProductController — 19 action
 
@@ -313,6 +314,28 @@ Path logo tetap dinormalisasi seperti PHP, lalu realpath diperiksa agar hanya fi
 
 Pengujian Store memakai kebutuhan dan override lokasi binary yang sama dengan Produk/User. Fixture hanya untuk runner terisolasi, tidak untuk diunggah sebagai endpoint production. Modul ini tidak memindahkan CRUD toko dari Center maupun mengubah alur login/logout Auth yang belum dimigrasikan.
 
+## Hasil modul Setting
+
+Dua action aktif selesai: `theme` dan `app_version`. Seluruh metode model Setting serta helper controller `limit`/`updatePreviewPrint` juga diterjemahkan dan diuji langsung. Route `test` tercantum di PHP tetapi metodenya tidak ada; route ini ditandai usang, bukan dianggap fungsi yang sudah diterjemahkan.
+
+- [x] Tema disimpan untuk user dari autentikasi; parameter user_id dari form tidak boleh mengubah pengguna lain.
+- [x] Mendukung cookie/sesi PHP dan JWT melalui ApiAuthMiddleware. USER biasa juga boleh mengganti temanya sendiri.
+- [x] Pembuatan setting baru, update termasuk tanpa perubahan, nilai mode setara PHP, respons sukses/gagal HTTP 200 dan data kosong berupa array.
+- [x] Seluruh metode model: create, updateOneValue, getUserSettingByUserId, cekUserSetting dan getOneValue; allowlist kolom, konversi integer, serta hasil kosong mengikuti PHP.
+- [x] Metadata versi publik mengikuti sumber PHP 2.1.5, termasuk min_required_version, URL desktop/Android, force_update, catatan rilis, serta field Linux bila tersedia pada file.
+- [x] version.json dibaca tanpa cache memori; perubahan file langsung terbaca pada request berikutnya. File tidak ada mengembalikan 404; JSON rusak/kosong mengembalikan 500 seperti PHP.
+- [x] Tidak menambahkan update dataset saat mengganti tema karena PHP juga tidak mengubah penanda cache. Header notifikasi tetap dikirim untuk request tema yang terautentikasi.
+- [x] `npm run test:settings`: 70 perbandingan PHP-Express menggunakan MariaDB sementara dan file metadata sementara. Membandingkan respons/status, database dan cache; pemeriksaan tambahan mencakup sesi/cookie/JWT, perpindahan toko, pembatasan user_id, multipart dan urlencoded.
+- [ ] Uji pergantian tema dan cek pembaruan dari MgoApp terpasang pada staging sebelum pengalihan production.
+
+Konfigurasi opsional `APP_VERSION_FILE` menunjuk file metadata versi bersama dengan PHP (misalnya path absolut admin/controllers/version.json selama transisi). Tanpa pengaturan ini, Express membaca src/controllers/version.json yang sudah disamakan dengan sumber PHP. Pilih satu file bersama atau perbarui kedua salinan ketika menerbitkan rilis baru.
+
+Route `limit` dan `update_preview_print` yang dulu ada pada kerangka Express dilepas karena tidak didaftarkan pada API PHP saat ini dan tidak dipanggil MgoApp yang diperiksa. Metode internalnya tetap tersedia dan sudah diuji, termasuk perilaku kolom yang belum diberikan berupa NULL. `test` tetap 404; koneksi server menggunakan action test_connection milik Auth.
+
+Perbedaan yang disengaja: JSON versi berupa scalar nonkosong (misalnya string) ditolak sebagai format tidak valid dengan JSON 500 yang jelas; PHP akan mengalami kesalahan tipe karena Response mengharuskan array. Login tidak valid memakai JSON 401, tanpa redirect HTML.
+
+Fixture pengujian memanggil kode SettingController PHP asli; hanya path hardcoded version.json yang dialihkan ke file sementara. Tidak ada file atau database production yang diubah. Binary dan override lokasi runner sama dengan pengujian modul sebelumnya.
+
 ## Pekerjaan aktif
 
-**Produk, User, dan Store selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Setting**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.
+**Produk, User, Store, dan Setting selesai pada tingkat implementasi serta uji integrasi.** Berikutnya **Order**. Belum ada pengalihan production; pengujian MgoApp terpasang tetap diperlukan.

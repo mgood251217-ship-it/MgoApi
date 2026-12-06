@@ -34,6 +34,7 @@ module.exports = {
 
   baseUrl: process.env.BASE_URL || '',
   uploadUrl: process.env.BASE_URL_UPLOAD || '',
+  appVersionFile: process.env.APP_VERSION_FILE || '',
 
   recaptcha: {
     secret: process.env.RECAPTCHA_SECRET || '',

@@ -1,16 +1,8 @@
 const multer = require('multer');
-const { protect } = require('../middleware/AuthMiddleware');
-const settingController = require('../controllers/SettingController');
-
+const { protect } = require('../middleware/ApiAuthMiddleware');
+const controller = require('../controllers/SettingController');
 const upload = multer();
-
 module.exports = {
-  theme: { method: 'POST', middlewares: [protect, upload.none()], handler: settingController.changeTheme },
-  app_version: { method: 'GET', middlewares: [], handler: settingController.appVersion },
-  limit: { method: 'POST', middlewares: [protect, upload.none()], handler: settingController.limit },
-  update_preview_print: {
-    method: 'POST',
-    middlewares: [protect, upload.none()],
-    handler: settingController.updatePreviewPrint,
-  },
+  theme: { method: 'POST', middlewares: [protect, upload.none()], handler: controller.changeTheme },
+  app_version: { method: 'GET', middlewares: [], handler: controller.appVersion },
 };

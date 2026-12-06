@@ -1,11 +1,20 @@
 const db = require('../config/db');
 
+// bind_param('i') PHP mengubah nilai menjadi bilangan bulat sebelum query.
+function integer(value) {
+  if (value === true) return 1;
+  if (Array.isArray(value)) return value.length ? 1 : 0;
+  if (value && typeof value === 'object') return 1;
+  const number = parseFloat(value);
+  return Number.isFinite(number) ? Math.trunc(number) : 0;
+}
+
 async function create(data) {
-  const [result] = await db.query(
+  await db.query(
     'INSERT INTO user_setting (user_id, mode, preview_print, customer_limit) VALUES (?, ?, ?, ?)',
-    [data.user_id, data.mode ?? 0, data.preview_print ?? 0, data.customer_limit ?? 0]
+    [data.user_id, data.mode == null ? null : integer(data.mode), data.preview_print == null ? null : integer(data.preview_print), data.customer_limit == null ? null : integer(data.customer_limit)]
   );
-  return result.affectedRows > 0;
+  return true;
 }
 
 async function updateOneValue(id, column, value) {
@@ -15,13 +24,13 @@ async function updateOneValue(id, column, value) {
     return '';
   }
 
-  const [result] = await db.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [value, id]);
-  return result.affectedRows > 0;
+  await db.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [integer(value), id]);
+  return true;
 }
 
 async function getUserSettingByUserId(id) {
   const [rows] = await db.query('SELECT * FROM user_setting WHERE user_id = ?', [id]);
-  return rows[0] || {};
+  return rows[0] || [];
 }
 
 async function cekUserSetting(id) {

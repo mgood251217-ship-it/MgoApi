@@ -95,6 +95,7 @@ async function freePort() {
       await fs.mkdir(path.join(root, 'temp/dataset'), { recursive: true });
       await fs.writeFile(path.join(root, 'temp/dataset/store_8.json'), JSON.stringify(marker));
     }
+    await require('./fixtures/nativeAuth.cjs').seed(admin);
   }
   const versionFile = path.join(directory, 'version.json');
   process.env.APP_VERSION_FILE = versionFile;
@@ -114,7 +115,10 @@ async function freePort() {
     return JSON.parse(result.stdout);
   }
   const credentials = await phpCase({ mode: 'cookies' }, 'products.php');
-  const token = require('../src/utils/jwt').signToken;
+  credentials.header +=
+    '; mgo_api_token=' +
+    require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
+  const token = require('./fixtures/nativeAuth.cjs').signToken;
   async function request(action, body, auth = { Cookie: credentials.header }) {
     const response = await fetch(base + '/api/?action=' + action, {
       method: body ? 'POST' : 'GET',
@@ -295,7 +299,7 @@ async function freePort() {
   assert.equal(untouched.mode, 0);
   const sid = crypto.randomBytes(16).toString('hex');
   await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-  assert((await request('theme', { mode: 1 }, { Cookie: 'PHPSESSID=' + sid })).body.success);
+  assert.equal((await request('theme', { mode: 1 }, { Cookie: 'PHPSESSID=' + sid })).status, 401);
   await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
   assert.equal((await request('theme', { mode: 1 })).status, 401);
   await reset();

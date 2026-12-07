@@ -139,6 +139,7 @@ async function freePort() {
         await require('sharp')(image).jpeg().toBuffer()
       );
     }
+    await require('./fixtures/nativeAuth.cjs').seed(admin);
   }
   await reset();
   const app = require('../src/app');
@@ -155,7 +156,10 @@ async function freePort() {
     return JSON.parse(result.stdout);
   }
   const credentials = await phpCase({ mode: 'cookies' }, 'products.php');
-  const token = require('../src/utils/jwt').signToken;
+  credentials.header +=
+    '; mgo_api_token=' +
+    require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
+  const token = require('./fixtures/nativeAuth.cjs').signToken;
   async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
@@ -293,7 +297,7 @@ async function freePort() {
   );
   const sid = crypto.randomBytes(16).toString('hex');
   await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-  await compare('report', {}, { Cookie: 'PHPSESSID=' + sid });
+  assert.equal((await request('report', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
   await admin.query("UPDATE users SET role='MANAGER' WHERE user_id=2");
   for (const action of Object.keys(routes))
     await compare(

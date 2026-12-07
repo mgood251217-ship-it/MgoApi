@@ -158,14 +158,56 @@ async function freePort() {
   checks++;
   assert.equal((await request('session', undefined, { Cookie: jar })).body.data.user.user_id, 1);
   checks++;
+  const legacyJar = jar
+    .split('; ')
+    .filter((value) => !value.startsWith('mgo_api_token='))
+    .join('; ');
+  assert.equal((await request('session', undefined, { Cookie: legacyJar })).status, 401);
+  const noSid = require('../src/utils/jwt').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
+  assert.equal(
+    (await request('session', undefined, { Authorization: 'Bearer ' + noSid })).status,
+    401
+  );
+  checks++;
   const activity = (await admin.query('SELECT * FROM login_activity'))[0];
   assert.equal(activity[0].source, 'DESKTOP');
   assert.equal(activity[0].store_id, 8);
   assert.equal(activity[0].address, '127.0.0.1');
   checks++;
+  const secondLogin = await request('login', { username: 'admin', password: 'MgoTest123!' });
+  assert.equal(secondLogin.body.success, true);
   const logout = await request('logout', {}, bearer);
   assert.equal(logout.body.success, true);
   assert.equal((await request('session', undefined, bearer)).status, 401);
+  assert.equal((await request('session', undefined, { Cookie: jar })).status, 401);
+  assert.equal((await request('session', undefined, { Cookie: legacyJar })).status, 401);
+  const sid = 'audit-session-without-active-token';
+  await fs.writeFile(path.join(sessions, 'sess_' + sid), 'user|' + JSON.stringify(parsed));
+  assert.equal((await request('session', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
+  // Logout sesi pertama tidak boleh mencabut sesi lain di komputer berbeda.
+  assert.equal(
+    (
+      await request('session', undefined, {
+        Authorization: 'Bearer ' + secondLogin.body.data.token,
+      })
+    ).status,
+    200
+  );
+  assert.equal((await request('session', undefined, { Cookie: legacyJar })).status, 401);
+  const secondSid = require('../src/utils/jwt').verifyToken(secondLogin.body.data.token).sid;
+  await admin.query('UPDATE mgo_auth_sessions SET expires_at=0 WHERE id=?', [
+    require('../src/models/Auth').hash(secondSid),
+  ]);
+  assert.equal(
+    (
+      await request('session', undefined, {
+        Authorization: 'Bearer ' + secondLogin.body.data.token,
+      })
+    ).status,
+    401
+  );
+  checks++;
+
   assert(
     logout.cookies.some(
       (cookie) => cookie.startsWith('user_auth_sig=') && cookie.includes('Expires=')
@@ -215,7 +257,7 @@ async function freePort() {
   assert(Object.hasOwn(connection.body.data, 'site_key'));
   checks++;
   console.log(
-    `PASS: ${checks} focused Auth flows; native login/session/cookie, PHP signed-cookie compatibility, JWT logout revocation, PHP Center tickets (single use/expiry), production role, login log/IP and rate limit. Artifacts: ${directory}`
+    `PASS: ${checks} focused Auth flows; native login/session/cookie, PHP cookie format compatibility, server session required, JWT/cookie logout revocation and isolated sessions, PHP Center tickets (single use/expiry), production role, login log/IP and rate limit. Artifacts: ${directory}`
   );
 })()
   .catch((error) => {

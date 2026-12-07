@@ -91,13 +91,14 @@ async function freePort() {
         JSON.stringify({ notifications_updated_at: 123, products_updated_at: 456 })
       );
     }
+    await require('./fixtures/nativeAuth.cjs').seed(admin);
   }
   await reset();
   const app = require('../src/app');
   pool = require('../src/config/db');
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const token = require('../src/utils/jwt').signToken;
+  const token = require('./fixtures/nativeAuth.cjs').signToken;
   const auth = { Authorization: 'Bearer ' + token({ user_id: 1, store_id: 8, role: 'ADMIN' }) };
   async function request(action, body, query = {}, headers = auth) {
     const response = await fetch(

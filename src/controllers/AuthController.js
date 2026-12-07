@@ -195,13 +195,7 @@ const session = endpoint(async (req, res) => {
   const person = await model.user(req.user.user_id),
     store = person && (await model.store(person.store_id));
   if (!person || !store) return reply(req, res, false, 'Belum login.', [], 401);
-  let token = req.authToken;
-  if (!req.authSid) {
-    const native = await issue(person);
-    token = native.token;
-    cookies.issue(req, res, person, store, token, native.expires);
-  }
-  return reply(req, res, true, 'Session aktif.', payload(person, store, token));
+  return reply(req, res, true, 'Session aktif.', payload(person, store, req.authToken));
 });
 const desktopLogin = endpoint(async (req, res) => {
   const ticket = req.body.ticket;

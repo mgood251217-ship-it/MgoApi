@@ -1,5 +1,8 @@
 # Daftar Tugas Migrasi Seluruh API PHP ke Express
 
+Status keamanan autentikasi terbaru: Express hanya menerima JWT dengan `sid` yang masih aktif pada `mgo_auth_sessions`, melalui Bearer atau cookie `mgo_api_token`. Cookie identitas legacy/PHPSESSID saja dan JWT tanpa `sid` ditolak. Keterangan penerimaan cookie/sesi PHP pada hasil migrasi lama di bawah merupakan riwayat sebelum pengamanan ini.
+
+
 Sumber utama: `../MgoAll/admin/api/routes.php`, controller, model, middleware, dan fungsi PHP yang dipanggilnya. Tujuan: `MgoApi/src`. Klien acuan: MgoApp yang sedang dipakai.
 
 **Status: migrasi seluruh API belum selesai.** Implementasi Produk sudah lulus 40 perbandingan PHP-Express pada seluruh 19 action dengan MariaDB terisolasi. Users juga sudah lulus 35 perbandingan langsung PHP-Express untuk seluruh 3 action; Store sudah lulus 33 perbandingan untuk seluruh 7 action. Setting sudah lulus 70 perbandingan, termasuk tema dan metadata versi. Order sudah lulus 122 perbandingan pada action aktif dan skenario berurutan. Payment sudah lulus 57 perbandingan termasuk dependensi rekap keuangan. Finance sudah lulus 49 perbandingan untuk seluruh 7 action aktif, model, upload dan sinkronisasi. Report sudah lulus 106 perbandingan untuk seluruh 11 action, model laporan dan maklun. Meter sudah lulus 217 perbandingan memakai database lokal db_lokal pada 4 toko. Failure sudah lulus 8 pengujian PHP-Express terarah pada seluruh 5 action. Stok Opname sudah lulus 12 perbandingan terarah pada seluruh 9 action. Location sudah lulus 5 perbandingan terarah untuk 2 action. Help dan Tutorial selesai dengan 6 perbandingan terarah PHP-Express pada 3 action. Dataset lulus 7 perbandingan terarah untuk endpoint pembaruan cache. Modul lain masih perlu dikerjakan; uji MgoApp terpasang dan pengalihan production belum dilakukan.
@@ -574,3 +577,12 @@ Event `orders_changed` memakai channel cabang Ably dan koneksi MgoApp yang sudah
 MgoApp membatalkan versi cache setelah mutasi lokal berhasil, serta menerima sinyal lintas perangkat. Daftar aktif mengambil ulang dengan debounce 250 ms; tab tersembunyi menunggu aktivasi. Fokus/online/reconnect melakukan pemeriksaan tanpa polling berkala. Isi cache lokal ditandai kedaluwarsa untuk mempertahankan data offline/backup.
 
 Deploy: upload kedua helper Center `admin/functions/cacheHelpers.php` dan `admin/functions/AblyNotifications.php`, deploy/restart Express, lalu build MgoApp baru. Tidak ada SQL atau perubahan key/capability Ably. Aplikasi lama tetap memakai respons/action yang sama. Validasi: pengujian frontend terarah, build Vite, serta tes Notification termasuk batch/isolation order Express dan antrean Center lulus; uji aplikasi terpasang lintas komputer tetap diperlukan.
+
+
+## Pencabutan sesi dan penolakan cookie legacy
+
+Fallback autentikasi cookie identitas PHP serta PHPSESSID dilepas dari middleware Express. Seluruh endpoint terlindungi memakai sesi JWT terdaftar, termasuk pengecekan kedaluwarsa, user aktif, cabang dan role. Endpoint session tidak lagi menerbitkan JWT dari cookie legacy. Cookie format lama tetap diterbitkan saat login untuk kebutuhan PHP; API PHP dan Kelola dari Center melalui tiket sekali pakai tetap tersedia.
+
+Deploy/restart MgoApi saja; tidak ada SQL atau perubahan MgoApp. Pengguna yang sudah memiliki JWT sesi aktif tetap berjalan, sedangkan sesi yang hanya memakai cookie legacy/JWT tanpa sid harus login ulang. Logout mencabut sesi pemanggil tanpa mematikan sesi lain. Tidak menambahkan jalur bypass pada environment pengujian; fixture regresi memakai JWT dan record sesi server seperti aplikasi nyata.
+
+Uji terarah Auth lulus: login/session lewat Bearer dan cookie JWT, cookie legacy tanpa JWT ditolak, JWT tanpa sid ditolak, replay setelah logout ditolak, sesi lain tetap aktif, sesi database kedaluwarsa ditolak, serta tiket Center dan rate limiter tetap berjalan. Pengujian memakai MariaDB sementara, bukan database production.

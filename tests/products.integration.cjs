@@ -86,6 +86,7 @@ let daemon, admin, pool, server;
       await fs.mkdir(path.join(root, 'temp/dataset'), { recursive: true });
       await fs.writeFile(path.join(root, 'temp/dataset/store_8.json'), JSON.stringify(marker));
     }
+    await require('./fixtures/nativeAuth.cjs').seed(admin);
   }
   await reset();
   const app = require('../src/app');
@@ -102,6 +103,9 @@ let daemon, admin, pool, server;
     return JSON.parse(result.stdout);
   }
   const credentials = await phpCase({ mode: 'cookies' });
+  credentials.header +=
+    '; mgo_api_token=' +
+    require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
   const values = [
     '7000.20',
     '0',
@@ -287,18 +291,22 @@ let daemon, admin, pool, server;
         'products',
         {},
         undefined,
-        credentials.header.replace('user_auth_sig=', 'user_auth_sig=0')
+        credentials.header
+          .split('; ')
+          .filter((value) => !value.startsWith('mgo_api_token='))
+          .join('; ')
+          .replace('user_auth_sig=', 'user_auth_sig=0')
       )
     ).status,
     401
   );
   const sid = crypto.randomBytes(16).toString('hex');
   await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-  assert.equal((await request('products', {}, undefined, 'PHPSESSID=' + sid)).status, 200);
+  assert.equal((await request('products', {}, undefined, 'PHPSESSID=' + sid)).status, 401);
   await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
   assert.equal((await request('products')).status, 401);
   await reset();
-  const { signToken } = require('../src/utils/jwt');
+  const { signToken } = require('./fixtures/nativeAuth.cjs');
   const userToken = signToken({ user_id: 2, store_id: 8, role: 'USER' });
   const denied = await fetch(base + '/api/?action=create_product', {
     method: 'POST',

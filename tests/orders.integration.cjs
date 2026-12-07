@@ -107,6 +107,7 @@ async function freePort() {
         JSON.stringify({ '101': 2000000000, '102': 2000000000, '104': 2000000000 })
       );
     }
+    await require('./fixtures/nativeAuth.cjs').seed(admin);
   }
   await reset();
   const app = require('../src/app');
@@ -123,7 +124,10 @@ async function freePort() {
     return JSON.parse(result.stdout);
   }
   const credentials = await phpCase({ mode: 'cookies' }, 'products.php');
-  const token = require('../src/utils/jwt').signToken;
+  credentials.header +=
+    '; mgo_api_token=' +
+    require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
+  const token = require('./fixtures/nativeAuth.cjs').signToken;
   async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
@@ -658,7 +662,7 @@ async function freePort() {
   await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
   assert.equal(
     (await request('get_orders', undefined, { Cookie: 'PHPSESSID=' + sid }, listQuery)).status,
-    200
+    401
   );
   const form = new FormData();
   form.set('order_id', '104');

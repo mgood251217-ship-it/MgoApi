@@ -129,6 +129,8 @@ async function freePort() {
     }
     owner = (await request('/auth/login', { usernames: 'admin1', password: 'MgoTest123!' })).body
         .data.token;
+    assert.equal(Number((await ok('/context?product_id=210')).store_id), 8);
+    assert.equal((await request('/context?product_id=1%20OR%201=1', null, owner)).status, 400);
     const branch = (await request('/auth/login', { usernames: 'admin2', password: 'MgoTest123!' }))
         .body.data.token;
     async function ok(route, body, token = owner) {
@@ -187,7 +189,12 @@ async function freePort() {
             php,
             ['-d', 'session.save_path=' + sessions, path.join(fixtures, 'center-catalog.php')],
             {
-                env: { ...process.env, MGO_CASE: JSON.stringify({ module, query }) },
+                env: {
+                    ...process.env,
+                    MGO_CASE: JSON.stringify({ module, query }),
+                    CENTER_API_URL: base + '/api/center',
+                    MGO_CENTER_TOKEN: owner,
+                },
                 windowsHide: true,
                 timeout: 15000,
             }

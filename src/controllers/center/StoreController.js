@@ -173,7 +173,26 @@ const options = asyncHandler(async (req, res) =>
         )
     )
 );
+const context = asyncHandler(async (req, res) => {
+    const result = await transaction(async (db) => {
+        const specifications = [
+            ['category_id', 'SELECT store_id FROM categories WHERE category_id=?'],
+            ['product_id', 'SELECT store_id FROM products WHERE product_id=?'],
+            ['finishing_id', 'SELECT store_id FROM finishings WHERE finishing_id=?'],
+        ];
+        for (const [key, sql] of specifications) {
+            if (!req.query[key]) continue;
+            const [[row]] = await db.query(sql, [Input.id(req.query[key])]);
+            if (!row) throw new (require('../../utils/BusinessError'))('Data tidak ditemukan.');
+            await new Model(db).authorize(row.store_id, req.administrator.administrator_id);
+            return { store_id: row.store_id };
+        }
+        throw new (require('../../utils/BusinessError'))('Pilih toko terlebih dahulu.');
+    }, true);
+    return success(res, result);
+});
 module.exports = {
+    context,
     index,
     options,
     create: save(true),

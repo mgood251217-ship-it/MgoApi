@@ -8,10 +8,10 @@ Tujuan: Center dan MgoApp memakai satu server API di MgoApi. Tampilan Center tet
 |---|---|---|---|
 | 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Selesai | Sudah memakai Express |
 | 2 | User, Store, Order, Payment, Finance | Selesai | Sudah memakai Express |
-| 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Implementasi dan pengujian awal selesai | Belum dialihkan |
-| 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Implementasi dan pengujian lokal selesai | Belum dialihkan |
-| 5 | GlobalStock, GlobalStockMaster, GlobalStockMigration, Activity, Maklun | Implementasi dan pengujian lokal selesai | Belum dialihkan |
-| 6 | Production, Tutorial, Analysis, BranchCheck, ChecklistMaster | Implementasi dan pengujian lokal selesai | Belum dialihkan |
+| 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Implementasi dan pengujian awal selesai | Sudah memakai Express |
+| 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Implementasi dan pengujian lokal selesai | Sudah memakai Express |
+| 5 | GlobalStock, GlobalStockMaster, GlobalStockMigration, Activity, Maklun | Implementasi dan pengujian lokal selesai | Sudah memakai Express |
+| 6 | Production, Tutorial, Analysis, BranchCheck, ChecklistMaster | Implementasi dan pengujian lokal selesai | Sudah memakai Express |
 
 Sesi Center memakai Bearer JWT dengan audience `mgo-center`, berlaku 8 jam dan terdaftar pada `mgo_center_sessions`. Token user MgoApp tidak diterima di Center dan sebaliknya. Role ADMIN pada `users` tidak menjadikannya administrator Center. Identitas dan access administrator diambil ulang dari database setiap request; ganti password/hapus administrator membatalkan sesi. Logout hanya mencabut sesi pemanggil. Izin tindakan dan cakupan toko mengikuti administrator_permissions/access yang sudah ada, termasuk perilaku izin belum diatur; akun ALL tidak dapat dibatasi melalui endpoint izin.
 
@@ -822,3 +822,12 @@ Dua endpoint baca ditambahkan: `GET /api/center/stores/options` (daftar toko ses
 Foto user/logo dikirim dari temporary upload PHP ke Express memakai multipart cURL; validasi dan penyimpanan gambar dilakukan Express. Token Bearer tidak diberikan ke browser. Tidak ada fallback query/mutasi PHP dan tidak mengulangi POST jika API gagal. Peringatan cURL PHP 8.5 yang dapat merusak JSON juga dihilangkan. Rumus refreshFinance tidak diubah.
 
 Deploy/restart MgoApi lebih dahulu, lalu upload MgoAll Center. Tidak ada SQL atau environment baru untuk kelompok 2. Validasi: `npm run test:center-management` lulus 57 pemeriksaan dengan Express/MariaDB sementara; fixture PHP sekarang memeriksa adapter HTTP. `node center/tests/api.cjs` di MgoAll memeriksa render 11 halaman, sintaks JavaScript hasil render, scope route, CSRF, unggahan foto, sesi, dan respons error melalui server API tiruan. Sintaks PHP dan diff diperiksa. Berikutnya kelompok 3: produk, varian, harga paket, konversi print laser dan paket gabungan.
+
+
+## Pengalihan halaman Center ? kelompok 3 sampai 6
+
+Seluruh halaman dan aksi Center sekarang memakai `/api/center` melalui adapter HTTP PHP. Controller PHP tersisa hanya mengambil data API untuk template; tidak membuka mysqli atau menjalankan query/mutasi database. Pengolahan produk/varian/paket/promo/konversi, global produk/finishing, stok/master/migrasi/CSV, aktivitas/archive, maklun, produksi/analisis/piutang, tutorial dan checklist berada di Express. Controller migrasi stok PHP lama yang tidak dipanggil dihapus. File konfigurasi koneksi PHP lokal boleh tetap ada, tetapi tidak dipanggil Center.
+
+Form POST membawa CSRF sesi, AJAX memakai helper centerFetch dengan header CSRF; pilihan store dan filter redirect dipertahankan. JSON checklist/foto tetap menyediakan ID/URL pada tingkat teratas seperti halaman lama. Hapus produk/finishing tetap merespons OK untuk kompatibilitas tampilan. Upload CSV/foto/video diteruskan memakai CURLFile dari temporary upload PHP; CSV ekspor diteruskan sebagai unduhan mentah. Secret/token tidak diletakkan pada browser. API `/context` hanya mencari toko berdasarkan ID kategori/produk/finishing dengan parameter terikat, lalu memeriksa akses administrator sebelum mengembalikan store_id.
+
+Deploy/restart MgoApi dahulu, kemudian MgoAll Center. Tidak ada SQL atau environment baru. Pengujian: 83 katalog/konteks toko dengan MariaDB sementara; 21 global, 22 stok dan 28 operasional memakai db_lokal dengan rollback dan cache/realtime dimatikan. Render 20 halaman/tab diuji melalui PHP dan Express pada database lokal, termasuk sintaks JavaScript/JSON di HTML. Pengujian adapter HTTP memeriksa rute simpan kelompok 3?6, CSRF dan kompatibilitas respons. Pemeriksaan sintaks PHP dan diff juga lulus. Pengujian ini belum menggantikan pengecekan setelah upload hosting.

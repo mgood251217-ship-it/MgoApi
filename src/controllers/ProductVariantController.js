@@ -1,3 +1,4 @@
+const ProductVariantRequest = require('../requests/ProductVariantRequest');
 const ProductVariant = require('../models/ProductVariant');
 const ProductionComponent = require('../models/ProductionComponent');
 const BusinessError = require('../utils/BusinessError');
@@ -131,14 +132,7 @@ class ProductVariantController {
     }
 
     async resolve(store, product, input) {
-        const value = input.product_variant_id === '' ? 0 : (input.product_variant_id ?? 0);
-        if (
-            !['string', 'number'].includes(typeof value) ||
-            !/^\d+$/.test(String(value)) ||
-            Number(value) > 2147483647
-        )
-            throw new BusinessError('Pilihan varian tidak valid.');
-        const id = Number(value);
+        const id = ProductVariantRequest.validate(input);
         if (!(await this.isAvailable())) {
             if (id) throw new BusinessError('Jalankan SQL product_variants.sql terlebih dahulu.');
             return null;

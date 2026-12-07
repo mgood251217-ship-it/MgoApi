@@ -1,3 +1,5 @@
+const ProductRequest = require('../requests/ProductRequest');
+const { integer, positive } = ProductRequest;
 const asyncHandler = require('../middleware/asyncHandler');
 const db = require('../config/db');
 const Schema = require('../models/Schema');
@@ -12,19 +14,9 @@ const ProductFinishingPriceController = require('./ProductFinishingPriceControll
 const ProductLaserConversionController = require('./ProductLaserConversionController');
 const ProductBundleController = require('./ProductBundleController');
 const finishingMigration = require('./FinishingMigrationController');
-const { productUnitType, productStockValue } = require('../utils/productStock');
-const { productPriceValues } = require('../utils/productPrices');
+const { productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
-
-const integer = (value, fallback = 0) => {
-    if (!['number', 'string'].includes(typeof value) || !/^-?\d+$/.test(String(value)))
-        return fallback;
-    const number = Number(value);
-    return Number.isSafeInteger(number) ? number : fallback;
-};
-
-const positive = (value) => Math.max(0, integer(value));
 
 const reply = (data = [], message = 'Success') => ({ success: true, message, data });
 
@@ -201,11 +193,8 @@ const getProductVariants = endpoint(async (req, context) => {
     );
 });
 const getProductByPagination = endpoint(async (req, context) => {
-    const page = Math.max(1, integer(req.query.page, 1)),
-        limit = Math.max(1, integer(req.query.limit, 25)),
-        category = positive(req.query.category_id);
-    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '',
-        withVariants = await context.variants.isAvailable();
+    const { page, limit, category, search } = ProductRequest.pagination(req);
+    const withVariants = await context.variants.isAvailable();
     const rows = await productModel.getProductByPagination(
         context.store,
         page,
@@ -222,7 +211,7 @@ const getProductByPagination = endpoint(async (req, context) => {
     });
 });
 const searchOrderProducts = endpoint(async (req, context) => {
-    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const search = ProductRequest.search(req);
     if (Buffer.byteLength(search) < 2) return reply([], 'Hasil pencarian produk');
     const rows = await clientProductUnits(
         await productModel.getProductByPagination(
@@ -266,37 +255,9 @@ const searchOrderProducts = endpoint(async (req, context) => {
     return reply(results, 'Hasil pencarian produk');
 });
 
-function requestData(req) {
-    const body = req.body || {},
-        data = {
-            id: body.product_id || 0,
-            finishing_id: body.finishing_id || 0,
-            store_id: req.user.store_id,
-            category_id: body.category_id || 0,
-            name: body.name || '',
-            price: body.price ?? '',
-            unit: body.unit_type || '',
-        };
-    if (Object.hasOwn(body, 'track_stock')) data.track_stock = body.track_stock;
-    if (
-        !data.name ||
-        !['string', 'number'].includes(typeof data.price) ||
-        !String(data.price).trim() ||
-        !data.unit
-    )
-        throw new BusinessError('Validasi gagal: Nama, harga, dan satuan harus diisi.');
-    const prices = productPriceValues({ price: data.price });
-    if (!prices)
-        throw new BusinessError(
-            'Harga harus berupa angka positif atau nol, maksimal 13 digit dan 2 angka desimal.'
-        );
-    data.price = prices[0];
-    return data;
-}
-
 function write(modelMethod, module, message, failed) {
     return endpoint(async (req) => {
-        const data = requestData(req);
+        const data = ProductRequest.validate(req);
         if (!(await productModel[modelMethod](data))) throw new BusinessError(failed);
         updateStoreCache(data.store_id, module);
         return reply([], message);
@@ -328,16 +289,14 @@ const updateFinishing = write(
     'Gagal memperbarui finishing.'
 );
 const deleteProduct = endpoint(async (req) => {
-    const id = req.body.product_id || 0;
-    if (!id) throw new BusinessError('ID produk tidak ditemukan.');
+    const id = ProductRequest.productId(req);
     if (!(await productModel.deleteProductById({ id, store_id: req.user.store_id })))
         throw new BusinessError('Gagal menghapus produk.');
     updateStoreCache(req.user.store_id, 'products');
     return reply([], 'Produk berhasil dihapus.');
 });
 const deleteFinishing = endpoint(async (req) => {
-    const id = positive(req.body.finishing_id);
-    if (!id) throw new BusinessError('ID finishing tidak ditemukan.');
+    const id = ProductRequest.finishingId(req);
     try {
         await finishingMigration.delete(req.user.store_id, id);
     } catch (e) {
@@ -353,16 +312,7 @@ const deleteFinishing = endpoint(async (req) => {
 
 function stock(finishing) {
     return endpoint(async (req) => {
-        const id = req.body[finishing ? 'finishing_id' : 'product_id'] || 0,
-            quantity = productStockValue(req.body.quantity ?? 0);
-        if (quantity === null)
-            throw new BusinessError(
-                'Stok harus berupa angka, maksimal 11 digit dan 4 angka desimal.'
-            );
-        if (!id)
-            throw new BusinessError(
-                finishing ? 'ID finishing tidak ditemukan.' : 'ID produk tidak ditemukan.'
-            );
+        const { id, quantity } = ProductRequest.stock(req, finishing);
         if (
             !(await productModel[finishing ? 'updateStockFinishing' : 'updateStock'](
                 id,

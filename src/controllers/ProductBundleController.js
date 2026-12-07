@@ -1,3 +1,4 @@
+const ProductBundleRequest = require('../requests/ProductBundleRequest');
 const ProductBundle = require('../models/ProductBundle');
 const ProductVariantController = require('./ProductVariantController');
 const ProductLaserConversionController = require('./ProductLaserConversionController');
@@ -15,29 +16,11 @@ class ProductBundleController {
     }
 
     compile(bundle, context) {
-        if (!Array.isArray(bundle.items) || bundle.items.length < 2 || bundle.items.length > 30)
-            throw new BusinessError('Isi paket harus 2 sampai 30 baris produk.');
+        ProductBundleRequest.validate(bundle);
         const result = [],
             seen = new Set();
         for (const item of bundle.items) {
-            const id = Number(item.product_id),
-                quantity = Number(item.quantity),
-                laserId = Number(item.laser_conversion_id || 0);
-            if (
-                !Number.isInteger(laserId) ||
-                laserId < 0 ||
-                (item.size != null && !['number', 'string'].includes(typeof item.size))
-            )
-                throw new BusinessError('Pilihan isi paket tidak valid.');
-            if (
-                !Number.isInteger(id) ||
-                id < 1 ||
-                !Number.isInteger(quantity) ||
-                quantity < 1 ||
-                quantity > 10000 ||
-                id === Number(bundle.product_id)
-            )
-                throw new BusinessError('Produk isi dan jumlah paket tidak valid.');
+            const { id, quantity, laserId } = ProductBundleRequest.item(bundle, item);
             const product = context.products.get(id);
             if (
                 !product ||
@@ -72,8 +55,7 @@ class ProductBundleController {
                 throw new BusinessError(
                     'Varian produk dan konversi laser tidak dapat digabung pada satu isi paket.'
                 );
-            const size = String(item.size || '').trim();
-            if (Buffer.byteLength(size) > 80) throw new BusinessError('Ukuran terlalu panjang.');
+            const size = ProductBundleRequest.size(item);
             const key = JSON.stringify([
                 id,
                 variant?.id || 0,

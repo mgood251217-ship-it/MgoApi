@@ -1,3 +1,4 @@
+const OrderItemRequest = require('../requests/OrderItemRequest');
 const Schema = require('../models/Schema');
 const Order = require('../models/Order');
 const Tier = require('./ProductPriceTierController');
@@ -12,7 +13,7 @@ const {
     productUnitType,
     finishingUsesLegacyLength,
 } = require('../utils/productStock');
-const { moneyInputDecimal, moneyCents } = require('../utils/money');
+const { moneyCents } = require('../utils/money');
 const { number, integer, round, json, phpJson, key } = require('../utils/orderValues');
 const BusinessError = require('../utils/BusinessError');
 const { isDeepStrictEqual } = require('util');
@@ -41,14 +42,7 @@ class OrderItemController {
     }
 
     async finishingData(value, length, width) {
-        const ids = [
-            ...new Set(
-                String(value || '')
-                    .split(',')
-                    .filter((v) => v.trim() !== '' && Number.isFinite(Number(v)))
-                    .map(integer)
-            ),
-        ];
+        const ids = OrderItemRequest.finishingIds(value);
         const rows = ids.length ? await this.finishings.model.finishingsByIds(this.store, ids) : [];
         return {
             ids,
@@ -119,14 +113,9 @@ class OrderItemController {
         if (data.item_type === 'finishing') {
             return await this.prepareFinishing(data);
         }
-        const productId = integer(data.product_id),
-            order = integer(data.order_id),
-            quantity = Math.max(1, integer(data.quantity ?? 1));
-        let size = String(data.size ?? '-').trim(),
-            length = number(data.panjang),
-            width = number(data.lebar),
-            time = number(data.waktu),
-            weight = number(data.kiloan);
+        const values = OrderItemRequest.input(data);
+        const { productId, order, quantity } = values;
+        let { size, length, width, time, weight } = values;
         if (length > 0 && width > 0) size = length + 'x' + width;
         const [[product]] = await this.db.query(
             'SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON c.category_id=p.category_id WHERE p.product_id=?',
@@ -171,10 +160,7 @@ class OrderItemController {
             throw new BusinessError(
                 'Harga varian tidak digabung dengan harga paket atau konversi print laser.'
             );
-        const discountInput = moneyInputDecimal(data.diskon === '' ? 0 : (data.diskon ?? 0));
-        if (discountInput === null)
-            throw new BusinessError('Diskon harus berupa angka dengan maksimal 2 angka desimal.');
-        let discount = Number(discountInput);
+        let discount = OrderItemRequest.discount(data);
         if (pack || (laser && laser.price !== null)) discount = Math.max(0, discount);
         else if (preview)
             discount =
@@ -284,16 +270,7 @@ class OrderItemController {
         );
         if (column?.IS_NULLABLE !== 'YES')
             throw new BusinessError('Jalankan SQL standalone_finishing_sales.sql terlebih dahulu.');
-        const id = Number(input.finishing_id),
-            qty = Number(input.quantity);
-        if (
-            !Number.isSafeInteger(id) ||
-            id < 1 ||
-            !Number.isSafeInteger(qty) ||
-            qty < 1 ||
-            qty > 1000000
-        )
-            throw new BusinessError('Pilih finishing dan isi jumlah dengan benar.');
+        const { id, qty } = OrderItemRequest.finishing(input);
         const finishing = (await this.finishings.model.finishingsByIds(this.store, [id]))[0];
         if (!finishing) throw new BusinessError('Finishing tidak tersedia pada toko ini.');
         const old = integer(input.order_item_id)
@@ -326,9 +303,7 @@ class OrderItemController {
         let price = Number(finishing.price);
         if (previous && old.size === size && productUnitType(previous) === calculation)
             price = Number(previous.price);
-        const discount = moneyInputDecimal(input.diskon === '' ? 0 : (input.diskon ?? 0));
-        if (discount === null || Number(discount) < 0)
-            throw new BusinessError('Diskon tidak valid.');
+        const discount = OrderItemRequest.finishingDiscount(input);
         const unit = round(Math.max(0, price * factor - Number(discount))),
             amount = round(unit * qty);
         if (!Number.isFinite(amount) || amount > 9999999999999.99)
@@ -396,17 +371,7 @@ class OrderItemController {
                 : null;
         const definition = await this.bundles.model.find(this.store, product.product_id);
         if (!saved && !definition) return null;
-        if (input.bundle_child) throw new BusinessError('Paket tidak boleh berisi paket lain.');
-        if (
-            (input.product_variant_id && input.product_variant_id !== '0') ||
-            Laser.finishingIds(input.finishing || '').length
-        )
-            throw new BusinessError(
-                'Paket gabungan memakai pilihan isi yang diatur di Center, tanpa finishing tambahan pada produk paket.'
-            );
-        const quantity = Number(input.quantity ?? 1);
-        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000)
-            throw new BusinessError('Jumlah paket tidak valid.');
+        const quantity = OrderItemRequest.bundle(input);
         let snapshot = saved;
         if (!snapshot) {
             if (
@@ -487,9 +452,7 @@ class OrderItemController {
                 stock,
             };
         }
-        const discount = Number(input.diskon ?? 0);
-        if (!Number.isFinite(discount) || discount < 0 || input.diskon === '')
-            throw new BusinessError('Diskon paket tidak valid.');
+        const discount = OrderItemRequest.bundleDiscount(input);
         const normal = round(Math.max(0, snapshot.price - discount)),
             data = {
                 rules: [],

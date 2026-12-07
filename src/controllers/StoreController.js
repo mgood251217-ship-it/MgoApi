@@ -1,9 +1,9 @@
+const StoreRequest = require('../requests/StoreRequest');
 const path = require('path');
 const fs = require('fs/promises');
 const { pipeline } = require('stream/promises');
 const asyncHandler = require('../middleware/asyncHandler');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
-const BusinessError = require('../utils/BusinessError');
 const env = require('../config/env');
 const storeModel = require('../models/Store');
 
@@ -21,16 +21,6 @@ const endpoint = (handler) =>
             return respond(req, res, false, e.message);
         }
     });
-
-function text(value = '') {
-    if (!['string', 'number'].includes(typeof value))
-        throw new BusinessError('Data mesin tidak valid.');
-    return String(value).replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '');
-}
-
-function requestMachineData(req) {
-    return { name: text(req.body.name), type: text(req.body.type), store_id: req.user.store_id };
-}
 
 const store = endpoint(async (req, res) =>
     respond(
@@ -60,26 +50,20 @@ const storeName = endpoint(async (req, res) =>
     )
 );
 const createMachine = endpoint(async (req, res) => {
-    if (!(await storeModel.createMachine(requestMachineData(req))))
+    if (!(await storeModel.createMachine(StoreRequest.machine(req))))
         return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
     return respond(req, res, true, 'Mesin baru berhasil ditambahkan.');
 });
 const updateMachine = endpoint(async (req, res) => {
-    const data = requestMachineData(req);
-    data.machine_id = text(req.body.machine_id);
-    if (!data.machine_id || data.machine_id === '0')
-        throw new BusinessError('ID mesin tidak ditemukan.');
+    const data = StoreRequest.updateMachine(req);
     if (!(await storeModel.updateMachine(data)))
         return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
     return respond(req, res, true, 'Mesin berhasil diperbaharui.');
 });
 const deleteMachine = endpoint(async (req, res) => {
-    const id = req.body.machine_id ?? 0;
-    if (!id || id === '0') throw new BusinessError('ID mesin tidak ditemukan.');
-    if (!['number', 'string'].includes(typeof id))
-        throw new BusinessError('Data mesin tidak valid.');
+    const id = StoreRequest.deleteMachine(req);
     if (!(await storeModel.deleteMachine(id, req.user.store_id)))
         return respond(req, res, false, 'Gagal menghapus mesin', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
@@ -101,13 +85,8 @@ function logoMime(buffer) {
 }
 
 const storeLogo = endpoint(async (req, res) => {
-    const requested = req.query.path;
-    if (!requested || requested === '0' || typeof requested !== 'string')
-        return respond(req, res, false, 'path required', [], 400);
-    const match = /^store\/([^/\\\0:]+)$/.exec(requested);
-    const filename = match?.[1];
-    if (!filename || filename === '.' || filename === '..')
-        return respond(req, res, false, 'Logo not found', [], 404);
+    const { filename, error, status } = StoreRequest.logo(req);
+    if (error) return respond(req, res, false, error, [], status);
     let file;
     try {
         const root = await fs.realpath(path.join(env.uploadPath, 'image/store'));

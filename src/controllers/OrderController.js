@@ -1,3 +1,5 @@
+const OrderItemRequest = require('../requests/OrderItemRequest');
+const OrderRequest = require('../requests/OrderRequest');
 const pool = require('../config/db');
 const Project = require('../models/Project');
 const Discount = require('../models/OrderDiscount');
@@ -169,37 +171,13 @@ async function nomorator(items, system) {
 }
 
 async function requestData(req, items) {
-    const b = req.body,
-        order = integer(b.order_id),
-        system = ['OFFLINE', 'ONLINE'].includes(b.system) ? b.system : 'OFFLINE';
-    return {
-        order_id: order,
-        store_id: items.store,
-        user_id: b.user_id ?? 0,
-        system,
-        nomorator: order > 0 ? String(b.nomorator ?? '').trim() : await nomorator(items, system),
-        customer_name: String(b.customer_name ?? '').trim(),
-        nomor: String(b.nomor ?? '').trim(),
-        total: 0,
-        deadline: b.deadline ? dateTime(b.deadline) : null,
-        date: String(b.date ?? dateTime()).trim(),
-    };
+    const data = OrderRequest.input(req, items.store);
+    if (data.order_id <= 0) data.nomorator = await nomorator(items, data.system);
+    return data;
 }
 
 const create = endpoint(async (req, res) => {
-    const b = req.body;
-    if (
-        dateTime(b.deadline || 0).slice(0, 10) < dateTime().slice(0, 10) ||
-        b.customer_name === '' ||
-        b.customer_name == null ||
-        !Number(b.user_id)
-    )
-        return reply(
-            req,
-            res,
-            false,
-            'Validasi gagal. Data tidak lengkap atau deadline tidak valid.'
-        );
+    OrderRequest.validateCreate(req.body);
     const order = await transaction(req, async (items) => {
         const data = await requestData(req, items);
         const [[operator]] = await items.db.query(
@@ -223,13 +201,7 @@ const create = endpoint(async (req, res) => {
 const update = endpoint(async (req, res) => {
     await transaction(req, async (items) => {
         const data = await requestData(req, items);
-        if (
-            !data.order_id ||
-            data.user_id === 0 ||
-            !data.customer_name ||
-            data.customer_name === '0'
-        )
-            throw new BusinessError('Data tidak lengkap');
+        OrderRequest.validateUpdate(data);
         await items.ownedOrder(data.order_id, true);
         const [[operator]] = await items.db.query(
             'SELECT user_id FROM users WHERE user_id=? AND store_id=? AND is_deleted=0',
@@ -280,15 +252,13 @@ const createItem = endpoint(async (req, res) => {
     return reply(req, res, true, result.message);
 }, 400);
 const updateItem = endpoint(async (req, res) => {
-    if (integer(req.body.order_item_id) < 1)
-        throw new BusinessError('Pilih item yang akan diubah.');
+    OrderItemRequest.updateId(req.body);
     const result = await transaction(req, (items) => items.save(req.body, true));
     notifyItems(req.user.store_id, result.order);
     return reply(req, res, true, result.message);
 }, 400);
 const deleteItem = endpoint(async (req, res) => {
-    const id = integer(req.body.order_item_id);
-    if (id <= 0) throw new BusinessError('ID item tidak valid.');
+    const id = OrderItemRequest.deleteId(req.body);
     const result = await transaction(req, (items) => items.delete(id));
     notifyItems(req.user.store_id, result.order);
     return reply(req, res, true, result.message);
@@ -398,8 +368,7 @@ const createNoteDetail = endpoint(async (req, res) => {
     return reply(req, res, result.ok, result.message, result.data);
 });
 const updateProject = endpoint(async (req, res) => {
-    let ids = req.body.order_id || [];
-    if (!Array.isArray(ids)) ids = String(ids).split(',');
+    const ids = OrderRequest.projectIds(req.body);
     await transaction(req, async (items) => {
         const project = Project.forConnection(items.db);
         for (const id of ids) {
@@ -442,29 +411,10 @@ const triggerOrderUpdate = endpoint(async (req, res, items) => {
     res.end();
 });
 
-const validId = (value, min = 1) => {
-    if (
-        !['string', 'number'].includes(typeof value) ||
-        !new RegExp(min === 0 ? '^(0|[1-9][0-9]*)$' : '^[1-9][0-9]*$').test(String(value).trim())
-    )
-        return null;
-    const id = Number(value);
-    return Number.isSafeInteger(id) && id >= min ? id : null;
-};
-
 const updateMaklun = endpoint(async (req, res, items) => {
-    const itemId = validId(req.body.order_item_id),
-        order = validId(req.body.order_id);
-    let target = validId(req.body.store_id ?? req.body.store_id_maklun, 0);
-    if (!itemId || !order || target === null)
-        return reply(
-            req,
-            res,
-            false,
-            'Pilih item, order, dan toko tujuan maklun dengan benar.',
-            [],
-            400
-        );
+    const data = OrderRequest.maklun(req.body);
+    const { itemId, order } = data;
+    let { target } = data;
     const item = await items.orders.getOrderItem(itemId, items.store);
     if (!item || Number(item.order_id) !== order)
         return reply(req, res, false, 'Item tidak ditemukan pada order dan toko ini.', [], 404);
@@ -527,17 +477,7 @@ const updateMaklun = endpoint(async (req, res, items) => {
     return reply(req, res, true, message);
 });
 const updateMaklunProcess = endpoint(async (req, res, items) => {
-    const itemId = validId(req.body.order_item_id),
-        status = typeof req.body.status === 'string' ? req.body.status.trim() : '';
-    if (!itemId || Array.from(status).length < 1 || Array.from(status).length > 255)
-        return reply(
-            req,
-            res,
-            false,
-            'Pilih item dan isi proses maklun, maksimal 255 karakter.',
-            [],
-            400
-        );
+    const { itemId, status } = OrderRequest.maklunProcess(req.body);
     if (!(await items.schema.has('order_items', 'maklun_process')))
         return reply(
             req,

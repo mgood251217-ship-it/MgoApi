@@ -1,3 +1,4 @@
+const SettingRequest = require('../requests/SettingRequest');
 const path = require('path');
 const fs = require('fs/promises');
 const asyncHandler = require('../middleware/asyncHandler');
@@ -28,19 +29,10 @@ const appVersion = asyncHandler(async (req, res) => {
     return respond(req, res, true, 'OK', data);
 });
 
-function themeMode(value) {
-    if (value === true || value === 1) return 1;
-    if (typeof value !== 'string') return 0;
-    return /^[ \t\n\r\v\f]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[ \t\n\r\v\f]*$/.test(value) &&
-        Number(value) === 1
-        ? 1
-        : 0;
-}
-
 const changeTheme = asyncHandler(async (req, res) => {
     if (req.body.mode == null) return respond(req, res, false, 'Gagal menyimpan data ke database');
     const userId = req.user.user_id,
-        mode = themeMode(req.body.mode);
+        mode = SettingRequest.themeMode(req.body.mode);
     const result = (await settingModel.cekUserSetting(userId))
         ? await settingModel.updateOneValue(userId, 'mode', mode)
         : await settingModel.create({ user_id: userId, mode, preview_print: 0, customer_limit: 0 });

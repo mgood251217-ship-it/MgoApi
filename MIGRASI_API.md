@@ -7,11 +7,11 @@ Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi da
 | Selesai | Urutan | Modul dan cakupan |
 |---|---|---|
 | [x] | 1 | Auth: normalisasi login, validasi reCAPTCHA dan format tiket Center. `LoginRequest` dan `DesktopLoginRequest`; tes request serta 15 alur autentikasi lulus. |
-| [ ] | 2 | User: input update profil, pengaturan dan foto. |
-| [ ] | 3 | Store dan Setting: parameter toko, logo dan pengaturan. |
-| [ ] | 4 | Product: pencarian/filter, kategori, produk, finishing dan stok. |
-| [ ] | 5 | Pendukung Product: varian, harga bertingkat, paket, konversi laser, bundle, pengaturan dan migrasi finishing. |
-| [ ] | 6 | Order dan OrderItem: tambah/ubah item, ukuran, jumlah, finishing, diskon, proses, project dan maklun; rumus harga tetap pada proses bisnis. |
+| [x] | 2 | User: input update profil, pengaturan dan foto. |
+| [x] | 3 | Store dan Setting: parameter toko, logo dan pengaturan. |
+| [x] | 4 | Product: pencarian/filter, kategori, produk, finishing dan stok. |
+| [x] | 5 | Pendukung Product: varian, harga bertingkat, paket, konversi laser, bundle, pengaturan dan migrasi finishing. |
+| [x] | 6 | Order dan OrderItem: tambah/ubah item, ukuran, jumlah, finishing, diskon, proses, project dan maklun; rumus harga tetap pada proses bisnis. |
 | [ ] | 7 | Payment: input pembayaran, nominal dan metode. |
 | [ ] | 8 | Finance: filter interval, pengeluaran dan bukti transfer; perhitungan refreshFinance tetap dipertahankan. |
 | [ ] | 9 | Report dan MaklunReport: filter toko, tanggal, order dan maklun. |
@@ -23,7 +23,17 @@ Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi da
 | [ ] | 15 | Help dan Tutorial: input bantuan, file dan parameter tutorial. |
 | [ ] | 16 | Dataset: parameter pemeriksaan/pembaruan cache. |
 
-Setelah setiap tahap: jalankan tes terarah yang sesuai, cek format kode, lalu perbarui status di sini. Checklist ini khusus pemindahan validasi, terpisah dari status migrasi PHP ke Express di bawah.
+Pengerjaan berikutnya dilakukan lima tahap sekaligus:
+
+- Kelompok 1, tahap 2-6: selesai (User, Store/Setting, Product, pendukung Product, Order/OrderItem).
+- Kelompok 2, tahap 7-11: Payment, Finance, Report/MaklunReport, Meter, Failure/FailureReason.
+- Kelompok 3, tahap 12-16: GlobalStock/laporan, Location, Notification, Help/Tutorial, Dataset.
+
+Kelompok 1 menambahkan request untuk profil, mesin/logo, tema, produk/finishing/stok/pencarian, pilihan varian/laser, isi bundle, serta data order/item/diskon/maklun. Controller pendukung yang hanya membaca aturan atau menghitung harga tidak diberi request kosong; validasi yang bergantung pada data database, stok, satuan dan relasi tetap dalam proses bisnis. Perhitungan harga bertingkat, paket dan meteran tidak dipindahkan.
+
+Validasi kelompok 1: 35 perbandingan User, 46 Store, 70 Setting, 40 Product dan 122 Order lulus, termasuk efek database, stok, cache dan kompatibilitas PHP. Tes menggunakan database/folder sementara. Pemeriksaan format kode juga lulus. Tidak perlu SQL atau pembaruan frontend.
+
+Setelah setiap kelompok: jalankan tes terarah yang sesuai, cek format kode, lalu perbarui status di sini. Checklist ini khusus pemindahan validasi, terpisah dari status migrasi PHP ke Express di bawah.
 
 Status keamanan autentikasi terbaru: Express hanya menerima JWT dengan `sid` yang masih aktif pada `mgo_auth_sessions`, melalui Bearer atau cookie `mgo_api_token`. Cookie identitas legacy/PHPSESSID saja dan JWT tanpa `sid` ditolak. Keterangan penerimaan cookie/sesi PHP pada hasil migrasi lama di bawah merupakan riwayat sebelum pengamanan ini.
 

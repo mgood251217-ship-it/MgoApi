@@ -1,3 +1,4 @@
+const UserRequest = require('../requests/UserRequest');
 const path = require('path');
 const fs = require('fs/promises');
 const db = require('../config/db');
@@ -14,30 +15,6 @@ const env = require('../config/env');
 const userModel = require('../models/User');
 
 const uploadDir = path.join(env.uploadPath, 'image/user');
-
-const upper = (value) => value.replace(/[a-z]/g, (letter) => letter.toUpperCase());
-
-const lower = (value) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-
-function text(value = '') {
-    if (typeof value !== 'string') throw new BusinessError('Data user tidak valid.');
-    return value.replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '');
-}
-
-function requestData(req) {
-    const body = req.body || {},
-        id = parseInt(body.user_id, 10);
-    return {
-        id: Number.isSafeInteger(id) ? id : 0,
-        name: upper(text(body.name)),
-        username: lower(text(body.username)),
-        password: body.password ?? '',
-        initial: upper(text(body.initial)),
-        role: upper(text(body.role)),
-        store_id: req.user.store_id,
-        picture: body.old_picture ?? '',
-    };
-}
 
 function respond(req, res, ok, message = 'Success', data = []) {
     sendMgoNotificationHeaders(res, req.user.store_id);
@@ -104,8 +81,7 @@ async function removePhoto(filename) {
 }
 
 const update = endpoint(async (req, res, schema) => {
-    const data = requestData(req);
-    if (!data.id) throw new BusinessError('ID user tidak ditemukan.');
+    const data = UserRequest.validate(req);
     const previous = await userModel.getProductionSettings(data.id, data.store_id, schema);
     if (!previous) throw new BusinessError('User tidak ditemukan pada toko ini.');
     data.production_sections = requestedProductionSections(
@@ -114,7 +90,7 @@ const update = endpoint(async (req, res, schema) => {
         previous.production_sections,
         await userModel.hasProductionSections(schema)
     );
-    if (typeof data.password !== 'string') throw new BusinessError('Data user tidak valid.');
+    UserRequest.password(data);
     data.picture = previous.picture;
     const errors = [];
     let uploaded,

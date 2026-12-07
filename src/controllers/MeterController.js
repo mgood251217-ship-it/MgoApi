@@ -1,3 +1,4 @@
+const MeterRequest = require('../requests/MeterRequest');
 const pool = require('../config/db');
 const Meter = require('../models/Meter');
 const VariantModel = require('../models/ProductVariant');
@@ -7,7 +8,7 @@ const Variant = require('./ProductVariantController');
 const Bundle = require('./ProductBundleController');
 const Laser = require('./ProductLaserConversionController');
 const Components = require('../models/ProductionComponent');
-const { dateTime, round, integer } = require('../utils/orderValues');
+const { round, integer } = require('../utils/orderValues');
 const { productUnitType } = require('../utils/productStock');
 const { success } = require('../utils/response');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
@@ -28,11 +29,6 @@ const natural = (a, b) =>
     });
 
 const sorted = (totals) => [...totals].sort(([a], [b]) => natural(a, b));
-
-const range = (req) => [
-    (req.query.start_date ?? dateTime().slice(0, 10)) + ' 00:00:00',
-    (req.query.end_date ?? dateTime().slice(0, 10)) + ' 23:59:59',
-];
 
 const endpoint = (handler) =>
     asyncHandler(async (req, res) => {
@@ -56,7 +52,7 @@ const endpoint = (handler) =>
                 schema = new Schema(db);
             const context = {
                 store: Number(req.user.store_id),
-                dates: range(req),
+                dates: MeterRequest.range(req),
                 model: new Meter(db, schema),
                 variants: new Variant(db, schema),
                 bundles: new Bundle(db, schema),

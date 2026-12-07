@@ -1,3 +1,4 @@
+const ReportRequest = require('../requests/ReportRequest');
 const pool = require('../config/db');
 const Report = require('../models/Report');
 const Order = require('../models/Order');
@@ -15,12 +16,6 @@ const fs = require('fs/promises');
 
 const todayDate = () => dateTime().slice(0, 10);
 
-function getDateRange(req) {
-    return {
-        startDate: (req.query.start_date ?? todayDate()) + ' 00:00:00',
-        endDate: (req.query.end_date ?? todayDate()) + ' 23:59:59',
-    };
-}
 // Satu snapshot untuk seluruh bagian laporan, termasuk tanggal berbentuk string seperti PHP.
 const endpoint = (handler) =>
     asyncHandler(async (req, res) => {
@@ -116,7 +111,7 @@ const index = endpoint(async (req) => {
     };
 });
 const allDetailOrderByIntervalDate = endpoint(async (req) => {
-    const { startDate, endDate } = getDateRange(req),
+    const { startDate, endDate } = ReportRequest.dateRange(req),
         items = await req.order.getDetailedOrderByIntervalDate(
             req.user.store_id,
             startDate,
@@ -151,7 +146,7 @@ const piutang = endpoint(async (req) => {
     };
 });
 const transactionsCapture = endpoint(async (req) => {
-    const { startDate, endDate } = getDateRange(req),
+    const { startDate, endDate } = ReportRequest.dateRange(req),
         rawPayments = await req.report.getPaymentsByIntervalDate(
             req.user.store_id,
             startDate,
@@ -306,14 +301,9 @@ const orderAnalysis = endpoint(async (req) => {
     };
 });
 const transactionsDetail = endpoint(async (req, db) => {
-    const { startDate, endDate } = getDateRange(req),
+    const { startDate, endDate, search } = ReportRequest.dateRange(req),
         model = req.report;
-    const orders = await model.getTransactionOrders(
-            req.user.store_id,
-            startDate,
-            endDate,
-            req.query.search ?? ''
-        ),
+    const orders = await model.getTransactionOrders(req.user.store_id, startDate, endDate, search),
         ids = orders.map((row) => row.order_id);
     const itemsByOrder = Object.create(null),
         paymentsByOrder = Object.create(null),
@@ -366,15 +356,15 @@ async function transferLink(name, row) {
 }
 
 const omsetItem = endpoint(async (req) => {
-    const { startDate, endDate } = getDateRange(req);
+    const { startDate, endDate } = ReportRequest.dateRange(req);
     return req.finance.getOmsetItemByIntervalDate(req.user.store_id, startDate, endDate);
 });
 const productUsed = endpoint(async (req, db) => {
-    const { startDate, endDate } = getDateRange(req);
+    const { startDate, endDate } = ReportRequest.dateRange(req);
     return Product.getMaterialUsageByIntervalDate(req.user.store_id, startDate, endDate, db);
 });
 const statistics = endpoint(async (req, db) => {
-    const { startDate, endDate } = getDateRange(req),
+    const { startDate, endDate } = ReportRequest.dateRange(req),
         store = req.user.store_id,
         model = req.report,
         users = await User.getUsersInitial(store, db);
@@ -404,7 +394,7 @@ const statistics = endpoint(async (req, db) => {
     };
 });
 const orderArchive = endpoint(async (req) => {
-    const { startDate, endDate } = getDateRange(req),
+    const { startDate, endDate } = ReportRequest.dateRange(req),
         archive = await req.order.getOrderArchive(req.user.store_id, startDate, endDate),
         result = Object.create(null);
     const fields = [
@@ -433,7 +423,7 @@ const orderArchive = endpoint(async (req) => {
     return phpMap(result);
 });
 const maklun = endpoint(async (req) => {
-    const { startDate, endDate } = getDateRange(req);
+    const { startDate, endDate } = ReportRequest.dateRange(req);
     return new Maklun(req.report).getData(req.user.store_id, startDate, endDate);
 });
 module.exports = {

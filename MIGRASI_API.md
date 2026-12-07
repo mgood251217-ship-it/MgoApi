@@ -2,7 +2,7 @@
 
 ## Daftar perapihan validasi ke requests
 
-Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi dan validasi input; controller menangani proses bisnis, model menangani database. Autentikasi, izin, rate limit dan pembatasan body tetap di middleware. Pertahankan action, pesan, status HTTP, tipe data, perhitungan, cache dan perilaku aplikasi yang sudah berjalan. Endpoint baca hanya perlu request jika mempunyai input yang perlu divalidasi; jangan membuat file kosong untuk setiap action.
+Kerjakan lima tahap per kelompok. Folder `src/requests` menyimpan normalisasi dan validasi input; controller menangani proses bisnis, model menangani database. Autentikasi, izin, rate limit dan pembatasan body tetap di middleware. Pertahankan action, pesan, status HTTP, tipe data, perhitungan, cache dan perilaku aplikasi yang sudah berjalan. Endpoint baca hanya perlu request jika mempunyai input yang perlu divalidasi; jangan membuat file kosong untuk setiap action.
 
 | Selesai | Urutan | Modul dan cakupan |
 |---|---|---|
@@ -12,11 +12,11 @@ Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi da
 | [x] | 4 | Product: pencarian/filter, kategori, produk, finishing dan stok. |
 | [x] | 5 | Pendukung Product: varian, harga bertingkat, paket, konversi laser, bundle, pengaturan dan migrasi finishing. |
 | [x] | 6 | Order dan OrderItem: tambah/ubah item, ukuran, jumlah, finishing, diskon, proses, project dan maklun; rumus harga tetap pada proses bisnis. |
-| [ ] | 7 | Payment: input pembayaran, nominal dan metode. |
-| [ ] | 8 | Finance: filter interval, pengeluaran dan bukti transfer; perhitungan refreshFinance tetap dipertahankan. |
-| [ ] | 9 | Report dan MaklunReport: filter toko, tanggal, order dan maklun. |
-| [ ] | 10 | Meter: filter laporan; perhitungan meteran tetap pada proses bisnis. |
-| [ ] | 11 | Failure dan FailureReason: input kegagalan, alasan, jumlah dan varian. |
+| [x] | 7 | Payment: input pembayaran, nominal dan metode. |
+| [x] | 8 | Finance: filter interval, pengeluaran dan bukti transfer; perhitungan refreshFinance tetap dipertahankan. |
+| [x] | 9 | Report dan MaklunReport: filter toko, tanggal, order dan maklun. |
+| [x] | 10 | Meter: filter laporan; perhitungan meteran tetap pada proses bisnis. |
+| [x] | 11 | Failure dan FailureReason: input kegagalan, alasan, jumlah dan varian. |
 | [ ] | 12 | GlobalStock dan GlobalStockReport: input stok masuk/keluar, pengiriman serta filter laporan. |
 | [ ] | 13 | Location: parameter pemilihan lokasi. |
 | [ ] | 14 | Notification: parameter daftar, target dan status baca. |
@@ -26,12 +26,16 @@ Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi da
 Pengerjaan berikutnya dilakukan lima tahap sekaligus:
 
 - Kelompok 1, tahap 2-6: selesai (User, Store/Setting, Product, pendukung Product, Order/OrderItem).
-- Kelompok 2, tahap 7-11: Payment, Finance, Report/MaklunReport, Meter, Failure/FailureReason.
+- Kelompok 2, tahap 7-11: selesai (Payment, Finance, Report/MaklunReport, Meter, Failure/FailureReason).
 - Kelompok 3, tahap 12-16: GlobalStock/laporan, Location, Notification, Help/Tutorial, Dataset.
 
 Kelompok 1 menambahkan request untuk profil, mesin/logo, tema, produk/finishing/stok/pencarian, pilihan varian/laser, isi bundle, serta data order/item/diskon/maklun. Controller pendukung yang hanya membaca aturan atau menghitung harga tidak diberi request kosong; validasi yang bergantung pada data database, stok, satuan dan relasi tetap dalam proses bisnis. Perhitungan harga bertingkat, paket dan meteran tidak dipindahkan.
 
 Validasi kelompok 1: 35 perbandingan User, 46 Store, 70 Setting, 40 Product dan 122 Order lulus, termasuk efek database, stok, cache dan kompatibilitas PHP. Tes menggunakan database/folder sementara. Pemeriksaan format kode juga lulus. Tidak perlu SQL atau pembaruan frontend.
+
+Kelompok 2 menambahkan PaymentRequest, FinanceRequest, ReportRequest, MeterRequest, FailureRequest dan FailureReasonRequest. Input nominal/metode pembayaran, tanggal/keterangan keuangan, rentang/pencarian laporan, serta input kegagalan dan alasan legacy dipisahkan. MaklunReport memakai rentang dari ReportRequest tanpa request tambahan karena tidak menerima HTTP langsung. Transaksi, pelunasan, refreshFinance, perhitungan kerugian, meteran dan resolusi master alasan tetap dalam controller/model.
+
+Validasi kelompok 2: 57 perbandingan Payment, 49 Finance, 105 Report dan 8 Failure lulus pada database/folder sementara. `npm run test:requests` memeriksa nominal/desimal, tanggal kabisat/tidak valid, metode, filter laporan/meteran/default hari Jakarta, ID varian/alasan dan kompatibilitas teks alasan lama. Pada Meter hanya pemetaan filter tanggal yang dipindahkan; perhitungan meteran tidak diubah dan pengujian seluruh meteran pada db_lokal tidak diulang. Tidak perlu SQL atau pembaruan frontend.
 
 Setelah setiap kelompok: jalankan tes terarah yang sesuai, cek format kode, lalu perbarui status di sini. Checklist ini khusus pemindahan validasi, terpisah dari status migrasi PHP ke Express di bawah.
 

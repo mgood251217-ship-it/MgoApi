@@ -1,3 +1,4 @@
+const FailureReasonRequest = require('../requests/FailureReasonRequest');
 const Model = require('../models/FailureReason');
 const BusinessError = require('../utils/BusinessError');
 
@@ -24,12 +25,8 @@ class FailureReasonController {
         for (const [field, type] of Object.entries(fields)) {
             if (type === 'cause') continue;
             for (const value of String(data[field] || '').split(',')) {
-                const name = value.trim().replace(/\s+/gu, ' ');
+                const name = FailureReasonRequest.name(value);
                 if (!name) continue;
-                if ([...name].length > 255 || /[\x00-\x1f\x7f]/.test(name))
-                    throw new BusinessError(
-                        'Nama alasan kegagalan tidak valid atau melebihi 255 karakter.'
-                    );
                 ids.push(await this.model.findOrCreate(type, name));
             }
         }

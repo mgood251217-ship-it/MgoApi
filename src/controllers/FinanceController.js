@@ -1,10 +1,10 @@
+const FinanceRequest = require('../requests/FinanceRequest');
 const pool = require('../config/db');
 const Finance = require('../models/Finance');
 const { refreshFinance: refreshDailyFinance } = require('./FinanceRefreshController');
 const asyncHandler = require('../middleware/asyncHandler');
 const BusinessError = require('../utils/BusinessError');
 const { dateTime, integer } = require('../utils/orderValues');
-const { moneyInputDecimal } = require('../utils/money');
 const files = require('../utils/financeFiles');
 const env = require('../config/env');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
@@ -96,19 +96,6 @@ async function storeName(req, ctx) {
     return row?.name ?? 'Toko';
 }
 
-function dateOnly(value) {
-    if (typeof value !== 'string') throw new BusinessError('Tanggal tidak valid.');
-    const date = value.trim();
-    const parsed = new Date(date + 'T00:00:00Z');
-    if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        Number.isNaN(parsed.getTime()) ||
-        parsed.toISOString().slice(0, 10) !== date
-    )
-        throw new BusinessError('Tanggal tidak valid.');
-    return date;
-}
-
 function getDatesFromRange(start, end) {
     const dates = [],
         current = new Date(start + 'T00:00:00Z'),
@@ -118,21 +105,6 @@ function getDatesFromRange(start, end) {
         current.setUTCDate(current.getUTCDate() + 1);
     }
     return dates;
-}
-
-function nominal(body) {
-    const amount = moneyInputDecimal(body.nominal ?? 0);
-    if (amount === null)
-        throw new BusinessError('Nominal harus berupa angka dengan maksimal 2 angka desimal.');
-    return amount;
-}
-
-function information(body) {
-    if (body.information != null && typeof body.information !== 'string')
-        throw new BusinessError('Keterangan tidak valid.');
-    return String(body.information ?? '')
-        .trim()
-        .replace(/[a-z]/g, (letter) => letter.toUpperCase());
 }
 
 async function ownedOrder(ctx, id) {
@@ -157,10 +129,8 @@ async function discard(upload) {
 }
 
 const finance = endpoint(async (req, res) => {
-    const today = dateTime().slice(0, 10),
-        start = dateOnly(req.query.start_date ?? today),
-        end = dateOnly(req.query.end_date ?? today),
-        connection = await pool.getConnection();
+    const { start, end } = FinanceRequest.interval(req.query);
+    const connection = await pool.getConnection();
     try {
         await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         await connection.beginTransaction();
@@ -207,10 +177,8 @@ const expenditureCategories = endpoint(async (req, res) =>
     )
 );
 const createIncome = endpoint(async (req, res) => {
-    const body = req.body || {},
-        amount = nominal(body),
-        date = dateOnly(body.date),
-        info = information(body);
+    const body = req.body || {};
+    const { amount, date, info } = FinanceRequest.input(body);
     await transaction(req, async (ctx) => {
         await ctx.model.createIncome({
             store_id: ctx.store,
@@ -228,10 +196,8 @@ const createIncome = endpoint(async (req, res) => {
     );
 });
 const createExpenditure = endpoint(async (req, res) => {
-    const body = req.body || {},
-        amount = nominal(body),
-        date = dateOnly(body.date),
-        info = information(body);
+    const body = req.body || {};
+    const { amount, date, info } = FinanceRequest.input(body);
     let pending;
     try {
         await transaction(req, async (ctx) => {
@@ -333,7 +299,10 @@ const deleteTf = endpoint(async (req, res) => {
     return reply(req, res, true, notify(req.user.store_id, ['payments'], message));
 });
 const syncFinanceInterval = endpoint(async (req, res) => {
-    const dates = getDatesFromRange(dateOnly(req.body.start_date), dateOnly(req.body.end_date));
+    const dates = getDatesFromRange(
+        FinanceRequest.dateOnly(req.body.start_date),
+        FinanceRequest.dateOnly(req.body.end_date)
+    );
     await transaction(req, async (ctx) => {
         for (const date of dates) await refreshDailyFinance(ctx.model, ctx.store, date);
     });

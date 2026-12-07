@@ -1,3 +1,4 @@
+const PaymentRequest = require('../requests/PaymentRequest');
 const pool = require('../config/db');
 const Payment = require('../models/Payment');
 const Project = require('../models/Project');
@@ -5,12 +6,7 @@ const Finance = require('../models/Finance');
 const { refreshFinance } = require('./FinanceRefreshController');
 const asyncHandler = require('../middleware/asyncHandler');
 const BusinessError = require('../utils/BusinessError');
-const {
-    moneyCents,
-    moneyDecimal,
-    paymentInputCents,
-    formatMoneyNumber,
-} = require('../utils/money');
+const { moneyCents, moneyDecimal, formatMoneyNumber } = require('../utils/money');
 const { dateTime } = require('../utils/orderValues');
 const {
     updateStoreCache,
@@ -80,18 +76,9 @@ async function getOrder(db, id, store, lock = false) {
     return order;
 }
 
-function orderId(value) {
-    return ['string', 'number'].includes(typeof value) &&
-        /^[1-9][0-9]*$/.test(String(value)) &&
-        Number.isSafeInteger(Number(value))
-        ? Number(value)
-        : 0;
-}
-
 const create = endpoint(async (req, res) => {
     const body = req.body || {},
-        id = orderId(body.order_id);
-    if (!id) throw new BusinessError('Order tidak ditemukan');
+        id = PaymentRequest.validateCreate(body);
     const connection = await pool.getConnection();
     let data, totalCents, paidCents, totalPaidCents, complete, description;
     try {
@@ -112,12 +99,9 @@ const create = endpoint(async (req, res) => {
         if (totalCents === null || paidCents === null)
             throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
         const settle = body.lunas_method != null;
-        const nominal = settle ? totalCents - paidCents : paymentInputCents(body.nominal ?? 0);
-        if (nominal === null || nominal <= 0n || nominal > 999999999999999n)
-            throw new BusinessError(settle ? 'Sudah Lunas' : 'Nominal Invalid');
-        const method = settle ? body.lunas_method : (body.payment_method ?? '');
-        if (typeof method !== 'string' || !['CASH', 'TF'].includes(method.toUpperCase()))
-            throw new BusinessError('Metode pembayaran tidak valid.');
+        const nominal = settle ? totalCents - paidCents : PaymentRequest.nominal(body);
+        PaymentRequest.validateNominal(nominal, settle);
+        const method = PaymentRequest.method(body, settle);
         totalPaidCents = paidCents + nominal;
         complete = totalPaidCents >= totalCents;
         data = {
@@ -181,7 +165,7 @@ const create = endpoint(async (req, res) => {
     });
 });
 const orderPayment = endpoint(async (req, res) => {
-    const id = orderId(req.query.order_id),
+    const id = PaymentRequest.orderId(req.query.order_id),
         store = Number(req.user.store_id);
     const connection = await pool.getConnection();
     try {

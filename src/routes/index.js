@@ -19,6 +19,7 @@ const stockActions = require('./GlobalStockRoutes');
 const notificationActions = require('./NotificationRoutes');
 
 const actions = {
+    ...require('./MaklunFileRoutes'),
     ...authActions,
     ...userActions,
     ...helpActions,

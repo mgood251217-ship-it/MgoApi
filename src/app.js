@@ -36,8 +36,12 @@ app.use(cors(corsOptions));
 app.use('/api', csrfProtection, authRequestBody);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev'));
+app.use(
+    morgan('dev', { skip: (req) => /^\/api\/(?:center\/)?drive\/callback\/?$/.test(req.path) })
+);
 
+app.use('/api/center/drive', require('./routes/DriveRoutes'));
+app.use('/api/drive', require('./routes/DriveRoutes'));
 app.use('/api/center', require('./routes/CenterRoutes'));
 app.use('/api', routes);
 

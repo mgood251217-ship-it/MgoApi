@@ -1,0 +1,138 @@
+const assert = require('node:assert/strict');
+const dbPath = require.resolve('../src/config/db'),
+    drivePath = require.resolve('../src/utils/googleDrive');
+let row,
+    removed = false,
+    validFile = true;
+require.cache[dbPath] = {
+    id: dbPath,
+    filename: dbPath,
+    loaded: true,
+    exports: {
+        query: async (sql, args) => {
+            if (sql.startsWith('SELECT order_id,store_id'))
+                return [[{ order_id: 101, store_id: 8, nomorator: '000101' }]];
+            if (sql.startsWith('SELECT 1 FROM order_items'))
+                return [Number(args[1]) === 14 ? [{ ok: 1 }] : []];
+            if (sql.startsWith('SELECT id,name'))
+                return [[...(row && (row.ready || args[1]) ? [row] : [])]];
+            if (sql.startsWith('SELECT * FROM order_maklun_files'))
+                return [
+                    [...(row && Number(args[0]) === 1 && Number(args[1]) === 101 ? [row] : [])],
+                ];
+            if (sql.startsWith('INSERT INTO order_maklun_files')) {
+                row = { id: 1, ...args[0], ready: 0 };
+                return [{ insertId: 1 }];
+            }
+            if (sql.startsWith('UPDATE order_maklun_files')) {
+                row.ready = 1;
+                row.upload_url = null;
+                return [{}];
+            }
+            if (sql.startsWith('DELETE FROM order_maklun_files')) {
+                removed = true;
+                row = null;
+                return [{}];
+            }
+            throw Error('Unexpected SQL');
+        },
+    },
+};
+require.cache[drivePath] = {
+    id: drivePath,
+    filename: drivePath,
+    loaded: true,
+    exports: {
+        folder: async () => 'folder-order-101',
+        request: async (path, options) => {
+            if (path.includes('generateIds'))
+                return { json: async () => ({ ids: ['drive-file-101'] }) };
+            if (path.startsWith('upload/') && options?.method === 'PUT')
+                return { ok: false, status: 308, headers: new Headers({ range: 'bytes=0-511' }) };
+            if (path.startsWith('upload/')) {
+                const metadata = JSON.parse(options.body);
+                assert.deepEqual(metadata.parents, ['folder-order-101']);
+                assert.equal(metadata.appProperties.mgo_order, '101');
+                return {
+                    headers: new Headers({
+                        location: 'https://www.googleapis.com/upload/drive/v3/files?upload_id=test',
+                    }),
+                };
+            }
+            if (options?.method === 'DELETE') return { ok: true };
+            return {
+                ok: true,
+                json: async () => ({
+                    id: 'drive-file-101',
+                    size: validFile ? '1000' : '1',
+                    appProperties: { mgo_order: '101' },
+                }),
+            };
+        },
+    },
+};
+const Model = require('../src/models/OrderMaklunFile'),
+    Input = require('../src/requests/MaklunFileRequest'),
+    Controller = require('../src/controllers/MaklunFileController');
+async function invoke(method, store, body = {}, query = {}) {
+    return new Promise((resolve, reject) => {
+        const req = {
+            user: { store_id: store, user_id: 1 },
+            body: { order_id: 101, ...body },
+            query: { order_id: 101, ...query },
+        };
+        const res = {
+            status() {
+                return this;
+            },
+            json(value) {
+                resolve(value);
+            },
+        };
+        Controller[method](req, res, reject);
+    });
+}
+(async () => {
+    assert((await Model.access(101, 8, true)).can_upload);
+    assert(!(await Model.access(101, 14)).can_upload);
+    await assert.rejects(Model.access(101, 14, true), /cabang/);
+    await assert.rejects(Model.access(101, 25), /cabang/);
+    assert.throws(() => Input.id('1 OR 1=1'));
+    assert.throws(() => Input.file({ name: '../file.pdf', size: 10 }));
+    assert.throws(() => Input.file({ name: 'file.pdf', size: 501 * 1024 * 1024 }));
+    const started = await invoke('start', 8, {
+        name: 'file.pdf',
+        size: 1000,
+        mime_type: 'application/pdf',
+    });
+    assert.equal(started.data.id, 1);
+    assert.equal((await invoke('progress', 8, { id: 1 })).data.offset, 512);
+    assert(started.data.upload_url.startsWith('https://www.googleapis.com/'));
+    await assert.rejects(invoke('start', 14, { name: 'file.pdf', size: 1000 }), /cabang/);
+    assert.equal((await invoke('list', 14)).data.files.length, 0);
+    assert.equal(
+        (await invoke('start', 8, { name: 'file.pdf', size: 1000, upload_id: 1 })).data.id,
+        1
+    );
+    await assert.rejects(
+        invoke('start', 8, { name: 'other.pdf', size: 1000, upload_id: 1 }),
+        /file asli/
+    );
+    validFile = false;
+    await assert.rejects(invoke('complete', 8, { id: 1 }), /belum sesuai/);
+    assert.equal(row.ready, 0);
+    validFile = true;
+    await invoke('complete', 8, { id: 1 });
+    assert.equal(row.ready, 1);
+    assert.equal(row.upload_url, null);
+    assert.equal((await invoke('list', 14)).data.files.length, 1);
+    await assert.rejects(invoke('remove', 14, { id: 1 }), /cabang/);
+    await invoke('remove', 8, { id: 1 });
+    assert(removed);
+    console.log(
+        'PASS: maklun files access, source/destination scope, validation, upload/resume, completion verification and removal. No Google/database writes.'
+    );
+})().catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+});

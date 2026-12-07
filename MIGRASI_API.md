@@ -831,3 +831,21 @@ Seluruh halaman dan aksi Center sekarang memakai `/api/center` melalui adapter H
 Form POST membawa CSRF sesi, AJAX memakai helper centerFetch dengan header CSRF; pilihan store dan filter redirect dipertahankan. JSON checklist/foto tetap menyediakan ID/URL pada tingkat teratas seperti halaman lama. Hapus produk/finishing tetap merespons OK untuk kompatibilitas tampilan. Upload CSV/foto/video diteruskan memakai CURLFile dari temporary upload PHP; CSV ekspor diteruskan sebagai unduhan mentah. Secret/token tidak diletakkan pada browser. API `/context` hanya mencari toko berdasarkan ID kategori/produk/finishing dengan parameter terikat, lalu memeriksa akses administrator sebelum mengembalikan store_id.
 
 Deploy/restart MgoApi dahulu, kemudian MgoAll Center. Tidak ada SQL atau environment baru. Pengujian: 83 katalog/konteks toko dengan MariaDB sementara; 21 global, 22 stok dan 28 operasional memakai db_lokal dengan rollback dan cache/realtime dimatikan. Render 20 halaman/tab diuji melalui PHP dan Express pada database lokal, termasuk sintaks JavaScript/JSON di HTML. Pengujian adapter HTTP memeriksa rute simpan kelompok 3?6, CSRF dan kompatibilitas respons. Pemeriksaan sintaks PHP dan diff juga lulus. Pengujian ini belum menggantikan pengecekan setelah upload hosting.
+
+
+## Lampiran maklun per order ? Google Drive
+
+Lampiran terikat order_id, tidak pada order_item_id. MgoApp menyediakan File Maklun di detail order, laporan detail transaksi, dan setiap kelompok order pada Maklun Masuk/Keluar. Pengelompokan tabel hanya tampilan; update proses, harga dan ekspor tetap per item seperti sebelumnya. Cabang asal dapat upload/hapus; cabang tujuan yang masih memiliki item maklun pada order hanya dapat melihat/unduh. Tidak ada akses publik Google Drive.
+
+Sebelum aktivasi hosting:
+1. Jalankan migrations/order-maklun-files.sql pada database MGO (lokal db_lokal sudah disiapkan).
+2. Isi GOOGLE_DRIVE_CLIENT_ID dan GOOGLE_DRIVE_CLIENT_SECRET pada environment Express. Jangan simpan credential asli di GitHub/MgoApp.
+3. Authorized redirect URI pada OAuth Web application: https://api.mgood.my.id/api/drive/callback. GOOGLE_DRIVE_REDIRECT_URI harus sama persis. Untuk lokal daftarkan callback lokal tersendiri.
+4. Deploy Express, Center, kemudian build aplikasi baru. Login Center akses ALL, buka Google Drive lalu Hubungkan Google Drive. Pilih akun penyimpanan pusat dan beri izin. Semua cabang memakai koneksi pusat ini tanpa login Google sendiri.
+5. Jika OAuth consent masih Testing, tambahkan email akun pusat sebagai test user; refresh token Drive dalam mode Testing dapat kedaluwarsa dalam 7 hari. Gunakan status publikasi yang sesuai sebelum production.
+
+Refresh token disimpan terenkripsi AES-GCM pada mgo_drive_connection dengan kunci diturunkan dari JWT_SECRET; nilai JWT_SECRET perlu tetap stabil. State OAuth sekali pakai berlaku 10 menit; callback tidak dicatat oleh access logger. Scope drive.file hanya untuk file/folder yang dikelola integrasi. Gunakan akun Drive yang sama saat menghubungkan ulang agar file lama tetap dapat diakses.
+
+Drive menyimpan folder MGO Maklun / ORDER-{order_id}. Upload maksimal 500 MB per file menggunakan sesi resumable langsung MgoApp ke Google, potongan 8 MB. Unggahan terputus dapat dilanjutkan dengan memilih file yang sama; sesi upload Google memiliki masa berlaku. Express memeriksa ID, ukuran aktual dan appProperties order sebelum status ready. Unduhan privat melalui streaming Express (tanpa menyimpan file di disk hosting), sehingga trafik unduhan tetap melewati hosting. Lampiran tidak otomatis dihapus saat order dihapus; belum ada kebijakan retensi otomatis.
+
+Validasi kode: npm run build pada MgoApp, node tests/maklun-files.cjs (otorisasi asal/tujuan, validasi, upload/resume, verifikasi complete dan hapus dengan Drive/DB tiruan), serta sintaks PHP dan pemeriksaan format. Koneksi OAuth dan upload Google asli belum diuji karena credential/izin akun belum dipasang. Acuan: https://developers.google.com/workspace/drive/api/guides/manage-uploads dan https://developers.google.com/identity/protocols/oauth2/web-server .

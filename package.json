@@ -25,6 +25,8 @@
     "test:auth-requests": "node tests/auth-requests.cjs",
     "test:requests": "node tests/requests.cjs",
     "test:center": "node tests/center.integration.cjs",
+    "test:center-operations:local": "node tests/center-operations.local.cjs",
+    "test:center-stock:local": "node tests/center-stock.local.cjs",
     "test:center-global:local": "node tests/center-global.local.cjs",
     "test:center-catalog": "node tests/center-catalog.integration.cjs",
     "test:center-management": "node tests/center-management.integration.cjs",

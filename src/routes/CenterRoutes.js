@@ -26,4 +26,6 @@ router.post('/helpdesk/:id/status', help.status);
 router.use(require('./CenterManagementRoutes'));
 router.use(require('./CenterCatalogRoutes'));
 router.use(require('./CenterGlobalProductRoutes'));
+router.use(require('./CenterStockRoutes'));
+router.use(require('./CenterOperationsRoutes'));
 module.exports = router;

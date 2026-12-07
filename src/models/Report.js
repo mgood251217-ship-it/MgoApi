@@ -62,7 +62,7 @@ function forConnection(db = pool) {
     async function getTransactionItems(ids) {
         if (!ids.length) return [];
         return textRows(
-            `SELECT oi.order_id,oi.judul,oi.finishing,oi.size,oi.quantity,oi.unit,oi.amount,oi.product_id,(SELECT GROUP_CONCAT(fp.name SEPARATOR ', ') FROM finishings fp WHERE FIND_IN_SET(fp.finishing_id,REPLACE(oi.finishing,' ',''))) AS finishing_names,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category FROM order_items oi LEFT JOIN products p ON oi.product_id=p.product_id LEFT JOIN categories c ON p.category_id=c.category_id WHERE oi.order_id IN (?)`,
+            `SELECT oi.order_id,oi.maklun,oi.judul,oi.finishing,oi.size,oi.quantity,oi.unit,oi.amount,oi.product_id,(SELECT GROUP_CONCAT(fp.name SEPARATOR ', ') FROM finishings fp WHERE FIND_IN_SET(fp.finishing_id,REPLACE(oi.finishing,' ',''))) AS finishing_names,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category FROM order_items oi LEFT JOIN products p ON oi.product_id=p.product_id LEFT JOIN categories c ON p.category_id=c.category_id WHERE oi.order_id IN (?)`,
             [ids.map(integer)]
         );
     }

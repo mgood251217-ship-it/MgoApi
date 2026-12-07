@@ -1,4 +1,5 @@
 const sharp = require('sharp');
+const BusinessError = require('./BusinessError');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,11 +10,11 @@ const MAX_DIMENSION = 1200;
 
 async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
     if (!file || !file.buffer) {
-        throw new Error('File upload tidak valid.');
+        throw new BusinessError('File upload tidak valid.');
     }
 
     if (file.size > MAX_UPLOAD_SIZE) {
-        throw new Error('Ukuran gambar maksimal 2 MB.');
+        throw new BusinessError('Ukuran gambar maksimal 2 MB.');
     }
 
     const ext = path
@@ -22,23 +23,23 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
         .toLowerCase();
 
     if (!ALLOWED_EXT.includes(ext)) {
-        throw new Error('Format file tidak valid');
+        throw new BusinessError('Format file tidak valid');
     }
 
     let metadata;
     try {
         metadata = await sharp(file.buffer).metadata();
     } catch (err) {
-        throw new Error('File bukan gambar valid');
+        throw new BusinessError('File bukan gambar valid');
     }
 
     const { width, height } = metadata;
     if (!width || !height) {
-        throw new Error('File gambar rusak atau tidak valid');
+        throw new BusinessError('File gambar rusak atau tidak valid');
     }
 
     if (metadata.format !== (ext === 'jpg' ? 'jpeg' : ext)) {
-        throw new Error('File gambar rusak atau tidak valid');
+        throw new BusinessError('File gambar rusak atau tidak valid');
     }
 
     if (!fs.existsSync(uploadDir)) {
@@ -74,7 +75,7 @@ async function compressImage(file, uploadDir, targetFileSize = 120 * 1024) {
         scale -= 0.2;
     } while (scale > 0.2);
 
-    throw new Error('Gagal mengompres gambar ke target ukuran (120KB)');
+    throw new BusinessError('Gagal mengompres gambar ke target ukuran (120KB)');
 }
 
 module.exports = { compressImage };

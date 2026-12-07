@@ -117,12 +117,7 @@ class OrderItemController {
 
     async prepare(data, preview = false) {
         if (data.item_type === 'finishing') {
-            try {
-                return await this.prepareFinishing(data);
-            } catch (e) {
-                e.previewDebug = true;
-                throw e;
-            }
+            return await this.prepareFinishing(data);
         }
         const productId = integer(data.product_id),
             order = integer(data.order_id),
@@ -193,12 +188,8 @@ class OrderItemController {
             discount = Number(await this.orders.getDiscount(order, productId));
         }
         if (Tier.isWeightMaterial(product)) {
-            try {
-                weight = Tier.weightInput(product, weight, size);
-            } catch (e) {
-                e.previewDebug = true;
-                throw e;
-            }
+            weight = Tier.weightInput(product, weight, size);
+
             if (weight > 0) {
                 length = width = time = 0;
                 size = weight + ' KG';
@@ -230,24 +221,21 @@ class OrderItemController {
               }
             : await this.finishingData(finishing, length, width);
         let pricing;
-        try {
-            pricing = pack
-                ? Package.calculate(pack, quantity, discount)
-                : this.calculate(
-                      product,
-                      Number(product.price) - discount,
-                      f.price,
-                      quantity,
-                      length,
-                      width,
-                      time,
-                      weight,
-                      size
-                  );
-        } catch (e) {
-            e.previewDebug = true;
-            throw e;
-        }
+
+        pricing = pack
+            ? Package.calculate(pack, quantity, discount)
+            : this.calculate(
+                  product,
+                  Number(product.price) - discount,
+                  f.price,
+                  quantity,
+                  length,
+                  width,
+                  time,
+                  weight,
+                  size
+              );
+
         if (laser && laser.price !== null) {
             const unit = Math.max(0, Number(laser.price) - discount);
             pricing = {

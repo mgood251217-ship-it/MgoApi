@@ -615,3 +615,14 @@ Endpoint publik store_logo pada Express dan PHP hanya menerima path store/nama-f
 Deploy MgoApi/src/controllers/StoreController.js beserta update MgoAll/admin/controllers/StoreController.php lalu restart Express. Tidak ada SQL atau update frontend. Pembatasan ini berlaku pada endpoint store_logo; tidak mengubah pengaturan akses URL statis upload di hosting.
 
 Validasi: 46 perbandingan Store PHP/Express lulus, mencakup logo valid lintas format dan kasus penolakan akses folder lain, file non-gambar, traversal, byte null, subfolder dan symlink. Pengujian memakai database/folder sementara, tanpa menyentuh file production.
+
+
+## Respons error tanpa detail internal
+
+Error handler Express tidak lagi mengirim pesan exception mentah. Error server dikembalikan dengan pesan umum; JSON rusak, body terlalu besar dan unggahan multipart tidak valid mendapat pesan/status yang terkontrol. Error sesudah header terkirim diteruskan tanpa mengirim JSON kedua. Pesan validasi bisnis tetap tersedia, sedangkan detail exception dicatat pada log server.
+
+Controller Order menghapus prefix/pesan Debug dari exception internal, termasuk preview harga. Validasi preview tetap menampilkan pesan bisnis yang sesuai. Jalur upload User/Finance mempertahankan pesan validasi gambar yang ditentukan aplikasi, tetapi tidak meneruskan error filesystem/Sharp mentah sebagai BusinessError. Helper refreshFinance juga memakai pesan umum. Penghapusan bukti transfer tidak lagi mengembalikan dua path absolut pada data sukses; data menjadi array kosong, dan MgoApp yang ada hanya memeriksa success/message.
+
+Deploy/restart Express; tidak ada SQL atau perubahan frontend. Kontrak success/message/data tetap digunakan. Perbandingan dengan PHP lama secara sengaja menormalkan prefix Debug pada validasi preview serta mengabaikan payload path diagnostik lama pada delete_tf.
+
+Validasi lulus: 12 skenario error database/SQL/path buatan, Order/preview, upload User, Finance, JSON/multipart/ukuran, status HTTP dan logging; 122 perbandingan Order; 49 perbandingan Finance; serta kompresi gambar dan pemeriksaan format. Fixture item PHP lama menyimulasikan invalidasi cache yang sekarang dilakukan langsung oleh Express agar perbandingan cache mengikuti perilaku realtime terbaru. Pengujian memakai mock atau database/folder sementara, bukan production.

@@ -238,19 +238,14 @@ const createExpenditure = endpoint(async (req, res) => {
             const name = await storeName(req, ctx);
             let img = '';
             if (req.file) {
-                try {
-                    const saved = await files.upload(req.file, 'bukti', name, date);
-                    img = saved.file;
-                    pending = {
-                        kind: 'bukti',
-                        name,
-                        date,
-                        file: img,
-                    };
-                } catch (error) {
-                    if (error.business) throw error;
-                    throw new BusinessError(error.message);
-                }
+                const saved = await files.upload(req.file, 'bukti', name, date);
+                img = saved.file;
+                pending = {
+                    kind: 'bukti',
+                    name,
+                    date,
+                    file: img,
+                };
             }
             await ctx.model.createExpenditure({
                 store_id: ctx.store,
@@ -286,12 +281,9 @@ const createTf = endpoint(async (req, res) => {
             await ownedOrder(ctx, order);
             const name = await storeName(req, ctx);
             let saved;
-            try {
-                saved = await files.upload(req.file, 'buktitf', name, date);
-            } catch (error) {
-                if (error.business) throw error;
-                throw new BusinessError(error.message);
-            }
+
+            saved = await files.upload(req.file, 'buktitf', name, date);
+
             pending = {
                 kind: 'buktitf',
                 name,
@@ -338,23 +330,7 @@ const deleteTf = endpoint(async (req, res) => {
             message = 'Data transfer dihapus, tetapi berkas bukti belum dapat dihapus.';
         }
     }
-    // Payload diagnostik lama tetap tersedia untuk kompatibilitas klien.
-    const dynamic =
-        files.datedFolder(env.uploadPath + '/image/buktitf/', result.name, result.row.date) +
-        (result.row.img || '');
-    const fallback =
-        env.uploadPath.replace(/\/+$/, '') +
-        '/image/buktitf/' +
-        files.storeFolder(result.name) +
-        '/' +
-        (result.row.img || '');
-    return reply(
-        req,
-        res,
-        true,
-        notify(req.user.store_id, ['payments'], message),
-        dynamic + '&&&' + fallback
-    );
+    return reply(req, res, true, notify(req.user.store_id, ['payments'], message));
 });
 const syncFinanceInterval = endpoint(async (req, res) => {
     const dates = getDatesFromRange(dateOnly(req.body.start_date), dateOnly(req.body.end_date));
@@ -373,9 +349,10 @@ async function refreshFinance(store, date, connection = pool) {
     try {
         return await refreshDailyFinance(Finance.forConnection(connection), store, date);
     } catch (error) {
+        console.error('Finance refresh:', error);
         return {
             success: false,
-            message: 'Terjadi kesalahan sistem: ' + error.message,
+            message: 'Terjadi kesalahan sistem. Silakan coba lagi.',
         };
     }
 }

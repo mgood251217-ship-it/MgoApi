@@ -6,6 +6,7 @@ const sessionId = (user, store) =>
     crypto.createHash('sha256').update(`isolated-test:${user}:${store}`).digest('hex');
 
 async function seed(db) {
+    process.env.ABLY_API_KEY = '';
     if (
         !['MGO_PRODUCT_TEST', 'MGO_NOTIFICATION_TEST'].some((key) => process.env[key] === '1') ||
         process.env.DB_NAME !== 'mgo_product_test'

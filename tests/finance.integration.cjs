@@ -292,6 +292,11 @@ async function freePort() {
             });
         await reset();
         const expected = await phpCase({ handler, body });
+        // Respons sukses Express tidak lagi membocorkan path absolut bukti transfer.
+        if (action === 'delete_tf' && actual.body.success) {
+            assert.deepEqual(actual.body.data, []);
+            expected.body.data = [];
+        }
         assert.equal(actual.status, expected.status, action);
         assert.deepEqual(
             normalize(actual.body),

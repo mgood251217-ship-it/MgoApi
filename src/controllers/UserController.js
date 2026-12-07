@@ -125,7 +125,8 @@ const update = endpoint(async (req, res, schema) => {
                 uploaded = await compressImage(req.file, uploadDir);
                 data.picture = uploaded;
             } catch (e) {
-                errors.push(e.message);
+                if (!e.business) console.error('User upload:', e);
+                errors.push(e.business ? e.message : 'Gagal mengupload gambar. Silakan coba lagi.');
             }
         }
         if (await userModel.checkDuplicateUser(data))

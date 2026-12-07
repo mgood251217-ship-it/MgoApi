@@ -216,6 +216,9 @@ async function freePort() {
         const actual = await request('full_price_item', body),
             expected = await phpCase({ handler: 'fullPrice', body });
         assert.equal(actual.status, expected.status);
+        // Prefix debug pada validasi PHP lama sengaja tidak diteruskan ke aplikasi.
+        if (typeof expected.body.message === 'string')
+            expected.body.message = expected.body.message.replace(/^Debug fullPrice: /, '');
         assert.deepEqual(actual.body, expected.body, 'Price ' + JSON.stringify(body));
         checks++;
     }

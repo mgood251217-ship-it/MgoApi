@@ -34,16 +34,17 @@ const reply = (req, res, success, message, data = [], status = 200) => {
     });
 };
 
-const endpoint = (handler, status = 200, prefix = '') =>
+const endpoint = (handler, status = 200) =>
     asyncHandler(async (req, res) => {
         try {
             await handler(req, res, new Items(dbFor(pool), req.user.store_id));
         } catch (e) {
+            if (!e.business) console.error('Order:', e);
             return reply(
                 req,
                 res,
                 false,
-                e.business ? e.message : prefix + e.message,
+                e.business ? e.message : 'Gagal memproses order. Silakan coba lagi.',
                 [],
                 e.business ? (e.status ?? status) : 500
             );
@@ -254,11 +255,12 @@ const fullPrice = asyncHandler(async (req, res) => {
             promotion: item.promotion ?? null,
         });
     } catch (e) {
+        if (!e.business) console.error('Order price:', e);
         return reply(
             req,
             res,
             false,
-            e.business && !e.previewDebug ? e.message : 'Debug fullPrice: ' + e.message
+            e.business ? e.message : 'Gagal menghitung harga. Silakan coba lagi.'
         );
     }
 });
@@ -272,15 +274,11 @@ function notifyItems(store, order) {
     }
 }
 
-const createItem = endpoint(
-    async (req, res) => {
-        const result = await transaction(req, (items) => items.save(req.body));
-        notifyItems(req.user.store_id, result.order);
-        return reply(req, res, true, result.message);
-    },
-    400,
-    'Debug createItem: '
-);
+const createItem = endpoint(async (req, res) => {
+    const result = await transaction(req, (items) => items.save(req.body));
+    notifyItems(req.user.store_id, result.order);
+    return reply(req, res, true, result.message);
+}, 400);
 const updateItem = endpoint(async (req, res) => {
     if (integer(req.body.order_item_id) < 1)
         throw new BusinessError('Pilih item yang akan diubah.');

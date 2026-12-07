@@ -301,11 +301,21 @@ async function freePort() {
     ],
     ['wrong-extension.jpg', oldImage],
     ['logo with spaces.png', oldImage],
+    ['logo..brand.png', oldImage],
     ['icon.ico', Buffer.concat([iconHeader, oldImage])],
   ];
   for (const root of [upload, phpUpload])
     for (const [name, buffer] of logos)
       await fs.writeFile(path.join(root, 'image/store', name), buffer);
+  for (const root of [upload, phpUpload]) {
+    for (const folder of ['buktitf', 'bukti', 'user', 'help_center']) {
+      await fs.mkdir(path.join(root, 'image', folder), { recursive: true });
+      await fs.writeFile(path.join(root, 'image', folder, 'private.png'), oldImage);
+    }
+    await fs.writeFile(path.join(root, 'image/store/private.txt'), 'audit-private-data');
+    await fs.mkdir(path.join(root, 'image/store/nested'), { recursive: true });
+    await fs.writeFile(path.join(root, 'image/store/nested/private.png'), oldImage);
+  }
   const logoQueries = [
     {},
     { path: '' },
@@ -315,6 +325,17 @@ async function freePort() {
     { path: '../store/png.png' },
     { path: 'store\\png.png' },
     { path: 'store/%2e%2e/missing.png' },
+    ...['buktitf', 'bukti', 'user', 'help_center'].map((folder) => ({
+      path: folder + '/private.png',
+    })),
+    { path: 'store/../buktitf/private.png' },
+    { path: 'store/nested/private.png' },
+    { path: 'store/private.txt' },
+    { path: '/store/png.png' },
+    { path: 'store/..' },
+    { path: 'store/.' },
+    { path: 'store/png.png:stream' },
+    { path: 'store/\0private.png' },
   ];
   for (const query of logoQueries) {
     const responses = await Promise.all(
@@ -332,6 +353,12 @@ async function freePort() {
       )
     );
     const [actual, expected] = responses;
+    const validLogo = logos.some(([name]) => query.path === 'store/' + name);
+    assert.equal(
+      actual.status,
+      validLogo ? 200 : !query.path || query.path === '0' ? 400 : 404,
+      JSON.stringify(query)
+    );
     assert.equal(actual.status, expected.status, JSON.stringify(query));
     const [nodeBytes, phpBytes] = await Promise.all(
       responses.map((response) => response.arrayBuffer().then((value) => Buffer.from(value)))
@@ -362,6 +389,15 @@ async function freePort() {
     },
   });
   assert.equal(escaped.status, 404);
+  for (const root of [upload, phpUpload]) {
+    await fs.symlink(secretDirectory, path.join(root, 'image/store/linked.png'), 'junction');
+  }
+  for (const url of [base + '/api/?action=store_logo', phpBase + '/']) {
+    for (const suffix of ['&path=store%2Flinked.png', '&path%5B%5D=store%2Fpng.png']) {
+      const target = url.includes('?') ? url + suffix : url + '?' + suffix.slice(1);
+      assert.equal((await fetch(target)).status, suffix.includes('%5B') ? 400 : 404);
+    }
+  }
   for (const action of Object.keys(require('../src/routes/StoreRoutes')))
     assert(
       action in readActions || writes.some((row) => row[0] === action) || action === 'store_logo',

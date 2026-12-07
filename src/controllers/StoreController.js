@@ -95,28 +95,38 @@ function logoMime(buffer) {
   if (hex.startsWith('00000100')) return 'image/vnd.microsoft.icon';
   if (/^(?:\s|\uFEFF)*(?:<\?xml[^>]*>\s*)?<svg\b/i.test(buffer.toString('utf8')))
     return 'image/svg+xml';
-  return 'application/octet-stream';
+  return null;
 }
 
 const storeLogo = endpoint(async (req, res) => {
   const requested = req.query.path;
   if (!requested || requested === '0' || typeof requested !== 'string')
     return respond(req, res, false, 'path required', [], 400);
-  const relative = requested.replace(/\.\.|\\/g, '').replace(/^\/+/, '');
+  const match = /^store\/([^/\\\0:]+)$/.exec(requested);
+  const filename = match?.[1];
+  if (!filename || filename === '.' || filename === '..')
+    return respond(req, res, false, 'Logo not found', [], 404);
   let file;
   try {
-    const root = await fs.realpath(path.join(env.uploadPath, 'image'));
-    const full = await fs.realpath(path.resolve(root, relative));
+    const root = await fs.realpath(path.join(env.uploadPath, 'image/store'));
+    const full = await fs.realpath(path.join(root, filename));
     const resolved = path.relative(root, full);
-    if (!resolved || resolved.startsWith('..') || path.isAbsolute(resolved))
+    if (
+      !resolved ||
+      resolved === '..' ||
+      resolved.startsWith('..' + path.sep) ||
+      path.isAbsolute(resolved)
+    )
       return respond(req, res, false, 'Logo not found', [], 404);
     file = await fs.open(full, 'r');
     const info = await file.stat();
     if (!info.isFile()) return respond(req, res, false, 'Logo not found', [], 404);
     const buffer = Buffer.alloc(512);
     const { bytesRead } = await file.read(buffer, 0, 512, 0);
+    const mime = logoMime(buffer.subarray(0, bytesRead));
+    if (!mime) return respond(req, res, false, 'Logo not found', [], 404);
     res.set({
-      'Content-Type': logoMime(buffer.subarray(0, bytesRead)),
+      'Content-Type': mime,
       'Content-Length': String(info.size),
       'Cache-Control': 'public, max-age=86400',
       'Access-Control-Allow-Origin': '*',

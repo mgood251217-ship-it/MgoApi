@@ -606,3 +606,12 @@ Express tetap pada major 4, diperbarui ke 4.22.3; lockfile memakai body-parser 1
 Runtime minimal Node.js 20.9.0 sesuai kebutuhan Sharp; engine package sudah dicatat. Deploy package.json dan package-lock.json bersama perubahan, jalankan npm ci pada platform hosting lalu restart Express. Jangan menyalin node_modules Windows ke hosting Linux. Tidak ada SQL, perubahan response API atau kebutuhan pembaruan MgoApp.
 
 Uji terarah lulus: kompresi JPEG/PNG/GIF, batas dimensi/ukuran dan penolakan gambar rusak, 15 alur autentikasi, perlindungan CSRF, serta 35 perbandingan Users termasuk upload multipart nyata. Pengujian memakai file dan database sementara.
+
+
+## Pembatasan endpoint logo toko
+
+Endpoint publik store_logo pada Express dan PHP hanya menerima path store/nama-file, dengan satu nama file langsung di image/store. Folder bukti transfer/pengeluaran, foto user dan bantuan tidak dapat dibaca melalui endpoint logo. Path traversal, backslash, null byte, alternate data stream, subfolder, array dan symlink yang keluar root ditolak. MIME tidak dikenal/non-gambar juga ditolak; PNG/JPEG/GIF/WebP/SVG/ICO dan nama logo dengan spasi tetap tersedia untuk aplikasi lama.
+
+Deploy MgoApi/src/controllers/StoreController.js beserta update MgoAll/admin/controllers/StoreController.php lalu restart Express. Tidak ada SQL atau update frontend. Pembatasan ini berlaku pada endpoint store_logo; tidak mengubah pengaturan akses URL statis upload di hosting.
+
+Validasi: 46 perbandingan Store PHP/Express lulus, mencakup logo valid lintas format dan kasus penolakan akses folder lain, file non-gambar, traversal, byte null, subfolder dan symlink. Pengujian memakai database/folder sementara, tanpa menyentuh file production.

@@ -8,6 +8,7 @@ const help = require('../controllers/center/HelpdeskController');
 
 router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    req.body ??= {};
     next();
 });
 router.post('/auth/login', auth.login);
@@ -22,4 +23,5 @@ router.get('/login-activity', all, activity.index);
 router.get('/helpdesk', help.index);
 router.post('/helpdesk/:id/answer', help.answer);
 router.post('/helpdesk/:id/status', help.status);
+router.use(require('./CenterManagementRoutes'));
 module.exports = router;

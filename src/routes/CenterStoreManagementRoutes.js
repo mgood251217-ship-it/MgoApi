@@ -1,0 +1,24 @@
+const router = require('express').Router({ mergeParams: true });
+const orders = require('../controllers/center/OrderController');
+const payments = require('../controllers/center/PaymentController');
+const finance = require('../controllers/center/FinanceController');
+
+router.get('/orders/:orderId', orders.detail);
+router.get('/orders/:orderId/note', orders.note);
+router.post('/orders/:orderId/note', orders.saveNote);
+router.post('/orders/:orderId/delete', orders.delete);
+router.post('/orders/:orderId/clear', orders.clear);
+router.post('/orders/:orderId/items', orders.createItem);
+router.post('/order-items/:id/update', orders.updateItem);
+router.post('/order-items/:id/delete', orders.deleteItem);
+router.post('/orders/:orderId/discount/delete', orders.deleteDiscount);
+router.post('/orders/:orderId/maklun', orders.maklun);
+router.post('/order-price', orders.price);
+router.post('/payments', payments.create);
+router.post('/payments/:id/update', payments.update);
+router.post('/payments/:id/delete', payments.delete);
+router.post('/expenditures/:id/update', finance.updateExpenditure);
+router.post('/expenditures/:id/delete', finance.deleteExpenditure);
+router.post('/income/:id/update', finance.updateIncome);
+router.post('/income/:id/delete', finance.deleteIncome);
+module.exports = router;

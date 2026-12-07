@@ -4,6 +4,7 @@ const payments = require('../controllers/center/PaymentController');
 const finance = require('../controllers/center/FinanceController');
 
 router.get('/orders/:orderId', orders.detail);
+router.get('/orders/:orderId/overview', orders.overview);
 router.get('/orders/:orderId/note', orders.note);
 router.post('/orders/:orderId/note', orders.saveNote);
 router.post('/orders/:orderId/delete', orders.delete);

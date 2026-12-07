@@ -159,8 +159,23 @@ function desktop(type) {
         );
     });
 }
+const options = asyncHandler(async (req, res) =>
+    success(
+        res,
+        await transaction(
+            async (db) =>
+                (
+                    await new Model(db).visible(
+                        req.query.all === '1' ? 'ALL' : req.administrator.access
+                    )
+                ).map(({ store_id, name }) => ({ store_id, name })),
+            true
+        )
+    )
+);
 module.exports = {
     index,
+    options,
     create: save(true),
     update: save(false),
     copy,

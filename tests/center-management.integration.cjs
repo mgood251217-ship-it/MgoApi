@@ -171,7 +171,12 @@ async function freePort() {
             php,
             ['-d', 'session.save_path=' + sessions, path.join(fixtures, 'center-management.php')],
             {
-                env: { ...process.env, MGO_CASE: JSON.stringify({ module, query: queryValues }) },
+                env: {
+                    ...process.env,
+                    MGO_CASE: JSON.stringify({ module, query: queryValues }),
+                    CENTER_API_URL: base + '/api/center',
+                    MGO_CENTER_TOKEN: owner,
+                },
                 windowsHide: true,
                 timeout: 15000,
             }
@@ -353,6 +358,15 @@ async function freePort() {
         date: '2030-01-03T08:00',
     });
     await ok('/stores/8/income/1/delete', {});
+    const overview = await ok('/stores/8/orders/101/overview');
+    assert.equal(Number(overview.order.order_id), 101);
+    assert.equal(Number(overview.order.store_id), 8);
+    assert(Array.isArray(overview.payments));
+    assert(Array.isArray(overview.categories));
+    assert(overview.maklunStores.some((row) => Number(row.store_id) === 14));
+    assert.equal((await request('/stores/14/orders/101/overview', null, branch)).status, 403);
+    assert((await ok('/stores/options?all=1')).some((row) => Number(row.store_id) === 14));
+    assert((await ok('/stores/options', null, branch)).every((row) => Number(row.store_id) === 8));
     const detail = await ok('/stores/8/orders/101');
     assert.equal(detail.order.order_id, 101);
     await ok('/stores/8/orders/101/note', { note: 'CATATAN CENTER' });

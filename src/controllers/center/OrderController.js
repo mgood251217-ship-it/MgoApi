@@ -1,5 +1,8 @@
 const Model = require('../../models/center/Order');
 const Stores = require('../../models/center/Store');
+const Payments = require('../../models/center/Payment');
+const Products = require('../../models/center/Product');
+const { moneyCents, moneyDecimal } = require('../../utils/money');
 const Activity = require('../../models/center/Activity');
 const Finance = require('../../models/Finance');
 const { refreshFinance } = require('../FinanceRefreshController');
@@ -60,6 +63,27 @@ const index = asyncHandler(async (req, res) => {
                 end_date: input.end,
             };
         }, true);
+    return success(res, data);
+});
+const overview = asyncHandler(async (req, res) => {
+    const data = await transaction(async (db) => {
+        const items = new Items(db, req.centerStore),
+            order = Request.order(req);
+        await items.ownedOrder(order);
+        const payments = await new Payments(db).rows(order, req.centerStore);
+        return {
+            order: await items.orders.getOrderById(order),
+            payments,
+            totalPaid: moneyDecimal(
+                payments.reduce((sum, row) => sum + moneyCents(row.nominal), 0n)
+            ),
+            categories: await new Products(db).categories(req.centerStore),
+            maklunStores: (await new Stores(db).visible('ALL')).map(({ store_id, name }) => ({
+                store_id,
+                name,
+            })),
+        };
+    }, true);
     return success(res, data);
 });
 function delegate(method) {
@@ -168,6 +192,7 @@ const clear = asyncHandler(async (req, res) => {
 });
 module.exports = {
     index,
+    overview,
     delete: deleteOrder,
     clear,
     note,

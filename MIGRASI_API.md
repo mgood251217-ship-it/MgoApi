@@ -7,7 +7,7 @@ Tujuan: Center dan MgoApp memakai satu server API di MgoApi. Tampilan Center tet
 | Kelompok | Controller | API Express | Pemanggilan halaman Center |
 |---|---|---|---|
 | 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Selesai | Sudah memakai Express |
-| 2 | User, Store, Order, Payment, Finance | Implementasi dan pengujian awal selesai | Belum dialihkan |
+| 2 | User, Store, Order, Payment, Finance | Selesai | Sudah memakai Express |
 | 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Implementasi dan pengujian awal selesai | Belum dialihkan |
 | 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Implementasi dan pengujian lokal selesai | Belum dialihkan |
 | 5 | GlobalStock, GlobalStockMaster, GlobalStockMigration, Activity, Maklun | Implementasi dan pengujian lokal selesai | Belum dialihkan |
@@ -805,7 +805,20 @@ Sebelum upload Center: deploy Express dengan route Center, jalankan `migrations/
 
 GET yang sama digunakan ulang hanya selama satu request halaman. POST tidak diulang otomatis dan tidak kembali menjalankan query PHP bila API gagal. Respons 401 meminta login ulang; API terputus/error memberi pesan terkontrol. Form jawaban/status helpdesk dan penyimpanan izin memeriksa CSRF sebelum menghubungi Express.
 
-Validasi tambahan: `node center/tests/api.cjs` dari MgoAll menguji login, lima halaman, izin berubah, CSRF, logout, sesi kedaluwarsa, JSON tidak valid dan error API menggunakan server HTTP tiruan tanpa query database. `npm run test:center` tetap lulus 47 pemeriksaan dengan Express asli dan MariaDB sementara. Sintaks PHP diperiksa. Berikutnya kelompok 2: User, Store, Order, Payment dan Finance; pemanggilan kelompok 2?6 masih PHP.
+Validasi tambahan: `node center/tests/api.cjs` dari MgoAll menguji login, lima halaman, izin berubah, CSRF, logout, sesi kedaluwarsa, JSON tidak valid dan error API menggunakan server HTTP tiruan tanpa query database. `npm run test:center` tetap lulus 47 pemeriksaan dengan Express asli dan MariaDB sementara. Sintaks PHP diperiksa. Kelompok 1 selesai; pengalihan kelompok berikutnya dicatat di bawah.
 
 
 Login Center production memerlukan secret reCAPTCHA di environment Express, bukan hanya PHP. `RECAPTCHA_SITE_KEY` pada halaman PHP dan `RECAPTCHA_SECRET_KEY` pada Express memakai pasangan v3 yang sama dengan website. Tidak memakai variabel khusus Center. Alias lama `RECAPTCHA_SECRET` tetap didukung jika `RECAPTCHA_SECRET_KEY` kosong. Restart/redeploy Express setelah mengganti environment. Kegagalan konfigurasi, token, domain dan verifikasi dibedakan dari kegagalan username/password tanpa menampilkan kunci atau token. Validasi `node tests/center-recaptcha.cjs`: 10 skenario dengan respons Google tiruan.
+
+
+## Pengalihan halaman Center ? kelompok 2
+
+Halaman users, stores, orders, order, transactions dan finance sekarang mengambil data melalui Express. Lima controller PHP menjadi adapter pembacaan; query dan mutasi PHP lama pada kelompok ini dihapus. Aksi CRUD user/toko, pindah/migrasi user, impor katalog toko, tiket MgoDesktop, item/diskon/catatan/maklun order, pembayaran serta pengeluaran/pemasukan diteruskan ke API. Kelompok lain masih memakai PHP.
+
+Dua endpoint baca ditambahkan: `GET /api/center/stores/options` (daftar toko sesuai akses; all=1 hanya pilihan nama/ID tujuan maklun), dan `GET /api/center/stores/:storeId/orders/:orderId/overview` (header order, pembayaran, jumlah terbayar, kategori dan pilihan tujuan maklun). Detail memeriksa kepemilikan order dan cakupan toko. API pencarian produk/varian/finishing/harga paket/konversi yang sudah tersedia juga dipakai dropdown form order, tanpa menjalankan ProductController PHP.
+
+`center/functions/centerManagement.php` menghubungkan aksi halaman ke route Express, mempertahankan flash/redirect form, respons JSON, respons OK untuk tiga aksi user dan tautan order terenkripsi. Semua mutasi memeriksa CSRF, termasuk request AJAX. Toko sumber dibawa terpisah dari tujuan maklun; aksi keuangan pada tampilan semua cabang membawa store_id setiap baris. Aksi maklun di halaman maklun lama juga memakai penghubung ini, sedangkan pembacaan laporan maklun tetap kelompok 5.
+
+Foto user/logo dikirim dari temporary upload PHP ke Express memakai multipart cURL; validasi dan penyimpanan gambar dilakukan Express. Token Bearer tidak diberikan ke browser. Tidak ada fallback query/mutasi PHP dan tidak mengulangi POST jika API gagal. Peringatan cURL PHP 8.5 yang dapat merusak JSON juga dihilangkan. Rumus refreshFinance tidak diubah.
+
+Deploy/restart MgoApi lebih dahulu, lalu upload MgoAll Center. Tidak ada SQL atau environment baru untuk kelompok 2. Validasi: `npm run test:center-management` lulus 57 pemeriksaan dengan Express/MariaDB sementara; fixture PHP sekarang memeriksa adapter HTTP. `node center/tests/api.cjs` di MgoAll memeriksa render 11 halaman, sintaks JavaScript hasil render, scope route, CSRF, unggahan foto, sesi, dan respons error melalui server API tiruan. Sintaks PHP dan diff diperiksa. Berikutnya kelompok 3: produk, varian, harga paket, konversi print laser dan paket gabungan.

@@ -24,6 +24,7 @@
     "test:csrf": "node tests/csrf.cjs",
     "test:auth-requests": "node tests/auth-requests.cjs",
     "test:requests": "node tests/requests.cjs",
+    "test:center": "node tests/center.integration.cjs",
     "test:auth": "node tests/auth.integration.cjs",
     "test:notifications": "node tests/notifications.integration.cjs",
     "format": "prettier --write \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\"",

@@ -38,6 +38,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
 
+app.use('/api/center', require('./routes/CenterRoutes'));
 app.use('/api', routes);
 
 app.use(notFound);

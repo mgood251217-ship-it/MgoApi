@@ -1,5 +1,35 @@
 # Daftar Tugas Migrasi Seluruh API PHP ke Express
 
+## Migrasi Center ke Express
+
+Tujuan: Center dan MgoApp memakai satu server API di MgoApi. Tampilan Center tetap PHP; controller/model/request untuk administrator memakai namespace `center` dan route `/api/center`. API aplikasi `/api/?action=...` tetap tersedia. Pemindahan dilakukan per lima controller seperti sebelumnya; termasuk mengganti query langsung di halaman PHP, bukan hanya menyalin file controller.
+
+| Kelompok | Controller | API Express | Pemanggilan halaman Center |
+|---|---|---|---|
+| 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Implementasi dan pengujian awal selesai | Belum dialihkan |
+| 2 | User, Store, Order, Payment, Finance | Belum | Belum |
+| 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Belum | Belum |
+| 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Belum | Belum |
+| 5 | GlobalStock, GlobalStockMaster, GlobalStockMigration, Activity, Maklun | Belum | Belum |
+| 6 | Production, Tutorial, Analysis, BranchCheck, ChecklistMaster | Belum | Belum |
+
+Sesi Center memakai Bearer JWT dengan audience `mgo-center`, berlaku 8 jam dan terdaftar pada `mgo_center_sessions`. Token user MgoApp tidak diterima di Center dan sebaliknya. Role ADMIN pada `users` tidak menjadikannya administrator Center. Identitas dan access administrator diambil ulang dari database setiap request; ganti password/hapus administrator membatalkan sesi. Logout hanya mencabut sesi pemanggil. Izin tindakan dan cakupan toko mengikuti administrator_permissions/access yang sudah ada, termasuk perilaku izin belum diatur; akun ALL tidak dapat dibatasi melalui endpoint izin.
+
+Endpoint kelompok 1 (semua JSON success/message/data):
+
+- `POST /api/center/auth/login`: usernames, password, g-recaptcha-response. Mengembalikan token dan identitas administrator. reCAPTCHA browser tetap wajib di luar localhost, termasuk ketika X-Client-Type mengaku desktop; hostname reCAPTCHA harus sesuai CENTER_ORIGIN. Login dibatasi ukuran field/body dan percobaan IP/akun sebelum query.
+- `GET /api/center/auth/session`, `POST /api/center/auth/logout`.
+- `GET /api/center/permissions`: izin administrator pemanggil.
+- `GET /api/center/administrator-access?administrator_id=...`, `POST /api/center/administrator-access`: hanya ALL; body penyimpanan administrator_id dan array permissions. Perubahan disimpan dalam transaksi.
+- `GET /api/center/dashboard`: ringkasan dan lokasi seperti controller PHP saat ini.
+- `GET /api/center/login-activity`: hanya ALL; start_date, end_date, store_id, source, page, dengan 50 baris per halaman.
+- `GET /api/center/helpdesk`, `POST /api/center/helpdesk/:id/answer`, `POST /api/center/helpdesk/:id/status`: administrator aktif. Status mengikuti SENT/OPEN/PROCESS/REJECT/ACCEPT/FINISHED. Tiket tidak ditemukan mengembalikan 404.
+
+Sebelum menguji endpoint ini di hosting: jalankan `migrations/center-auth.sql` pada database MGO, set CENTER_ORIGIN ke origin Center yang sebenarnya, deploy dan restart Express. Tabel administrator_permissions yang sudah dipakai PHP tetap digunakan. SQL hanya menambahkan tabel sesi Center; tidak mengubah pengguna/toko atau sesi PHP/MgoApp. Token administrator nantinya disimpan di sesi PHP sisi server, bukan query URL/localStorage. Adapter/pengalihan halaman PHP belum dibuat; jangan menghapus controller PHP yang masih dipanggil production.
+
+Validasi `npm run test:center`: 47 pemeriksaan memakai MariaDB sementara, termasuk perbandingan Dashboard, aktivitas login, tiket dan definisi/izin dengan PHP; pemisahan token user/Center, sesi terdaftar, logout, CSRF, batas body, hak ALL, cakupan cabang, izin berubah tanpa login ulang dan pembatalan sesi saat password/akun berubah. `test:auth` 15 alur MgoApp, `test:auth-requests`, `test:csrf`, `test:requests` dan pemeriksaan format juga lulus. Database production tidak diubah. Tahap ini belum menyatakan seluruh Center bermigrasi atau siap dialihkan.
+
+
 ## Daftar perapihan validasi ke requests
 
 Kerjakan lima tahap per kelompok. Folder `src/requests` menyimpan normalisasi dan validasi input; controller menangani proses bisnis, model menangani database. Autentikasi, izin, rate limit dan pembatasan body tetap di middleware. Pertahankan action, pesan, status HTTP, tipe data, perhitungan, cache dan perilaku aplikasi yang sudah berjalan. Endpoint baca hanya perlu request jika mempunyai input yang perlu divalidasi; jangan membuat file kosong untuk setiap action.

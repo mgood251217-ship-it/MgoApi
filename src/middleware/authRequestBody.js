@@ -33,12 +33,9 @@ const invalid = (res, status = 400) =>
     );
 
 module.exports = function authRequestBody(req, res, next) {
-    if (
-        req.method !== 'POST' ||
-        req.path !== '/' ||
-        !['login', 'desktop_login'].includes(req.query.action)
-    )
-        return next();
+    const appLogin = req.path === '/' && ['login', 'desktop_login'].includes(req.query.action);
+    const centerLogin = /^\/center\/auth\/login\/?$/i.test(req.path);
+    if (req.method !== 'POST' || (!appLogin && !centerLogin)) return next();
     res.set('Cache-Control', 'no-store');
     // IP dibatasi sebelum JSON, form atau multipart dibaca; username baru
     // diperiksa di controller sesudah parsing dengan batas ukuran yang kecil.

@@ -39,10 +39,12 @@ module.exports = {
             'http://tauri.localhost',
             'https://tauri.localhost',
             'tauri://localhost',
+            process.env.CENTER_ORIGIN || 'https://center.mgood.my.id',
         ]),
     ],
 
     baseUrl: process.env.BASE_URL || '',
+    centerOrigin: process.env.CENTER_ORIGIN || 'https://center.mgood.my.id',
     uploadUrl: (process.env.BASE_URL_UPLOAD || '').trim().replace(/\/+$/, ''),
     appVersionFile: process.env.APP_VERSION_FILE || '',
     authStatePath:

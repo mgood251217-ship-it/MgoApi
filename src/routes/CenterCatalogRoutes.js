@@ -1,0 +1,52 @@
+const router = require('express').Router();
+const { store, permit } = require('../middleware/CenterPermissionMiddleware');
+const product = require('../controllers/center/ProductController');
+const variants = require('../controllers/center/VariantController');
+const components = require('../controllers/center/ComponentController');
+const packages = require('../controllers/center/PackagePriceController');
+const laser = require('../controllers/center/LaserConversionController');
+const bundles = require('../controllers/center/BundleController');
+const migration = require('../controllers/center/ProductMigrationController');
+const finishing = require('../controllers/center/FinishingMigrationController');
+const copy = require('../controllers/center/ProductCopyController');
+router.get('/products', product.index);
+router.post('/products/refresh-cache', permit('refresh_product_cache'), product.refresh);
+router.get('/product-variants', variants.index);
+router.get('/package-prices', packages.index);
+router.get('/laser-conversions', laser.index);
+router.get('/product-bundles', bundles.index);
+const branch = require('express').Router({ mergeParams: true });
+branch.get('/categories', product.categories);
+branch.get('/products', product.productOptions);
+branch.get('/finishings', product.finishingOptions);
+branch.get('/products/:id/variants', variants.rules);
+branch.get('/package-prices/rules', packages.rules);
+branch.get('/laser-conversions/rules', laser.rules);
+branch.post('/categories', permit('add_category'), product.addCategory);
+branch.post('/categories/:id/delete', permit('delete_category'), product.deleteCategory);
+branch.post('/products', permit('add_product'), product.create);
+branch.post('/products/bulk-delete', permit('bulk_delete_products'), product.bulkDelete);
+branch.post(
+    '/products/bulk-category',
+    permit('bulk_update_product_category'),
+    product.bulkCategory
+);
+branch.post('/products/migrate', permit('migrate_product'), migration.migrate);
+branch.post('/products/copy', permit('copy_products'), copy.products);
+branch.post('/products/refresh-cache', permit('refresh_product_cache'), product.refresh);
+branch.post('/products/:id/update', permit('edit_product'), product.update);
+branch.post('/products/:id/delete', permit('delete_product'), product.delete);
+branch.post('/products/:id/finishings', permit('save_product_finishings'), product.saveFinishings);
+branch.post('/finishings', permit('add_finishing'), product.createFinishing);
+branch.post('/finishings/migrate', permit('migrate_finishing'), finishing.migrate);
+branch.post('/finishings/copy', permit('copy_finishings'), copy.finishings);
+branch.post('/finishings/:id/update', permit('edit_finishing'), product.updateFinishing);
+branch.post('/finishings/:id/delete', permit('delete_finishing'), finishing.delete);
+branch.post('/product-variants', permit('save_product_variant'), variants.save);
+branch.post('/production-components', permit('save_production_component'), components.save);
+branch.post('/package-prices', permit('save_package_price'), packages.save);
+branch.post('/laser-conversions', permit('save_laser_conversion'), laser.save);
+branch.post('/product-bundles', permit('save_product_bundle'), bundles.save);
+branch.post('/product-bundles/:id/delete', permit('delete_product_bundle'), bundles.delete);
+router.use('/stores/:storeId', store, branch);
+module.exports = router;

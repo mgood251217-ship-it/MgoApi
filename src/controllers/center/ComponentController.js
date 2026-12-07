@@ -1,0 +1,74 @@
+const { write, Input } = require('./CatalogContext');
+const Model = require('../../models/center/Variant');
+const BusinessError = require('../../utils/BusinessError');
+function walk(data, replace, context = {}) {
+    if (!data || typeof data !== 'object') return;
+    const variant = {
+        ...context,
+        ...data,
+        id: data.id ?? context.product_variant_id ?? 0,
+        options: data.legacy_options ?? data.options ?? context.options ?? [],
+    };
+    if (Array.isArray(data.components)) for (const c of data.components) replace(c, variant);
+    for (const [key, value] of Object.entries(data))
+        if (key !== 'components') walk(value, replace, variant);
+}
+async function rename(model, store, id, name) {
+    await model.find('production_components', store, id);
+    const existing = await model.componentByName(store, name);
+    const target = existing || { id, name };
+    if (Number(target.id) === id) {
+        await model.update('production_components', id, { name });
+        return { ...target, name };
+    }
+    await model.mergeComponent(store, id, target.id);
+    await model.rewriteSnapshots(store, (data, row) =>
+        walk(
+            data,
+            (c) => {
+                if (Number(c.component_id) === id) c.component_id = Number(target.id);
+            },
+            row
+        )
+    );
+    await model.remove('production_components', store, id);
+    return target;
+}
+async function link(model, store, product, variant, name, id, onlyMissing = true) {
+    const options = JSON.stringify(variant._legacy_options ?? variant.options);
+    await model.rewriteSnapshots(
+        store,
+        (data, row) =>
+            walk(
+                data,
+                (component, snapshot) => {
+                    if (
+                        Number(snapshot.id) === Number(variant.id) &&
+                        JSON.stringify(snapshot.options) === options &&
+                        component.name === name &&
+                        (!onlyMissing || !component.component_id)
+                    )
+                        component.component_id = id;
+                },
+                row
+            ),
+        product
+    );
+}
+const save = write(
+    ['production_components', 'product_variants', 'orders'],
+    async ({ db, store, input }) => {
+        const model = new Model(db);
+        if (
+            !(await model.schema.has('production_components')) ||
+            !(await model.schema.has('product_variant_components', 'component_id'))
+        )
+            throw new BusinessError('Master nama meteran belum tersedia.');
+        const id = Input.id(input.component_id ?? 0, 'Komponen tidak valid.', 0),
+            name = Input.name(input.name, 150, true);
+        if (id) return { component: await rename(model, store, id, name) };
+        await model.duplicate('production_components', store, { name });
+        return { component: await model.component(store, name) };
+    }
+);
+module.exports = { save, rename, link };

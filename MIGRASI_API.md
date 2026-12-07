@@ -8,7 +8,7 @@ Tujuan: Center dan MgoApp memakai satu server API di MgoApi. Tampilan Center tet
 |---|---|---|---|
 | 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Implementasi dan pengujian awal selesai | Belum dialihkan |
 | 2 | User, Store, Order, Payment, Finance | Implementasi dan pengujian awal selesai | Belum dialihkan |
-| 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Belum | Belum |
+| 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Implementasi dan pengujian awal selesai | Belum dialihkan |
 | 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Belum | Belum |
 | 5 | GlobalStock, GlobalStockMaster, GlobalStockMigration, Activity, Maklun | Belum | Belum |
 | 6 | Production, Tutorial, Analysis, BranchCheck, ChecklistMaster | Belum | Belum |
@@ -44,6 +44,25 @@ Perbedaan perbaikan yang disengaja: edit/hapus pembayaran menghitung ulang tangg
 
 Validasi kelompok 2: `npm run test:center-management` lulus 53 pemeriksaan pada database/folder sementara: perbandingan data User/Store/Order/Payment/Finance dengan PHP, CRUD/migrasi user, tiket desktop dan replay, stok item/clear, arsip dan rollback saat schema tidak lengkap, pembayaran bersamaan, rollback saat audit gagal, rekap tanggal, notifikasi/aktivitas, impor katalog beserta mapping finishing/varian/laser/komponen/bundle, rollback relasi sumber rusak, pencegahan impor ulang dan izin cabang. `test:center` 47 pemeriksaan tahap pertama, `test:auth` 15 alur MgoApp dan pemeriksaan format tetap lulus. Tidak ada SQL baru tahap ini; tabel sesi dari tahap pertama, skema arsip dan skema aktivitas yang sudah dipakai Center tetap diperlukan. Halaman PHP dan form-nya belum dialihkan, sehingga perilaku Center production belum berubah.
 
+
+Endpoint kelompok 3, di bawah `/api/center` dan memakai sesi/izin Center yang sama:
+
+- Daftar: `GET /products`, `/product-variants`, `/package-prices`, `/laser-conversions`, `/product-bundles`. Pilih cabang dengan `store_id`; daftar produk menerima `category_id`, `search`, `page`, `limit` (maksimal 1.000). Pencarian mencocokkan kata pada nama produk atau nilai satu kombinasi varian tanpa membedakan kapital. Halaman varian menerima `product_id` dan `variant_id`.
+- Dropdown ringan: `GET /stores/:storeId/categories`, `/products?category_id=...`, `/finishings?product_id=...&order_item_id=...` (atau category_id), `/products/:id/variants`, `/package-prices/rules?category_id=...`, `/laser-conversions/rules?category_id=...`. Respons langsung berupa array data; tidak memuat seluruh payload halaman. Cabang mengikuti URL; kategori/produk harus milik cabang itu. Aturan paket menyertakan active=1 untuk kompatibilitas form lama. Pemilihan finishing per produk tetap menyertakan finishing lama item order jika masih diperlukan.
+- Produk/kategori/finishing: POST `/stores/:storeId/categories`, `/categories/:id/delete`, `/products`, `/products/:id/update`, `/products/:id/delete`, `/finishings`, `/finishings/:id/update`, `/finishings/:id/delete`. Field dasar: name, category_id, price, stock, unit_type, track_stock. Produk baru mencatat administrator di product_creation_logs dan notifikasi dalam transaksi yang sama.
+- Aksi banyak: POST `/stores/:storeId/products/bulk-category` (product_ids, category_id), `/products/bulk-delete` (product_ids). Penghapusan melewati produk yang masih mempunyai item order, sedangkan pilihan cabang/ID yang tidak valid membatalkan seluruh transaksi.
+- Finishing produk: POST `/stores/:storeId/products/:id/finishings` dengan finishing_ids; boleh kosong dan lintas kategori, tetap dari toko yang sama. POST `/stores/:storeId/finishings/migrate` memakai source_finishing_id dan target_finishing_id. Referensi order/arsip/kegagalan, paket, konversi, snapshot stok serta pengaturan produk dialihkan. Satuan harus sesuai; stok tujuan dan nominal nota tidak diubah, finishing asal tetap tersedia sampai dihapus terpisah. Benturan aturan menggagalkan transaksi.
+- Migrasi produk: POST `/stores/:storeId/products/migrate` dengan source_product_ids atau source_product_id, target_product_id, target_variant_id, target_finishing_ids (opsional), delete_source_products ('0'/'1'). source_variant_id untuk satu varian asal; source_variant_ids memetakan ID produk asal ke varian tujuan saat migrasi banyak produk. Harga/unit, amount, diskon dan quantity item tetap; snapshot dan referensi produksi disesuaikan. Migrasi varian dapat lintas produk/kategori dan ke produk tanpa varian. Produk biasa tetap harus sekategori. Item paket/laser yang memerlukan perubahan varian/finishing ditolak. Respons menyertakan satu order_id serta jumlah item; cache dan trigger order diperbarui setelah commit.
+- Salin: POST `/stores/:storeId/products/copy` (product_ids, target_store_ids), `/finishings/copy` (finishing_ids, target_store_ids). Toko sumber dan seluruh tujuan diperiksa dan dikunci berurutan dalam satu transaksi. Produk baru berstok 0; produk/varian yang sudah ada dipertahankan. Varian, komponen, tingkatan varian, hubungan global, finishing produk baru, konversi laser beserta bahan dan bundle beserta isi/pemetaan ID ikut disalin mengikuti fitur salin pilihan PHP. Ini berbeda dari impor seluruh katalog pada kelompok 2: penyalinan pilihan tidak menambahkan aturan paket produk+finishing, tingkatan produk dasar, atau promo yang memang tidak disalin oleh fungsi pilihan PHP.
+- Varian: POST `/stores/:storeId/product-variants` dengan product_id, variant_id (0 untuk baru), command save/delete/configure_options. Penyimpanan memakai option_name/option_value, price, component_name/component_quantity dan component_row_id untuk baris lama. Input nama/opsi dikapitalisasi; nama meteran yang sama memakai master yang sama. configure_options memakai options_version dari daftar, group_original, option_name dan option_value sebagai nilai awal jenis baru; versi usang/kombinasi ganda ditolak. POST `/stores/:storeId/production-components` menerima component_id dan name; rename/merge juga mengalihkan komponen snapshot lama tanpa mengubah harga nota.
+- Harga paket: POST `/stores/:storeId/package-prices`, command add/update/update_price/delete, id, product_id, finishing_id, panjang, lebar, price sesuai aksi. Finishing lintas kategori diperbolehkan dan otomatis dihubungkan ke produk. Ukuran wajib untuk INDOOR/OUTDOOR, opsional LASER A3; LASER tetap per pcs. Hapus aturan tidak menghapus penanda paket pada nota lama.
+- Konversi: POST `/stores/:storeId/laser-conversions`, command save/delete, id, product_id, laser_product_id, product_quantity, print_quantity, size, finishing_ids, price. Produk Aneka Cetak, bahan LASER A3 dan finishing diperiksa. Rumus aplikasi yang sudah ada tetap `ceil(quantity ? print_quantity / product_quantity)`.
+- Bundle: POST `/stores/:storeId/product-bundles` (product_id, price, items) dan `/product-bundles/:id/delete`. Induk harus PELENGKAP PCS tanpa Kelola stok/varian sendiri; 2?30 isi diperiksa memakai compiler bundle aplikasi. Hapus hanya definisi dan isinya, produk induk/nota lama tetap ada.
+- Cache: POST `/stores/:storeId/products/refresh-cache`; untuk seluruh cabang POST `/products/refresh-cache` dengan scope all, khusus akses ALL. Kegagalan cache setelah commit tetap dilaporkan lewat cache_updated agar penyimpanan tidak dikirim ulang.
+
+Semua path singkat aksi di atas berada di bawah `/stores/:storeId` kecuali disebutkan lain. Mutasi memakai parameter terikat, transaksi, izin tindakan dan pemeriksaan toko; field access/store dari body tidak menentukan hak akses. Tidak ada SQL production baru pada tahap 3; memakai skema produk/varian/paket/laser/bundle, audit dan sesi yang sudah dipakai Center. Tampilan dan query langsung halaman PHP belum dialihkan, sehingga controller PHP production tetap diperlukan.
+
+Validasi kelompok 3: `npm run test:center-catalog` lulus 81 pemeriksaan request pada MariaDB sementara, termasuk pembandingan lima payload controller PHP, CRUD, pilihan/versi varian, rename/merge/link snapshot komponen, migrasi varian ke produk tanpa varian dan ke varian lain, harga nota tetap, paket lintas kategori, rasio laser, bundle, salin ulang tanpa menimpa stok/harga, rollback audit/penyalinan gagal, migrasi snapshot stok finishing serta izin cabang/ALL. Regresi kelompok 1 (47) dan kelompok 2 (53) tetap lulus. Seluruh pengujian memakai database/folder sementara. Pelengkapan endpoint dropdown/aturan diperiksa singkat memakai db_lokal XAMPP yang sudah berjalan: keenam endpoint berhasil membaca data, ID yang tidak tersedia ditolak, API lokal aktif dan menolak request tanpa sesi (401). Pemeriksaan tambahan ini hanya membaca database lokal dan tidak menjalankan ulang seluruh suite.
 
 ## Daftar perapihan validasi ke requests
 
@@ -140,14 +159,14 @@ Centang tahap Produk, User, Store, Setting, Order, Payment, Finance, Report, Met
 - [ ] Model/SQL dan fungsi pendukung sudah diterjemahkan; tidak bergantung pada kolom atau tabel lama yang sudah ditinggalkan PHP.
 - [ ] Validasi, izin toko/pengguna, autentikasi, kondisi kosong/gagal dan pesan respons sudah dibandingkan.
 - [ ] Perubahan data memakai transaksi/rollback dan penanda cache yang sama; data lama dan aplikasi lama tetap didukung sesuai kontrak PHP.
-- [ ] Pengujian PHP–Express memakai fixture/database salinan yang sama dan pengujian langsung dari MgoApp lulus. Uji simulasi saja belum menutup checklist.
+- [ ] Pengujian PHPâ€“Express memakai fixture/database salinan yang sama dan pengujian langsung dari MgoApp lulus. Uji simulasi saja belum menutup checklist.
 - [ ] Checklist route di bawah dan status modul diperbarui dengan bukti pengujian. Commit/push dilakukan ketika diminta.
 
 ## Inventaris seluruh action PHP
 
 Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor route Express. **Produk, User, Store, Setting, Order, Payment, Finance, Report, Meter, Failure, Stok Opname, dan Location sudah diverifikasi dengan fixture/database lokal; modul lainnya masih terbuka.** Action dengan kerangka lama harus diterjemahkan ulang bila berbeda; action yang belum ada harus ditambahkan. Daftar dibaca dari route PHP, bukan ditebak dari nama controller.
 
-### AuthController — 5 action
+### AuthController â€” 5 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -157,13 +176,13 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `logout` | `logout` | auth | Lulus uji Auth terarah |
 | [x] | `session` | `session` | Tanpa auth pada route | Lulus uji Auth terarah |
 
-### DatasetController — 1 action
+### DatasetController â€” 1 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `check_update_dataset` | `checkUpdate` | auth | Lulus uji terarah PHP-Express |
 
-### UserController — 3 action
+### UserController â€” 3 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -172,21 +191,21 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `get_initial` | `getInitial` | auth | Lulus PHP-Express (fixture) |
 
 
-### NotificationController — 2 action
+### NotificationController â€” 2 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `notifications` | `index` | auth | Lulus uji terarah PHP?Express |
 | [x] | `read_notification` | `read` | auth | Lulus uji terarah PHP?Express |
 
-### HelpController — 2 action
+### HelpController â€” 2 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `create_help` | `create` | auth | Lulus uji terarah PHP-Express |
 | [x] | `helps` | `index` | auth | Lulus uji terarah PHP-Express |
 
-### StoreController — 7 action
+### StoreController â€” 7 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -199,7 +218,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `store_logo` | `storeLogo` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
 
 
-### SettingController — 3 action
+### SettingController â€” 3 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -208,7 +227,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `app_version` | `appVersion` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
 
 
-### ProductController — 19 action
+### ProductController â€” 19 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -233,7 +252,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `categories` | `getCategory` | auth | Lulus PHP-Express (fixture) |
 
 
-### OrderController — 18 action
+### OrderController â€” 18 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -257,14 +276,14 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `update_detail_note` | `createNoteDetail` | auth | Lulus PHP-Express (fixture) |
 
 
-### LocationController — 2 action
+### LocationController â€” 2 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `locations` | `index` | auth | Lulus uji terarah PHP-Express |
 | [x] | `set_location` | `setLocation` | auth | Lulus uji terarah PHP-Express |
 
-### PaymentController — 4 action
+### PaymentController â€” 4 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -274,7 +293,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `order_payment` | `orderPayment` | auth | Lulus PHP-Express (fixture) |
 
 
-### FinanceController — 11 action
+### FinanceController â€” 11 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -290,7 +309,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `delete_tf` | `deleteTf` | auth | Lulus PHP-Express (fixture) |
 | [x] | `sync_finance` | `syncFinanceInterval` | auth | Lulus PHP-Express (fixture) |
 
-### ReportController — 11 action
+### ReportController â€” 11 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -306,13 +325,13 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `order_archive` | `orderArchive` | auth | Lulus PHP-Express (fixture) |
 | [x] | `maklun` | `maklun` | auth | Lulus PHP-Express (fixture) |
 
-### FailureReasonController — 1 action
+### FailureReasonController â€” 1 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `failure_reasons` | `index` | auth | Lulus uji terarah PHP-Express |
 
-### FailureController — 4 action
+### FailureController â€” 4 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -321,7 +340,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `update_failure_info` | `updateInfo` | auth | Lulus uji terarah PHP-Express |
 | [x] | `delete_failure` | `delete` | auth | Lulus uji terarah PHP-Express |
 
-### GlobalStockController — 9 action
+### GlobalStockController â€” 9 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -335,7 +354,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `send_global_stock` | `sendStock` | auth | Lulus uji terarah PHP-Express |
 | [x] | `update_daily_global_stock` | `updateDailyStock` | auth | Lulus uji terarah PHP-Express |
 
-### MeterController — 15 action
+### MeterController â€” 15 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
@@ -355,7 +374,7 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `meter_finishing_jersey` | `getFinishingJersey` | auth | Lulus PHP-Express (db_lokal) |
 | [x] | `meter_finishing_pakaian` | `getFinishingPakaian` | auth | Lulus PHP-Express (db_lokal) |
 
-### TutorialController — 1 action
+### TutorialController â€” 1 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|

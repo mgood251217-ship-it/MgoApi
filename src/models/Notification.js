@@ -1,50 +1,52 @@
 const { dateTime } = require('../utils/orderValues');
 
 class Notification {
-  constructor(db, schema) {
-    this.db = db;
-    this.schema = schema;
-    this.types = new Map();
-  }
-
-  async isAvailable() {
-    return (
-      (await this.schema.has('notification_types')) &&
-      (await this.schema.has('store_notifications'))
-    );
-  }
-
-  async getType(code) {
-    if (!this.types.has(code)) {
-      const [[row]] = await this.db.query('SELECT id FROM notification_types WHERE code=?', [code]);
-      this.types.set(code, row || null);
+    constructor(db, schema) {
+        this.db = db;
+        this.schema = schema;
+        this.types = new Map();
     }
-    return this.types.get(code);
-  }
 
-  async create(code, store, source, order, item, data = null) {
-    const type = await this.getType(code);
-    if (!type) throw Error('Jenis notifikasi belum tersedia. Jalankan notifications.sql.');
-    const [row] = await this.db.query(
-      'INSERT INTO store_notifications (notification_type_id,store_id,source_store_id,order_id,order_item_id,data,created_at) VALUES (?,?,?,?,?,?,?)',
-      [type.id, store, source, order, item, data ? JSON.stringify(data) : null, dateTime()]
-    );
-    return row.insertId;
-  }
+    async isAvailable() {
+        return (
+            (await this.schema.has('notification_types')) &&
+            (await this.schema.has('store_notifications'))
+        );
+    }
 
-  async summary(store) {
-    const [[row]] = await this.db.query(
-      `SELECT COUNT(CASE WHEN read_at IS NULL THEN 1 END) AS unread_count,
+    async getType(code) {
+        if (!this.types.has(code)) {
+            const [[row]] = await this.db.query('SELECT id FROM notification_types WHERE code=?', [
+                code,
+            ]);
+            this.types.set(code, row || null);
+        }
+        return this.types.get(code);
+    }
+
+    async create(code, store, source, order, item, data = null) {
+        const type = await this.getType(code);
+        if (!type) throw Error('Jenis notifikasi belum tersedia. Jalankan notifications.sql.');
+        const [row] = await this.db.query(
+            'INSERT INTO store_notifications (notification_type_id,store_id,source_store_id,order_id,order_item_id,data,created_at) VALUES (?,?,?,?,?,?,?)',
+            [type.id, store, source, order, item, data ? JSON.stringify(data) : null, dateTime()]
+        );
+        return row.insertId;
+    }
+
+    async summary(store) {
+        const [[row]] = await this.db.query(
+            `SELECT COUNT(CASE WHEN read_at IS NULL THEN 1 END) AS unread_count,
       COALESCE(MAX(id),0) AS latest_id FROM store_notifications WHERE store_id=?`,
-      [store]
-    );
-    return { unread_count: Number(row.unread_count), latest_id: Number(row.latest_id) };
-  }
+            [store]
+        );
+        return { unread_count: Number(row.unread_count), latest_id: Number(row.latest_id) };
+    }
 
-  async listing(store, before, limit) {
-    const [rows] = await this.db.query(
-      {
-        sql: `SELECT n.*,t.code,t.title,t.message_template,
+    async listing(store, before, limit) {
+        const [rows] = await this.db.query(
+            {
+                sql: `SELECT n.*,t.code,t.title,t.message_template,
       s.name AS source_store,o.nomorator,o.date AS order_date,
       COALESCE(p.name,oi.judul) AS product_name,oi.quantity,
       CASE WHEN o.order_id IS NOT NULL AND
@@ -56,76 +58,76 @@ class Notification {
       LEFT JOIN order_items oi ON oi.order_item_id=n.order_item_id AND oi.order_id=o.order_id AND oi.store_id=o.store_id
       LEFT JOIN products p ON p.product_id=oi.product_id AND p.store_id=o.store_id
       WHERE n.store_id=? ${before ? 'AND n.id<?' : ''} ORDER BY n.id DESC LIMIT ?`,
-        dateStrings: true,
-      },
-      before ? [store, before, limit + 1] : [store, limit + 1]
-    );
-    return rows;
-  }
-  // Nama diambil sekaligus per halaman, bukan per notifikasi.
-  async centerContext(rows) {
-    const ids = {},
-      context = {};
-    for (const row of rows) {
-      const data = parseData(row.data);
-      if (data.administrator_id == null) continue;
-      for (const key of ['administrator', 'user', 'product', 'from_store', 'to_store']) {
-        const id = Number(data[key + '_id']);
-        if (id > 0) (ids[key] ??= new Set()).add(id);
-      }
-      if (row.order_id) (ids.order ??= new Set()).add(Number(row.order_id));
+                dateStrings: true,
+            },
+            before ? [store, before, limit + 1] : [store, limit + 1]
+        );
+        return rows;
     }
-    const tables = {
-      administrator: ['administrator', 'administrator_id'],
-      user: ['users', 'user_id'],
-      product: ['products', 'product_id'],
-      from_store: ['stores', 'store_id'],
-      to_store: ['stores', 'store_id'],
-    };
-    for (const [key, [table, column]] of Object.entries(tables)) {
-      if (!ids[key]?.size) continue;
-      const [records] = await this.db.query(
-        `SELECT ${column} AS id,name FROM ${table} WHERE ${column} IN (?)`,
-        [[...ids[key]]]
-      );
-      context[key] = Object.fromEntries(records.map((row) => [row.id, row.name]));
+    // Nama diambil sekaligus per halaman, bukan per notifikasi.
+    async centerContext(rows) {
+        const ids = {},
+            context = {};
+        for (const row of rows) {
+            const data = parseData(row.data);
+            if (data.administrator_id == null) continue;
+            for (const key of ['administrator', 'user', 'product', 'from_store', 'to_store']) {
+                const id = Number(data[key + '_id']);
+                if (id > 0) (ids[key] ??= new Set()).add(id);
+            }
+            if (row.order_id) (ids.order ??= new Set()).add(Number(row.order_id));
+        }
+        const tables = {
+            administrator: ['administrator', 'administrator_id'],
+            user: ['users', 'user_id'],
+            product: ['products', 'product_id'],
+            from_store: ['stores', 'store_id'],
+            to_store: ['stores', 'store_id'],
+        };
+        for (const [key, [table, column]] of Object.entries(tables)) {
+            if (!ids[key]?.size) continue;
+            const [records] = await this.db.query(
+                `SELECT ${column} AS id,name FROM ${table} WHERE ${column} IN (?)`,
+                [[...ids[key]]]
+            );
+            context[key] = Object.fromEntries(records.map((row) => [row.id, row.name]));
+        }
+        context.order = {};
+        for (const table of ['orders', 'deleted_orders']) {
+            if (!ids.order?.size) break;
+            const [records] = await this.db.query(
+                `SELECT order_id,store_id,nomorator FROM ${table} WHERE order_id IN (?)${table === 'deleted_orders' ? ' ORDER BY deleted_at DESC' : ''}`,
+                [[...ids.order]]
+            );
+            for (const row of records) {
+                context.order[row.store_id + ':' + row.order_id] ??= row.nomorator;
+                ids.order.delete(Number(row.order_id));
+            }
+        }
+        return context;
     }
-    context.order = {};
-    for (const table of ['orders', 'deleted_orders']) {
-      if (!ids.order?.size) break;
-      const [records] = await this.db.query(
-        `SELECT order_id,store_id,nomorator FROM ${table} WHERE order_id IN (?)${table === 'deleted_orders' ? ' ORDER BY deleted_at DESC' : ''}`,
-        [[...ids.order]]
-      );
-      for (const row of records) {
-        context.order[row.store_id + ':' + row.order_id] ??= row.nomorator;
-        ids.order.delete(Number(row.order_id));
-      }
-    }
-    return context;
-  }
 
-  async markRead(store, id, all) {
-    await this.db.query(
-      `UPDATE store_notifications SET read_at=COALESCE(read_at,?) WHERE store_id=? AND id ${all ? '<=' : '='} ?`,
-      [dateTime(), store, id]
-    );
-    if (all) return true;
-    const [[row]] = await this.db.query(
-      'SELECT id FROM store_notifications WHERE store_id=? AND id=?',
-      [store, id]
-    );
-    return Boolean(row);
-  }
+    async markRead(store, id, all) {
+        await this.db.query(
+            `UPDATE store_notifications SET read_at=COALESCE(read_at,?) WHERE store_id=? AND id ${all ? '<=' : '='} ?`,
+            [dateTime(), store, id]
+        );
+        if (all) return true;
+        const [[row]] = await this.db.query(
+            'SELECT id FROM store_notifications WHERE store_id=? AND id=?',
+            [store, id]
+        );
+        return Boolean(row);
+    }
 }
 
 function parseData(value) {
-  try {
-    const data = typeof value === 'string' ? JSON.parse(value) : value;
-    return data && typeof data === 'object' ? data : {};
-  } catch {
-    return {};
-  }
+    try {
+        const data = typeof value === 'string' ? JSON.parse(value) : value;
+        return data && typeof data === 'object' ? data : {};
+    } catch {
+        return {};
+    }
 }
 
 Notification.parseData = parseData;

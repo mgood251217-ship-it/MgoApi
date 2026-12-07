@@ -12,416 +12,424 @@ const { tracksStock } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 
 const str = (value) =>
-  value == null ? '' : typeof value === 'boolean' ? (value ? '1' : '') : String(value);
+    value == null ? '' : typeof value === 'boolean' ? (value ? '1' : '') : String(value);
 
 function scalar(body, key, fallback = null) {
-  const value = Object.hasOwn(body, key) ? body[key] : fallback;
-  if (value !== null && !['string', 'number', 'boolean'].includes(typeof value))
-    throw new BusinessError('Data ' + key + ' tidak valid.');
-  return value;
+    const value = Object.hasOwn(body, key) ? body[key] : fallback;
+    if (value !== null && !['string', 'number', 'boolean'].includes(typeof value))
+        throw new BusinessError('Data ' + key + ' tidak valid.');
+    return value;
 }
 
 function list(body, key) {
-  let value = body[key] ?? [];
-  if (!Array.isArray(value)) value = value === '' ? [] : str(value).split(',');
-  if (value.some((item) => item === null || !['string', 'number', 'boolean'].includes(typeof item)))
-    throw new BusinessError('Data ' + key + ' tidak valid.');
-  return value;
+    let value = body[key] ?? [];
+    if (!Array.isArray(value)) value = value === '' ? [] : str(value).split(',');
+    if (
+        value.some(
+            (item) => item === null || !['string', 'number', 'boolean'].includes(typeof item)
+        )
+    )
+        throw new BusinessError('Data ' + key + ' tidak valid.');
+    return value;
 }
 
 function id(value, max, message) {
-  const text = str(value).trim();
-  if (typeof value === 'boolean' || !/^\+?(?:0|[1-9]\d*)$/.test(text) || Number(text) > max)
-    throw new BusinessError(message);
-  return Number(text);
+    const text = str(value).trim();
+    if (typeof value === 'boolean' || !/^\+?(?:0|[1-9]\d*)$/.test(text) || Number(text) > max)
+        throw new BusinessError(message);
+    return Number(text);
 }
 
 function requestData(body, store) {
-  if (!body || typeof body !== 'object' || Array.isArray(body))
-    throw new BusinessError('Data kegagalan tidak valid.');
-  const date = str(scalar(body, 'date', '')).trim();
-  if (date && Number.isNaN(new Date(date).getTime()))
-    throw new BusinessError('Tanggal kegagalan tidak valid.');
-  const data = {
-    store_id: store,
-    user_id_fail: integer(scalar(body, 'user_id', 0)),
-    product_id: integer(scalar(body, 'product_id', 0)),
-    machine_id: integer(scalar(body, 'machine_id', 0)),
-    quantity: integer(scalar(body, 'quantity', 1)),
-    date: date ? dateTime(date).slice(0, 10) : dateTime().slice(0, 10),
-  };
-  for (const key of [
-    'judul',
-    'nomorator',
-    'customer_name',
-    'loss_burden',
-    'info',
-    'failure_cause_other',
-  ])
-    data[key] = str(scalar(body, key, '')).trim();
-  const variant = scalar(body, 'product_variant_id', 0);
-  data.product_variant_id = id(
-    variant === '' || variant === null ? 0 : variant,
-    2147483647,
-    'Varian produk tidak valid.'
-  );
-  data.size = str(scalar(body, 'size', '-')).trim();
-  data.finishing_str = str(scalar(body, 'finishing', '-')).trim();
-  for (const key of ['panjang', 'lebar', 'kiloan', 'waktu']) {
-    const value = scalar(body, key, 0);
-    data[key] = parseFloat(str(value)) || 0;
-    if (!Number.isFinite(data[key]) || data[key] < 0)
-      throw new BusinessError('Ukuran, berat, dan waktu harus berupa angka positif.');
-  }
-  for (const key of ['failure_design', 'failure_print', 'failure_finishing', 'failure_cause'])
-    data[key] = list(body, key).map(str).join(',');
-  data.failure_cause_other = [
-    ...new Set(
-      [data.failure_cause.trim(), data.failure_cause_other].filter((value) => value !== '')
-    ),
-  ].join('; ');
-  data.failure_reason_ids = [
-    ...new Set(
-      list(body, 'failure_reason_ids').map((value) => {
-        const result = id(value, 4294967295, 'ID alasan kegagalan tidak valid.');
-        if (result < 1) throw new BusinessError('ID alasan kegagalan tidak valid.');
-        return result;
-      })
-    ),
-  ];
-  return data;
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+        throw new BusinessError('Data kegagalan tidak valid.');
+    const date = str(scalar(body, 'date', '')).trim();
+    if (date && Number.isNaN(new Date(date).getTime()))
+        throw new BusinessError('Tanggal kegagalan tidak valid.');
+    const data = {
+        store_id: store,
+        user_id_fail: integer(scalar(body, 'user_id', 0)),
+        product_id: integer(scalar(body, 'product_id', 0)),
+        machine_id: integer(scalar(body, 'machine_id', 0)),
+        quantity: integer(scalar(body, 'quantity', 1)),
+        date: date ? dateTime(date).slice(0, 10) : dateTime().slice(0, 10),
+    };
+    for (const key of [
+        'judul',
+        'nomorator',
+        'customer_name',
+        'loss_burden',
+        'info',
+        'failure_cause_other',
+    ])
+        data[key] = str(scalar(body, key, '')).trim();
+    const variant = scalar(body, 'product_variant_id', 0);
+    data.product_variant_id = id(
+        variant === '' || variant === null ? 0 : variant,
+        2147483647,
+        'Varian produk tidak valid.'
+    );
+    data.size = str(scalar(body, 'size', '-')).trim();
+    data.finishing_str = str(scalar(body, 'finishing', '-')).trim();
+    for (const key of ['panjang', 'lebar', 'kiloan', 'waktu']) {
+        const value = scalar(body, key, 0);
+        data[key] = parseFloat(str(value)) || 0;
+        if (!Number.isFinite(data[key]) || data[key] < 0)
+            throw new BusinessError('Ukuran, berat, dan waktu harus berupa angka positif.');
+    }
+    for (const key of ['failure_design', 'failure_print', 'failure_finishing', 'failure_cause'])
+        data[key] = list(body, key).map(str).join(',');
+    data.failure_cause_other = [
+        ...new Set(
+            [data.failure_cause.trim(), data.failure_cause_other].filter((value) => value !== '')
+        ),
+    ].join('; ');
+    data.failure_reason_ids = [
+        ...new Set(
+            list(body, 'failure_reason_ids').map((value) => {
+                const result = id(value, 4294967295, 'ID alasan kegagalan tidak valid.');
+                if (result < 1) throw new BusinessError('ID alasan kegagalan tidak valid.');
+                return result;
+            })
+        ),
+    ];
+    return data;
 }
 
 function parseSize(product, size) {
-  const m = String(size).match(/^([\d.]+)[xX]([\d.]+)$/);
-  let weight = 0;
-  if (Tier.isWeightMaterial(product)) {
-    weight = Tier.weightFromSize(size);
-    if (!weight) {
-      const kg = String(size).match(/^([\d.]+)(?:\s|$)/);
-      if (kg) weight = number(kg[1]);
+    const m = String(size).match(/^([\d.]+)[xX]([\d.]+)$/);
+    let weight = 0;
+    if (Tier.isWeightMaterial(product)) {
+        weight = Tier.weightFromSize(size);
+        if (!weight) {
+            const kg = String(size).match(/^([\d.]+)(?:\s|$)/);
+            if (kg) weight = number(kg[1]);
+        }
     }
-  }
-  return {
-    length: m ? number(m[1]) : 0,
-    width: m ? number(m[2]) : 0,
-    time: Tier.timeFromSize(size),
-    weight,
-  };
+    return {
+        length: m ? number(m[1]) : 0,
+        width: m ? number(m[2]) : 0,
+        time: Tier.timeFromSize(size),
+        weight,
+    };
 }
 
 async function prepare(ctx, product, data) {
-  let { length, width, time, weight } = parseSize(product, data.size),
-    size = data.size;
-  length = data.panjang || length;
-  width = data.lebar || width;
-  time = data.waktu || time;
-  weight = data.kiloan || weight;
-  if (length > 0 && width > 0) size = length + 'x' + width;
-  else if (weight > 0) size = weight + ' KG';
-  const aneka =
-    String(product.category || '')
-      .trim()
-      .toUpperCase() === 'ANEKA CETAK' &&
-    !Tier.usesTime(product) &&
-    !Tier.isWeightMaterial(product);
-  let pack = null;
-  if (aneka) {
-    length = width = weight = time = 0;
-    size = Laser.normalizeSize(data.size) || '-';
-  } else {
-    pack = await new Package(ctx.db, ctx.schema).resolve(
-      ctx.store,
-      data.product_id,
-      data.finishing_str,
-      length,
-      width
-    );
-    if (pack) {
-      weight = time = 0;
-      if (!Number(pack.requires_size)) {
-        length = width = 0;
-        size = '-';
-      }
+    let { length, width, time, weight } = parseSize(product, data.size),
+        size = data.size;
+    length = data.panjang || length;
+    width = data.lebar || width;
+    time = data.waktu || time;
+    weight = data.kiloan || weight;
+    if (length > 0 && width > 0) size = length + 'x' + width;
+    else if (weight > 0) size = weight + ' KG';
+    const aneka =
+        String(product.category || '')
+            .trim()
+            .toUpperCase() === 'ANEKA CETAK' &&
+        !Tier.usesTime(product) &&
+        !Tier.isWeightMaterial(product);
+    let pack = null;
+    if (aneka) {
+        length = width = weight = time = 0;
+        size = Laser.normalizeSize(data.size) || '-';
+    } else {
+        pack = await new Package(ctx.db, ctx.schema).resolve(
+            ctx.store,
+            data.product_id,
+            data.finishing_str,
+            length,
+            width
+        );
+        if (pack) {
+            weight = time = 0;
+            if (!Number(pack.requires_size)) {
+                length = width = 0;
+                size = '-';
+            }
+        }
     }
-  }
-  const ids = Laser.finishingIds(data.finishing_str),
-    finishings = await ctx.model.finishings(ids, ctx.store, true);
-  if (finishings.length !== ids.length)
-    throw new BusinessError('Finishing tidak ditemukan di toko ini.');
-  let price = 0;
-  const stocks = [],
-    usage = length > 0 && width > 0 && !pack ? length * width : 1;
-  for (const finishing of finishings) {
-    price += Number(finishing.failed_price);
-    if (!tracksStock(finishing)) continue;
-    const quantity = usage * data.quantity;
-    if (Number(finishing.stock) < quantity)
-      throw new BusinessError('Stok finishing tidak mencukupi.');
-    stocks.push({
-      id: finishing.finishing_id,
-      quantity,
-    });
-  }
-  const pricing = ctx.items.calculate(
-    product,
-    Number(product.failed_price),
-    price,
-    data.quantity,
-    length,
-    width,
-    time,
-    weight,
-    size
-  );
-  return {
-    size: pricing.size,
-    finishing_str: ids.length ? ids.join(',') : '-',
-    stock: ctx.items.requiredStock(product, data.quantity, length, width, weight, !!pack),
-    finishing_stocks: stocks,
-  };
+    const ids = Laser.finishingIds(data.finishing_str),
+        finishings = await ctx.model.finishings(ids, ctx.store, true);
+    if (finishings.length !== ids.length)
+        throw new BusinessError('Finishing tidak ditemukan di toko ini.');
+    let price = 0;
+    const stocks = [],
+        usage = length > 0 && width > 0 && !pack ? length * width : 1;
+    for (const finishing of finishings) {
+        price += Number(finishing.failed_price);
+        if (!tracksStock(finishing)) continue;
+        const quantity = usage * data.quantity;
+        if (Number(finishing.stock) < quantity)
+            throw new BusinessError('Stok finishing tidak mencukupi.');
+        stocks.push({
+            id: finishing.finishing_id,
+            quantity,
+        });
+    }
+    const pricing = ctx.items.calculate(
+        product,
+        Number(product.failed_price),
+        price,
+        data.quantity,
+        length,
+        width,
+        time,
+        weight,
+        size
+    );
+    return {
+        size: pricing.size,
+        finishing_str: ids.length ? ids.join(',') : '-',
+        stock: ctx.items.requiredStock(product, data.quantity, length, width, weight, !!pack),
+        finishing_stocks: stocks,
+    };
 }
 
 function headers(req, res) {
-  try {
-    sendMgoNotificationHeaders(res, req.user.store_id);
-  } catch (error) {
-    console.error('Failure headers:', error.code || error.name);
-  }
+    try {
+        sendMgoNotificationHeaders(res, req.user.store_id);
+    } catch (error) {
+        console.error('Failure headers:', error.code || error.name);
+    }
 }
 
 const endpoint = (handler, write = false) =>
-  require('../middleware/asyncHandler')(async (req, res) => {
-    const connection = await pool.getConnection();
-    let saved = false;
-    try {
-      if (!write) await connection.query('SET TRANSACTION READ ONLY');
-      await connection.beginTransaction();
-      const db = {
-          query: (sql, values) =>
-            connection.query(
-              typeof sql === 'string'
-                ? {
-                    sql,
-                    dateStrings: true,
-                  }
-                : sql,
-              values
-            ),
-        },
-        schema = new Schema(db),
-        store = Number(req.user.store_id);
-      const ctx = {
-        db,
-        schema,
-        store,
-        model: Failure.forConnection(db),
-        reasons: new Reasons(db),
-        items: new OrderItem(db, store),
-      };
-      const result = await handler(req, ctx);
-      await connection.commit();
-      saved = write;
-      if (result.modules)
+    require('../middleware/asyncHandler')(async (req, res) => {
+        const connection = await pool.getConnection();
+        let saved = false;
         try {
-          for (const name of result.modules) updateStoreCache(store, name);
+            if (!write) await connection.query('SET TRANSACTION READ ONLY');
+            await connection.beginTransaction();
+            const db = {
+                    query: (sql, values) =>
+                        connection.query(
+                            typeof sql === 'string'
+                                ? {
+                                      sql,
+                                      dateStrings: true,
+                                  }
+                                : sql,
+                            values
+                        ),
+                },
+                schema = new Schema(db),
+                store = Number(req.user.store_id);
+            const ctx = {
+                db,
+                schema,
+                store,
+                model: Failure.forConnection(db),
+                reasons: new Reasons(db),
+                items: new OrderItem(db, store),
+            };
+            const result = await handler(req, ctx);
+            await connection.commit();
+            saved = write;
+            if (result.modules)
+                try {
+                    for (const name of result.modules) updateStoreCache(store, name);
+                } catch (error) {
+                    console.error('Failure cache:', error.code || error.name);
+                    result.message =
+                        'Kegagalan tersimpan. Cache belum berhasil diperbarui, muat ulang data.';
+                }
+            headers(req, res);
+            return res.json(
+                result.raw
+                    ? {
+                          success: true,
+                          message: 'Success',
+                          data: result.data,
+                      }
+                    : {
+                          success: result.success ?? true,
+                          message: result.message,
+                          data: result.data ?? [],
+                      }
+            );
         } catch (error) {
-          console.error('Failure cache:', error.code || error.name);
-          result.message = 'Kegagalan tersimpan. Cache belum berhasil diperbarui, muat ulang data.';
+            if (!saved) await connection.rollback();
+            headers(req, res);
+            if (!error.business) console.error('Failure:', error.code || error.name);
+            return res.status(error.business ? 400 : 500).json({
+                success: false,
+                message: error.business ? error.message : 'Gagal menyimpan kegagalan.',
+                data: [],
+            });
+        } finally {
+            connection.release();
         }
-      headers(req, res);
-      return res.json(
-        result.raw
-          ? {
-              success: true,
-              message: 'Success',
-              data: result.data,
-            }
-          : {
-              success: result.success ?? true,
-              message: result.message,
-              data: result.data ?? [],
-            }
-      );
-    } catch (error) {
-      if (!saved) await connection.rollback();
-      headers(req, res);
-      if (!error.business) console.error('Failure:', error.code || error.name);
-      return res.status(error.business ? 400 : 500).json({
-        success: false,
-        message: error.business ? error.message : 'Gagal menyimpan kegagalan.',
-        data: [],
-      });
-    } finally {
-      connection.release();
-    }
-  });
+    });
 
 const index = endpoint(async (req, ctx) => {
-  const items = await ctx.reasons.attach(
-    await ctx.model.index(
-      ctx.store,
-      req.query.start_date ?? dateTime().slice(0, 10),
-      req.query.end_date ?? dateTime().slice(0, 10)
-    )
-  );
-  const products = new Map(
-    (
-      await ctx.model.products(
-        [...new Set(items.map((row) => row.product_id).filter(Boolean))],
-        ctx.store
-      )
-    ).map((row) => [row.product_id, row])
-  );
-  const variants = new Map(
-    (
-      await ctx.model.failureVariants(
-        [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
-        ctx.store
-      )
-    ).map((row) => [row.id, row])
-  );
-  const finishings = new Map(
-    (
-      await ctx.model.finishings(
-        [...new Set(items.flatMap((row) => Laser.finishingIds(row.finishing || '')))],
-        ctx.store
-      )
-    ).map((row) => [row.finishing_id, row])
-  );
-  for (const item of items) {
-    const selected = Laser.finishingIds(item.finishing || '')
-        .map((id) => finishings.get(id))
-        .filter(Boolean),
-      original = products.get(item.product_id);
-    let product = original
-        ? {
-            ...original,
-          }
-        : null,
-      variant = variants.get(Number(item.product_variant_id));
-    if (variant && Number(variant.product_id) !== Number(item.product_id)) variant = null;
-    if (product && variant?.failed_price != null) product.failed_price = variant.failed_price;
-    item.variant = Number(item.product_variant_id)
-      ? {
-          id: Number(item.product_variant_id),
-          label: variant
-            ? Object.values(JSON.parse(variant.options_json)).join(' / ')
-            : 'Varian tidak tersedia (#' + Number(item.product_variant_id) + ')',
-        }
-      : null;
-    item.finishing_names_str = selected.length ? selected.map((row) => row.name).join(', ') : '-';
-    const date = new Date(String(item.date).slice(0, 10) + 'T00:00:00Z');
-    item.formatted_date =
-      String(date.getUTCDate()).padStart(2, '0') +
-      ' ' +
-      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
-        date.getUTCMonth()
-      ] +
-      ' ' +
-      date.getUTCFullYear();
-    const size = product ? parseSize(product, item.size) : {};
-    item.total_loss = product
-      ? ctx.items.calculate(
-          product,
-          Number(product.failed_price),
-          selected.reduce((sum, row) => sum + Number(row.failed_price), 0),
-          integer(item.quantity),
-          size.length,
-          size.width,
-          size.time,
-          size.weight,
-          item.size
-        ).amount
-      : 0;
-    const labels = {
-      failure_design: 'Desain',
-      failure_print: 'Cetak',
-      failure_finishing: 'Finishing',
-      failure_cause: 'Penyebab',
-      failure_cause_other: 'Lainnya',
+    const items = await ctx.reasons.attach(
+        await ctx.model.index(
+            ctx.store,
+            req.query.start_date ?? dateTime().slice(0, 10),
+            req.query.end_date ?? dateTime().slice(0, 10)
+        )
+    );
+    const products = new Map(
+        (
+            await ctx.model.products(
+                [...new Set(items.map((row) => row.product_id).filter(Boolean))],
+                ctx.store
+            )
+        ).map((row) => [row.product_id, row])
+    );
+    const variants = new Map(
+        (
+            await ctx.model.failureVariants(
+                [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
+                ctx.store
+            )
+        ).map((row) => [row.id, row])
+    );
+    const finishings = new Map(
+        (
+            await ctx.model.finishings(
+                [...new Set(items.flatMap((row) => Laser.finishingIds(row.finishing || '')))],
+                ctx.store
+            )
+        ).map((row) => [row.finishing_id, row])
+    );
+    for (const item of items) {
+        const selected = Laser.finishingIds(item.finishing || '')
+                .map((id) => finishings.get(id))
+                .filter(Boolean),
+            original = products.get(item.product_id);
+        let product = original
+                ? {
+                      ...original,
+                  }
+                : null,
+            variant = variants.get(Number(item.product_variant_id));
+        if (variant && Number(variant.product_id) !== Number(item.product_id)) variant = null;
+        if (product && variant?.failed_price != null) product.failed_price = variant.failed_price;
+        item.variant = Number(item.product_variant_id)
+            ? {
+                  id: Number(item.product_variant_id),
+                  label: variant
+                      ? Object.values(JSON.parse(variant.options_json)).join(' / ')
+                      : 'Varian tidak tersedia (#' + Number(item.product_variant_id) + ')',
+              }
+            : null;
+        item.finishing_names_str = selected.length
+            ? selected.map((row) => row.name).join(', ')
+            : '-';
+        const date = new Date(String(item.date).slice(0, 10) + 'T00:00:00Z');
+        item.formatted_date =
+            String(date.getUTCDate()).padStart(2, '0') +
+            ' ' +
+            ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
+                date.getUTCMonth()
+            ] +
+            ' ' +
+            date.getUTCFullYear();
+        const size = product ? parseSize(product, item.size) : {};
+        item.total_loss = product
+            ? ctx.items.calculate(
+                  product,
+                  Number(product.failed_price),
+                  selected.reduce((sum, row) => sum + Number(row.failed_price), 0),
+                  integer(item.quantity),
+                  size.length,
+                  size.width,
+                  size.time,
+                  size.weight,
+                  item.size
+              ).amount
+            : 0;
+        const labels = {
+            failure_design: 'Desain',
+            failure_print: 'Cetak',
+            failure_finishing: 'Finishing',
+            failure_cause: 'Penyebab',
+            failure_cause_other: 'Lainnya',
+        };
+        const details = [];
+        for (const [field, label] of Object.entries(labels))
+            if (item[field] && item[field] !== '0')
+                details.push(
+                    label +
+                        ': ' +
+                        String(item[field])
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;')
+                            .replace(/'/g, '&#039;')
+                );
+        item.detail_gagal = details.length ? details.join('<br>') : '-';
+    }
+    return {
+        raw: true,
+        data: items,
     };
-    const details = [];
-    for (const [field, label] of Object.entries(labels))
-      if (item[field] && item[field] !== '0')
-        details.push(
-          label +
-            ': ' +
-            String(item[field])
-              .replace(/&/g, '&amp;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;')
-              .replace(/"/g, '&quot;')
-              .replace(/'/g, '&#039;')
-        );
-    item.detail_gagal = details.length ? details.join('<br>') : '-';
-  }
-  return {
-    raw: true,
-    data: items,
-  };
 });
 const reasons = endpoint(async (req, ctx) => ({
-  raw: true,
-  data: await ctx.reasons.index(),
+    raw: true,
+    data: await ctx.reasons.index(),
 }));
 const create = endpoint(async (req, ctx) => {
-  const data = requestData(req.body, ctx.store);
-  if (data.product_id <= 0 || data.quantity <= 0)
-    throw new BusinessError('Pilih produk dan isi jumlah lebih dari 0.');
-  const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
-  if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
-  if (data.product_variant_id) {
-    if (!(await ctx.model.hasVariantColumn()))
-      throw new BusinessError(
-        'Jalankan SQL global_variant_failure_prices.sql sebelum menyimpan kegagalan dengan varian.'
-      );
-    const variant = (await ctx.model.failureVariants([data.product_variant_id], ctx.store))[0];
-    if (!variant || Number(variant.product_id) !== data.product_id)
-      throw new BusinessError('Varian tidak sesuai dengan produk dan toko ini.');
-    if (variant.failed_price != null) product.failed_price = variant.failed_price;
-  }
-  const item = await prepare(ctx, product, data);
-  data.size = item.size;
-  data.finishing_str = item.finishing_str;
-  data.failure_reason_ids = JSON.stringify(await ctx.reasons.resolve(data));
-  if (!(await ctx.model.createFailure(data))) throw Error('Insert gagal');
-  if (tracksStock(product)) {
-    if (Number(product.stock) < item.stock) throw new BusinessError('Stok produk tidak mencukupi.');
-    await ctx.model.reduceStock('products', data.product_id, ctx.store, item.stock);
-  }
-  for (const finishing of item.finishing_stocks)
-    await ctx.model.reduceStock('finishings', finishing.id, ctx.store, finishing.quantity);
-  return {
-    message: 'Item berhasil ditambahkan.',
-    modules: ['failures', 'products', 'finishings'],
-  };
+    const data = requestData(req.body, ctx.store);
+    if (data.product_id <= 0 || data.quantity <= 0)
+        throw new BusinessError('Pilih produk dan isi jumlah lebih dari 0.');
+    const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
+    if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
+    if (data.product_variant_id) {
+        if (!(await ctx.model.hasVariantColumn()))
+            throw new BusinessError(
+                'Jalankan SQL global_variant_failure_prices.sql sebelum menyimpan kegagalan dengan varian.'
+            );
+        const variant = (await ctx.model.failureVariants([data.product_variant_id], ctx.store))[0];
+        if (!variant || Number(variant.product_id) !== data.product_id)
+            throw new BusinessError('Varian tidak sesuai dengan produk dan toko ini.');
+        if (variant.failed_price != null) product.failed_price = variant.failed_price;
+    }
+    const item = await prepare(ctx, product, data);
+    data.size = item.size;
+    data.finishing_str = item.finishing_str;
+    data.failure_reason_ids = JSON.stringify(await ctx.reasons.resolve(data));
+    if (!(await ctx.model.createFailure(data))) throw Error('Insert gagal');
+    if (tracksStock(product)) {
+        if (Number(product.stock) < item.stock)
+            throw new BusinessError('Stok produk tidak mencukupi.');
+        await ctx.model.reduceStock('products', data.product_id, ctx.store, item.stock);
+    }
+    for (const finishing of item.finishing_stocks)
+        await ctx.model.reduceStock('finishings', finishing.id, ctx.store, finishing.quantity);
+    return {
+        message: 'Item berhasil ditambahkan.',
+        modules: ['failures', 'products', 'finishings'],
+    };
 }, true);
 const deleteFailure = endpoint(async (req, ctx) => {
-  const value = req.body.failure_id ?? '',
-    success = await ctx.model.deleteFailure(integer(value), ctx.store);
-  return {
-    success,
-    message: success ? 'Berhasil menghapus kegagalan' : 'Gagal menghapus kegagalan',
-    data: success ? value : null,
-    modules: success ? ['failures'] : [],
-  };
+    const value = req.body.failure_id ?? '',
+        success = await ctx.model.deleteFailure(integer(value), ctx.store);
+    return {
+        success,
+        message: success ? 'Berhasil menghapus kegagalan' : 'Gagal menghapus kegagalan',
+        data: success ? value : null,
+        modules: success ? ['failures'] : [],
+    };
 }, true);
 const updateInfo = endpoint(async (req, ctx) => {
-  await ctx.model.updateFailureInfo({
-    failure_id: integer(req.body.failure_id),
-    info: str(req.body.info).trim(),
-    store_id: ctx.store,
-  });
-  return {
-    message: 'Kegagalan berhasil diperbaharui',
-    modules: ['failures'],
-  };
+    await ctx.model.updateFailureInfo({
+        failure_id: integer(req.body.failure_id),
+        info: str(req.body.info).trim(),
+        store_id: ctx.store,
+    });
+    return {
+        message: 'Kegagalan berhasil diperbaharui',
+        modules: ['failures'],
+    };
 }, true);
 module.exports = {
-  index,
-  reasons,
-  create,
-  delete: deleteFailure,
-  updateInfo,
+    index,
+    reasons,
+    create,
+    delete: deleteFailure,
+    updateInfo,
 };

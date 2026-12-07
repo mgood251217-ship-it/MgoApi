@@ -15,19 +15,19 @@ const app = express();
 app.set('trust proxy', env.trustProxy);
 
 const corsOptions = {
-  origin(origin, callback) {
-    if (!origin || env.allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(null, false);
-    }
-  },
-  credentials: true,
-  exposedHeaders: ['X-MGO-Store-ID', 'X-MGO-Notifications-Version'],
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Client-Type'],
-  maxAge: 86400,
-  optionsSuccessStatus: 200,
+    origin(origin, callback) {
+        if (!origin || env.allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(null, false);
+        }
+    },
+    credentials: true,
+    exposedHeaders: ['X-MGO-Store-ID', 'X-MGO-Notifications-Version'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Client-Type'],
+    maxAge: 86400,
+    optionsSuccessStatus: 200,
 };
 
 app.use(helmet());

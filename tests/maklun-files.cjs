@@ -129,6 +129,29 @@ async function invoke(method, store, body = {}, query = {}) {
     await assert.rejects(invoke('remove', 14, { id: 1 }), /cabang/);
     await invoke('remove', 8, { id: 1 });
     assert(removed);
+    const Report = require('../src/controllers/MaklunReportController');
+    let countCalls = 0;
+    const report = new Report({
+        getMaklunIn: async () => [{ order_id: 101 }, { order_id: 102 }],
+        getMaklunOut: async () => [{ order_id: 101 }, { order_id: 101 }, { order_id: 103 }],
+        getMaklunFinishingNames: async () => [],
+        getMaklunFinishingPrices: async () => [],
+        getMaklunFileCounts: async (ids) => {
+            countCalls++;
+            assert.deepEqual(ids, [101, 102, 103]);
+            return [{ order_id: 101, file_count: '2', pending_count: '1' }];
+        },
+    });
+    report.process = () => {};
+    const summary = await report.getData(8, '2026-12-07', '2026-12-07');
+    assert.equal(countCalls, 1);
+    assert.equal(summary.maklunIn[0].maklun_file_count, 2);
+    assert.equal(summary.maklunIn[0].maklun_pending_file_count, 0);
+    assert.equal(summary.maklunOut[0].maklun_pending_file_count, 1);
+    assert.equal(summary.maklunIn[1].maklun_file_count, 0);
+    assert.equal(summary.maklunOut[2].maklun_file_count, 0);
+    assert.equal(summary.maklunIn[0].maklun_can_upload, false);
+    assert.equal(summary.maklunOut[0].maklun_can_upload, true);
     console.log(
         'PASS: maklun files access, source/destination scope, validation, upload/resume, completion verification and removal. No Google/database writes.'
     );

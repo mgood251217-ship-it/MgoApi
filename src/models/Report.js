@@ -125,6 +125,13 @@ function forConnection(db = pool) {
             [store, start, end]
         );
     }
+    async function getMaklunFileCounts(ids) {
+        if (!ids.length || !(await schema.has('order_maklun_files'))) return null;
+        return rows(
+            'SELECT order_id,SUM(ready=1) AS file_count,SUM(ready=0) AS pending_count FROM order_maklun_files WHERE order_id IN (?) GROUP BY order_id',
+            [ids]
+        );
+    }
     const getMaklunIn = (...args) => maklun(...args, true),
         getMaklunOut = (...args) => maklun(...args, false);
     async function getMaklunFinishingNames(ids) {
@@ -369,6 +376,7 @@ function forConnection(db = pool) {
         getPickupCounts,
         getSettingCounts,
         getUserPayments,
+        getMaklunFileCounts,
         getMaklunIn,
         getMaklunOut,
         getMaklunFinishingNames,

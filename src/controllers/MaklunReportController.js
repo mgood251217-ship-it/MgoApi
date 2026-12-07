@@ -31,6 +31,23 @@ class MaklunReportController {
                 row,
             ])
         );
+        const orderIds = [
+            ...new Set([...maklunIn, ...maklunOut].map((row) => Number(row.order_id))),
+        ];
+        const fileCounts = await this.model.getMaklunFileCounts?.(orderIds);
+        const counts = new Map((fileCounts || []).map((row) => [Number(row.order_id), row]));
+        for (const [list, outgoing] of [
+            [maklunIn, false],
+            [maklunOut, true],
+        ]) {
+            for (const row of list) {
+                const count = counts.get(Number(row.order_id));
+                row.maklun_file_count = fileCounts ? Number(count?.file_count || 0) : null;
+                row.maklun_pending_file_count =
+                    outgoing && fileCounts ? Number(count?.pending_count || 0) : 0;
+                row.maklun_can_upload = outgoing;
+            }
+        }
         this.process(maklunIn, names, prices);
         this.process(maklunOut, names, prices);
         return {

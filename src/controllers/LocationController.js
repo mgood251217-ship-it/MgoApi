@@ -1,3 +1,4 @@
+const LocationRequest = require('../requests/LocationRequest');
 const pool = require('../config/db');
 const asyncHandler = require('../middleware/asyncHandler');
 const { success } = require('../utils/response');
@@ -18,11 +19,7 @@ const index = asyncHandler(async (req, res) => {
     return success(res, locations);
 });
 const setLocation = asyncHandler(async (req, res) => {
-    const data = {
-        store_id: req.user.store_id,
-        latitude: req.body.latitude ?? null,
-        longitude: req.body.longitude ?? null,
-    };
+    const data = LocationRequest.input(req);
     const connection = await pool.getConnection();
     try {
         await connection.beginTransaction();

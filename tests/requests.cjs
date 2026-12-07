@@ -5,6 +5,10 @@ const Report = require('../src/requests/ReportRequest');
 const Meter = require('../src/requests/MeterRequest');
 const Failure = require('../src/requests/FailureRequest');
 const Reason = require('../src/requests/FailureReasonRequest');
+const Stock = require('../src/requests/GlobalStockRequest');
+const Location = require('../src/requests/LocationRequest');
+const Notification = require('../src/requests/NotificationRequest');
+const Help = require('../src/requests/HelpRequest');
 const { dateTime } = require('../src/utils/orderValues');
 
 const invalid = (work, message) => assert.throws(work, { business: true, message });
@@ -77,6 +81,62 @@ for (const name of ['x'.repeat(256), 'salah\u0000cetak'])
         () => Reason.name(name),
         'Nama alasan kegagalan tidak valid atau melebihi 255 karakter.'
     );
+assert.deepEqual(Stock.daily({ date: '2024-02-29', stock_in: '1.2345', stock_out: '0' }), {
+    date: '2024-02-29',
+    mode: 'total',
+    incoming: 12345n,
+    outgoing: 0n,
+});
+invalid(
+    () => Stock.daily({ date: '2026-12-07', stock_in: '-1', stock_out: '0' }),
+    'Stok masuk dan keluar harus berupa angka 0 atau lebih, maksimal 4 angka desimal.'
+);
+invalid(
+    () => Stock.daily({ date: '2025-02-29', stock_in: 0, stock_out: 0 }),
+    'Tanggal atau jenis pembaruan stok tidak valid.'
+);
+assert.equal(Stock.send({ global_stock_id: '1', qty: '0.0001', date: '2026-12-07' }).quantity, 1n);
+invalid(
+    () => Stock.send({ global_stock_id: '1', qty: '0.00001', date: '2026-12-07' }),
+    'Jumlah pengiriman harus berupa angka lebih dari 0, maksimal 4 angka desimal.'
+);
+invalid(
+    () => Stock.month({ query: { month: '2026-13' } }),
+    'Bulan tidak valid. Gunakan format YYYY-MM.'
+);
+assert.deepEqual(Location.input({ user: { store_id: 8 }, body: { latitude: 0 } }), {
+    store_id: 8,
+    latitude: 0,
+    longitude: null,
+});
+assert.deepEqual(Notification.read(8, { store_id: '8', all: '1', through_id: '10' }), {
+    all: true,
+    id: 10,
+});
+assert.deepEqual(Notification.read(8, { store_id: '8', all: 1, id: '10' }), { all: false, id: 10 });
+assert.equal(Notification.beforeId({}), 0);
+invalid(() => Notification.beforeId({ before_id: -1 }), 'Halaman notifikasi tidak valid.');
+assert.throws(() => Notification.read(8, { store_id: '14', id: 10 }), {
+    business: true,
+    status: 403,
+    message: 'Sesi toko berubah. Muat ulang notifikasi.',
+});
+assert.equal(Notification.realtime(8, { expected_store_id: '08' }), false);
+assert.equal(Notification.realtime(8, { expected_store_id: '8' }), true);
+assert.equal(Help.picture(undefined), null);
+assert.equal(Help.picture({ originalname: 'gambar.PNG', size: 100 }), 'png');
+invalid(
+    () => Help.picture({ originalname: 'file.exe', size: 100 }),
+    'Format gambar tidak didukung.'
+);
+invalid(
+    () => Help.picture({ originalname: 'gambar.png', size: 5 * 1024 * 1024 + 1 }),
+    'Ukuran gambar maksimal 5MB.'
+);
+assert.equal(
+    Help.input({ user: { user_id: 1 }, body: { subject: ' gambar ' } }, null).subject,
+    'GAMBAR'
+);
 console.log(
-    'PASS: request pembayaran, nominal/tanggal keuangan, filter laporan/meteran, kegagalan dan alasan legacy.'
+    'PASS: request pembayaran/keuangan, laporan/meteran, kegagalan, stok, lokasi, notifikasi dan bantuan.'
 );

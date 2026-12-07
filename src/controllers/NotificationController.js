@@ -1,16 +1,7 @@
+const NotificationRequest = require('../requests/NotificationRequest');
 const Notification = require('../models/Notification');
 const BusinessError = require('../utils/BusinessError');
 const { updateStoreCache } = require('../utils/cacheHelpers');
-
-const integer = (value, min = 1) => {
-    if (
-        !['string', 'number'].includes(typeof value) ||
-        !/^[+-]?(?:0|[1-9][0-9]*)$/.test(String(value).trim())
-    )
-        return null;
-    const number = Number(value);
-    return Number.isSafeInteger(number) && number >= min ? number : null;
-};
 
 function fail(message, status = 400) {
     const error = new BusinessError(message);
@@ -165,9 +156,7 @@ class NotificationController {
     }
 
     async index(store, query) {
-        if (!integer(store)) fail('Sesi toko tidak valid.', 403);
-        if (integer(query.expected_store_id ?? store) !== Number(store))
-            fail('Sesi toko berubah. Muat ulang notifikasi.', 403);
+        NotificationRequest.store(store, query.expected_store_id ?? store);
         if (!(await this.model.isAvailable()))
             return {
                 available: false,
@@ -176,8 +165,7 @@ class NotificationController {
                 latest_id: 0,
                 next_cursor: null,
             };
-        const before = integer(query.before_id ?? 0, 0);
-        if (before === null) fail('Halaman notifikasi tidak valid.');
+        const before = NotificationRequest.beforeId(query);
         const rows = await this.model.listing(store, before, 30),
             more = rows.length > 30;
         const page = rows.slice(0, 30),
@@ -191,12 +179,7 @@ class NotificationController {
     }
 
     async read(store, body) {
-        if (!integer(store)) fail('Sesi toko tidak valid.', 403);
-        if (integer(body.store_id) !== Number(store))
-            fail('Sesi toko berubah. Muat ulang notifikasi.', 403);
-        const all = body.all === '1',
-            id = integer(body[all ? 'through_id' : 'id']);
-        if (!id) fail('Pilih notifikasi yang akan dibaca.');
+        const { all, id } = NotificationRequest.read(store, body);
         if (!(await this.model.isAvailable())) fail('Notifikasi belum tersedia.', 409);
         if (!(await this.model.markRead(store, id, all)))
             fail('Notifikasi tidak tersedia untuk toko ini.', 404);

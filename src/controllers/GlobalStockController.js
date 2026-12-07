@@ -1,9 +1,9 @@
+const GlobalStockRequest = require('../requests/GlobalStockRequest');
 const pool = require('../config/db');
 const Stock = require('../models/GlobalStock');
 const Report = require('./GlobalStockReportController');
 const N = require('../utils/globalStockNumbers');
 const BusinessError = require('../utils/BusinessError');
-const { dateTime } = require('../utils/orderValues');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 
 function fail(message, status = 400) {
@@ -12,37 +12,10 @@ function fail(message, status = 400) {
     throw error;
 }
 
-function positive(value) {
-    return ['string', 'number'].includes(typeof value) &&
-        /^\+?[1-9]\d*$/.test(String(value).trim()) &&
-        Number.isSafeInteger(Number(value))
-        ? Number(value)
-        : 0;
-}
-
-function month(req) {
-    const value = req.query.month ?? dateTime().slice(0, 7);
-    if (
-        typeof value !== 'string' ||
-        !/^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
-        Number(value.slice(0, 4)) < 1000
-    )
-        fail('Bulan tidak valid. Gunakan format YYYY-MM.');
-    return value;
-}
-
-function validDate(value) {
-    return (
-        typeof value === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-        Number(value.slice(0, 4)) >= 1000 &&
-        !Number.isNaN(Date.parse(value + 'T00:00:00Z')) &&
-        new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value
-    );
-}
-
 async function requireStock(ctx, id, store = ctx.store) {
-    const stock = positive(id) ? await ctx.model.getGlobalStocksByStoreId(Number(id), store) : null;
+    const stock = GlobalStockRequest.positive(id)
+        ? await ctx.model.getGlobalStocksByStoreId(Number(id), store)
+        : null;
     if (!stock) fail('Barang tidak ditemukan di cabang ini.', 404);
     return stock;
 }
@@ -137,27 +110,30 @@ const getOtherStoresStocks = endpoint(async (req, ctx) => ({
     data: await ctx.model.getOtherStoresStocks(ctx.store),
 }));
 const getDeliveries = endpoint(async (req, ctx) => ({
-    data: ctx.report.numeric(await ctx.model.getDeliveries(ctx.store, month(req) + '%'), ['qty']),
+    data: ctx.report.numeric(
+        await ctx.model.getDeliveries(ctx.store, GlobalStockRequest.month(req) + '%'),
+        ['qty']
+    ),
 }));
 const getCategories = endpoint(async (req, ctx) => ({
     data: await ctx.model.getCategories(ctx.store),
 }));
 const getStockByStoreId = endpoint(async (req, ctx) => {
-    const target = positive(req.query.store_id);
+    const target = GlobalStockRequest.positive(req.query.store_id);
     if (!target) fail('Cabang tujuan tidak ditemukan.', 404);
     return {
         data: await ctx.model.getStockByStoreId(target),
     };
 });
 const getGroupedStocks = endpoint(async (req, ctx) => {
-    const data = await ctx.report.getData(ctx.store, month(req));
+    const data = await ctx.report.getData(ctx.store, GlobalStockRequest.month(req));
     delete data.stock_rows;
     return {
         data,
     };
 });
 const index = endpoint(async (req, ctx) => {
-    const selected = month(req),
+    const selected = GlobalStockRequest.month(req),
         data = await ctx.report.getData(ctx.store, selected);
     delete data.stock_rows;
     return {
@@ -199,14 +175,9 @@ async function recalculate(model, id, store, month) {
 
 const updateDailyStock = endpoint(async (req, ctx) => {
     const body = req.body,
-        date = body.date ?? '',
-        mode = body.stock_mode ?? 'total';
-    let incoming = N.units(body.stock_in ?? '', true),
-        outgoing = N.units(body.stock_out ?? '', true);
-    if (incoming === null || outgoing === null || incoming < 0n || outgoing < 0n)
-        fail('Stok masuk dan keluar harus berupa angka 0 atau lebih, maksimal 4 angka desimal.');
-    if (!validDate(date) || !['manual', 'total'].includes(mode))
-        fail('Tanggal atau jenis pembaruan stok tidak valid.');
+        input = GlobalStockRequest.daily(body);
+    const { date, mode } = input;
+    let { incoming, outgoing } = input;
     const id = Number((await requireStock(ctx, body.global_stock_id)).id);
     await ctx.begin();
     if (
@@ -242,18 +213,10 @@ const updateDailyStock = endpoint(async (req, ctx) => {
 }, true);
 const sendStock = endpoint(async (req, ctx) => {
     ctx.failureMessage = 'Pengiriman gagal. Seluruh perubahan dibatalkan. Silakan coba lagi.';
-    const body = req.body,
-        id = positive(body.global_stock_id),
-        destinationInput = body.to_global_stock_id ?? null,
-        automatic = body.stock_destination_mode === 'global',
-        quantity = N.units(body.qty, true),
-        date = body.date ?? '';
-    if (quantity === null || quantity <= 0n)
-        fail('Jumlah pengiriman harus berupa angka lebih dari 0, maksimal 4 angka desimal.');
-    if (!validDate(date)) fail('Tanggal pengiriman tidak valid. Gunakan format YYYY-MM-DD.');
-    if (!id) fail('Pilih barang pengirim yang valid.');
+    const body = req.body;
+    const { id, destinationInput, automatic, quantity, date } = GlobalStockRequest.send(body);
     const source = await requireStock(ctx, id),
-        target = positive(body.to_store_id);
+        target = GlobalStockRequest.positive(body.to_store_id);
     if (!target || !(await ctx.model.getStore(target))) fail('Cabang tujuan tidak ditemukan.', 404);
     if (target === ctx.store) fail('Cabang tujuan harus berbeda dari cabang pengirim.');
     if (!automatic && !Number(source.global_stock_master_id)) {

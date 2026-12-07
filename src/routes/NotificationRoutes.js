@@ -1,3 +1,4 @@
+const NotificationRequest = require('../requests/NotificationRequest');
 const multer = require('multer');
 const pool = require('../config/db');
 const Schema = require('../models/Schema');
@@ -9,7 +10,7 @@ const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const upload = multer();
 const realtime = asyncHandler(async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    if (String(req.query.expected_store_id) !== String(req.user.store_id)) {
+    if (!NotificationRequest.realtime(req.user.store_id, req.query)) {
         return res.status(403).json({
             success: false,
             message: 'Sesi toko berubah. Muat ulang notifikasi.',

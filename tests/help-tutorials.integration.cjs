@@ -253,7 +253,10 @@ async function freePort() {
                 : 'http://127.0.0.1:' + phpPort + '/help-tutorials.php?handler=create',
             {
                 method: 'POST',
-                headers: target === 'node' ? { Cookie: credentials.header } : {},
+                headers:
+                    target === 'node'
+                        ? { Cookie: credentials.header, Origin: 'http://localhost:5173' }
+                        : {},
                 body: form,
             }
         );

@@ -1,3 +1,4 @@
+const HelpRequest = require('../requests/HelpRequest');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -5,12 +6,6 @@ const env = require('../config/env');
 const Model = require('../models/Help');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const asyncHandler = require('../middleware/asyncHandler');
-const BusinessError = require('../utils/BusinessError');
-
-const upper = (value) =>
-    String(value ?? '')
-        .trim()
-        .replace(/[a-z]/g, (ch) => ch.toUpperCase());
 
 function respond(req, res, success, message, data = []) {
     try {
@@ -35,11 +30,8 @@ const index = asyncHandler(async (req, res) => {
 });
 
 async function upload(file) {
-    if (!file || !file.originalname) return null;
-    const ext = path.extname(file.originalname).slice(1).toLowerCase();
-    if (!['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext))
-        throw new BusinessError('Format gambar tidak didukung.');
-    if (file.size > 5 * 1024 * 1024) throw new BusinessError('Ukuran gambar maksimal 5MB.');
+    const ext = HelpRequest.picture(file);
+    if (ext === null) return null;
     const filename =
             'help_' +
             crypto.randomBytes(7).toString('hex').slice(0, 13) +
@@ -67,13 +59,7 @@ const create = asyncHandler(async (req, res) => {
     try {
         picture = await upload(req.file);
         uploading = false;
-        const data = {
-            user_id: req.user.user_id,
-            status: 'TERKIRIM',
-            picture: picture?.filename || '',
-        };
-        for (const key of ['category', 'subject', 'detail', 'datetime'])
-            data[key] = upper(req.body[key]);
+        const data = HelpRequest.input(req, picture);
         await Model.createHelp(data);
         saved = true;
         return respond(req, res, true, 'Berhasil mengirim pengajuan');

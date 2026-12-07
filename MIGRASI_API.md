@@ -597,3 +597,12 @@ Klien native dapat mengirim Bearer tanpa Origin; autentikasi JWT/sesi server tet
 Deploy/restart MgoApi. Periksa ALLOWED_ORIGINS pada environment hosting berisi origin frontend yang sebenarnya (scheme/host/port, tanpa wildcard/slash penutup). Tidak ada tabel, SQL, token CSRF baru di frontend, atau pembaruan aplikasi yang diperlukan untuk alur MgoApp saat ini. SameSite cookie tidak diubah karena kompatibilitas desktop/mobile.
 
 Validasi: `npm run test:csrf` memeriksa origin palsu/null, subdomain peniru, Referer palsu/malformed, cookie tanpa asal, spoof header desktop, penolakan sebelum parsing JSON, metode mutasi, serta jalur Tauri/Referer/Bearer. `npm run test:auth` memverifikasi percobaan CSRF logout tidak mencabut sesi korban, login dari origin asing ditolak, cookie Tauri dan logout Bearer tanpa Origin tetap berfungsi. Pengujian memakai server/database sementara, bukan production.
+
+
+## Pembaruan dependensi keamanan
+
+Express tetap pada major 4, diperbarui ke 4.22.3; lockfile memakai body-parser 1.20.9, proxy-addr 2.0.8 dan qs 6.16.2. Sharp diperbarui ke 0.35.6. Nodemon development dipatok ke 3.1.11 untuk menghindari rantai minimatch rentan pada versi lebih baru; tidak memakai audit fix --force atau override lintas major. Audit production dan seluruh dependensi menunjukkan 0 temuan pada saat pemeriksaan.
+
+Runtime minimal Node.js 20.9.0 sesuai kebutuhan Sharp; engine package sudah dicatat. Deploy package.json dan package-lock.json bersama perubahan, jalankan npm ci pada platform hosting lalu restart Express. Jangan menyalin node_modules Windows ke hosting Linux. Tidak ada SQL, perubahan response API atau kebutuhan pembaruan MgoApp.
+
+Uji terarah lulus: kompresi JPEG/PNG/GIF, batas dimensi/ukuran dan penolakan gambar rusak, 15 alur autentikasi, perlindungan CSRF, serta 35 perbandingan Users termasuk upload multipart nyata. Pengujian memakai file dan database sementara.

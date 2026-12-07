@@ -24,22 +24,26 @@
     "test:auth": "node tests/auth.integration.cjs",
     "test:notifications": "node tests/notifications.integration.cjs",
     "format": "prettier --write \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\"",
-    "format:check": "prettier --check \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\""
+    "format:check": "prettier --check \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\"",
+    "test:images": "node tests/images.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
+    "express": "^4.22.3",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
     "mysql2": "^3.26.0",
-    "sharp": "^0.33.4"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4",
+    "nodemon": "3.1.11",
     "prettier": "3.7.4"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   }
 }

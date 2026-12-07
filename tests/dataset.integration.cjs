@@ -152,6 +152,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),

@@ -123,6 +123,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?action=' + action, {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -308,13 +309,18 @@ async function freePort() {
   form.set('user_id', '2');
   const posted = await fetch(base + '/api/?action=theme', {
     method: 'POST',
-    headers: { Cookie: credentials.header, Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Cookie: credentials.header,
+      Connection: 'close',
+    },
     body: form,
   });
   assert((await posted.json()).success);
   const encoded = await fetch(base + '/api/?action=theme', {
     method: 'POST',
     headers: {
+      Origin: 'http://localhost:5173',
       Cookie: credentials.header,
       Connection: 'close',
       'Content-Type': 'application/x-www-form-urlencoded',

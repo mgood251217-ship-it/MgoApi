@@ -138,6 +138,7 @@ let daemon, admin, pool, server;
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...(cookie ? { Cookie: cookie } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -311,6 +312,7 @@ let daemon, admin, pool, server;
   const denied = await fetch(base + '/api/?action=create_product', {
     method: 'POST',
     headers: {
+      Origin: 'http://localhost:5173',
       Authorization: 'Bearer ' + userToken,
       'Content-Type': 'application/json',
       Connection: 'close',
@@ -320,7 +322,11 @@ let daemon, admin, pool, server;
   assert.equal(denied.status, 403);
   const adminToken = signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
   const alias = await fetch(base + '/api/products?unit_schema=4', {
-    headers: { Authorization: 'Bearer ' + adminToken, Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Authorization: 'Bearer ' + adminToken,
+      Connection: 'close',
+    },
   });
   assert.equal(alias.status, 200);
   const multipart = new FormData();
@@ -328,7 +334,11 @@ let daemon, admin, pool, server;
   multipart.set('quantity', '3.1250');
   const posted = await fetch(base + '/api/?action=update_stock_finishing', {
     method: 'POST',
-    headers: { Cookie: credentials.header, Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Cookie: credentials.header,
+      Connection: 'close',
+    },
     body: multipart,
   });
   assert.equal((await posted.json()).success, true);

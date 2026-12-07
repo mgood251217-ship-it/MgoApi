@@ -132,6 +132,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -671,7 +672,11 @@ async function freePort() {
   form.set('quantity', '1');
   const multipart = await fetch(base + '/api/?action=create_order_item', {
     method: 'POST',
-    headers: { Cookie: credentials.header, Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Cookie: credentials.header,
+      Connection: 'close',
+    },
     body: form,
   });
   assert.equal((await multipart.json()).success, true);

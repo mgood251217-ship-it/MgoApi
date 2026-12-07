@@ -9,6 +9,7 @@ const env = require('./config/env');
 const routes = require('./routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
+const csrfProtection = require('./middleware/csrfProtection');
 
 const app = express();
 app.set('trust proxy', env.trustProxy);
@@ -31,6 +32,7 @@ const corsOptions = {
 
 app.use(helmet());
 app.use(cors(corsOptions));
+app.use('/api', csrfProtection);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));

@@ -130,6 +130,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?action=' + action, {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -333,7 +334,10 @@ async function freePort() {
   for (let i = 0; i < 100; i++) {
     try {
       const ready = await fetch(phpBase, {
-        headers: { Connection: 'close' },
+        headers: {
+          Origin: 'http://localhost:5173',
+          Connection: 'close',
+        },
         signal: AbortSignal.timeout(300),
       });
       await ready.text();
@@ -349,7 +353,11 @@ async function freePort() {
     form.set('picture', new Blob([buffer], { type: mime }), filename);
     const response = await fetch(backend === 'node' ? base + '/api/?action=update_user' : phpBase, {
       method: 'POST',
-      headers: { Cookie: credentials.header, Connection: 'close' },
+      headers: {
+        Origin: 'http://localhost:5173',
+        Cookie: credentials.header,
+        Connection: 'close',
+      },
       body: form,
       signal: AbortSignal.timeout(15000),
     });
@@ -431,6 +439,7 @@ async function freePort() {
   const urlencoded = await fetch(base + '/api/?action=update_user', {
     method: 'POST',
     headers: {
+      Origin: 'http://localhost:5173',
       Cookie: credentials.header,
       Connection: 'close',
       'Content-Type': 'application/x-www-form-urlencoded',

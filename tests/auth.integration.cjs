@@ -104,6 +104,7 @@ async function freePort() {
     const res = await fetch(base + '/api/?action=' + action, {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         'X-Client-Type': 'desktop-app',
         ...auth,
@@ -174,9 +175,53 @@ async function freePort() {
   assert.equal(activity[0].store_id, 8);
   assert.equal(activity[0].address, '127.0.0.1');
   checks++;
+  // Form dari situs asing tidak boleh mencabut sesi korban, meskipun cookie valid.
+  for (const headers of [
+    { Origin: 'https://attacker.invalid' },
+    { Origin: 'https://mgood.my.id.attacker.invalid' },
+    { Origin: 'null' },
+    { Origin: 'https://attacker.invalid', Referer: 'http://localhost:5173/orders' },
+    { Origin: 'https://attacker.invalid', 'X-Client-Type': 'desktop-app' },
+    {},
+  ]) {
+    const blocked = await fetch(base + '/api/?action=logout', {
+      method: 'POST',
+      headers: { Cookie: jar, 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+      body: 'x=1',
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal((await blocked.json()).data.code, 'CSRF_ORIGIN_DENIED');
+    assert.equal((await request('session', undefined, bearer)).status, 200);
+  }
+  const blockedLogin = await request(
+    'login',
+    { username: 'admin', password: 'MgoTest123!' },
+    {},
+    { Origin: 'https://attacker.invalid' }
+  );
+  assert.equal(blockedLogin.status, 403);
+  const cookieLogin = await request('login', { username: 'admin', password: 'MgoTest123!' });
+  const cookieJar = cookieLogin.cookies.map((value) => value.split(';')[0]).join('; ');
+  const cookieLogout = await fetch(base + '/api/?action=logout', {
+    method: 'POST',
+    headers: {
+      Cookie: cookieJar,
+      Origin: 'http://tauri.localhost',
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  assert.equal(cookieLogout.status, 200);
+  assert.equal((await cookieLogout.json()).success, true);
+  checks++;
   const secondLogin = await request('login', { username: 'admin', password: 'MgoTest123!' });
   assert.equal(secondLogin.body.success, true);
-  const logout = await request('logout', {}, bearer);
+  const nativeLogout = await fetch(base + '/api/?action=logout', {
+    method: 'POST',
+    headers: { ...bearer, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const logout = { body: await nativeLogout.json(), cookies: nativeLogout.headers.getSetCookie() };
   assert.equal(logout.body.success, true);
   assert.equal((await request('session', undefined, bearer)).status, 401);
   assert.equal((await request('session', undefined, { Cookie: jar })).status, 401);

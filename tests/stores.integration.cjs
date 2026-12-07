@@ -128,6 +128,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?action=' + action, {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -234,13 +235,18 @@ async function freePort() {
   multipart.set('type', 'DTF');
   const formResponse = await fetch(base + '/api/?action=create_machine', {
     method: 'POST',
-    headers: { Cookie: credentials.header, Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Cookie: credentials.header,
+      Connection: 'close',
+    },
     body: multipart,
   });
   assert((await formResponse.json()).success);
   const encoded = await fetch(base + '/api/?action=update_machine', {
     method: 'POST',
     headers: {
+      Origin: 'http://localhost:5173',
       Cookie: credentials.header,
       Connection: 'close',
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -260,7 +266,10 @@ async function freePort() {
   for (let i = 0; i < 100; i++) {
     try {
       const ready = await fetch(phpBase, {
-        headers: { Connection: 'close' },
+        headers: {
+          Origin: 'http://localhost:5173',
+          Connection: 'close',
+        },
         signal: AbortSignal.timeout(300),
       });
       await ready.text();
@@ -313,7 +322,13 @@ async function freePort() {
         base + '/api/?' + new URLSearchParams({ action: 'store_logo', ...query }),
         phpBase + '/?' + new URLSearchParams(query),
       ].map((url) =>
-        fetch(url, { headers: { Connection: 'close' }, signal: AbortSignal.timeout(10000) })
+        fetch(url, {
+          headers: {
+            Origin: 'http://localhost:5173',
+            Connection: 'close',
+          },
+          signal: AbortSignal.timeout(10000),
+        })
       )
     );
     const [actual, expected] = responses;
@@ -330,7 +345,10 @@ async function freePort() {
     checks++;
   }
   const directoryLogo = await fetch(base + '/api/?action=store_logo&path=store', {
-    headers: { Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Connection: 'close',
+    },
   });
   assert.equal(directoryLogo.status, 404);
   const secretDirectory = path.join(directory, 'outside');
@@ -338,7 +356,10 @@ async function freePort() {
   await fs.writeFile(path.join(secretDirectory, 'private.png'), oldImage);
   await fs.symlink(secretDirectory, path.join(upload, 'image/escape'), 'junction');
   const escaped = await fetch(base + '/api/?action=store_logo&path=escape/private.png', {
-    headers: { Connection: 'close' },
+    headers: {
+      Origin: 'http://localhost:5173',
+      Connection: 'close',
+    },
   });
   assert.equal(escaped.status, 404);
   for (const action of Object.keys(require('../src/routes/StoreRoutes')))

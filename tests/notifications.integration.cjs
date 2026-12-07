@@ -109,6 +109,7 @@ async function freePort() {
       {
         method: body ? 'POST' : 'GET',
         headers: {
+          Origin: 'http://localhost:5173',
           Connection: 'close',
           ...headers,
           ...(body ? { 'Content-Type': 'application/json' } : {}),

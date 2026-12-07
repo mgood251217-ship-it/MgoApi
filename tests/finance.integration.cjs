@@ -162,6 +162,7 @@ async function freePort() {
     const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
       method: body ? 'POST' : 'GET',
       headers: {
+        Origin: 'http://localhost:5173',
         Connection: 'close',
         ...auth,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -372,7 +373,10 @@ async function freePort() {
   for (let i = 0; i < 100; i++) {
     try {
       const ready = await fetch(phpBase, {
-        headers: { Connection: 'close' },
+        headers: {
+          Origin: 'http://localhost:5173',
+          Connection: 'close',
+        },
         signal: AbortSignal.timeout(300),
       });
       await ready.text();
@@ -407,7 +411,11 @@ async function freePort() {
           };
     const response = await fetch(url, {
       method: 'POST',
-      headers: { ...auth, Connection: 'close' },
+      headers: {
+        Origin: 'http://localhost:5173',
+        ...auth,
+        Connection: 'close',
+      },
       body: form,
       signal: AbortSignal.timeout(15000),
     });

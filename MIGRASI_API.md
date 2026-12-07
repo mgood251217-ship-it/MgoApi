@@ -586,3 +586,14 @@ Fallback autentikasi cookie identitas PHP serta PHPSESSID dilepas dari middlewar
 Deploy/restart MgoApi saja; tidak ada SQL atau perubahan MgoApp. Pengguna yang sudah memiliki JWT sesi aktif tetap berjalan, sedangkan sesi yang hanya memakai cookie legacy/JWT tanpa sid harus login ulang. Logout mencabut sesi pemanggil tanpa mematikan sesi lain. Tidak menambahkan jalur bypass pada environment pengujian; fixture regresi memakai JWT dan record sesi server seperti aplikasi nyata.
 
 Uji terarah Auth lulus: login/session lewat Bearer dan cookie JWT, cookie legacy tanpa JWT ditolak, JWT tanpa sid ditolak, replay setelah logout ditolak, sesi lain tetap aktif, sesi database kedaluwarsa ditolak, serta tiket Center dan rate limiter tetap berjalan. Pengujian memakai MariaDB sementara, bukan database production.
+
+
+## Proteksi CSRF pada mutasi API
+
+Middleware CSRF memeriksa POST/PUT/PATCH/DELETE pada `/api` sebelum parsing body. Origin wajib cocok persis dengan `ALLOWED_ORIGINS`; Origin asing atau `null` ditolak dengan HTTP 403 dan kode `CSRF_ORIGIN_DENIED`, termasuk pada login dan meskipun ada header X-Client-Type. Jika Origin tidak ada, autentikasi cookie memerlukan Referer dari origin yang diizinkan. Cookie tanpa kedua penanda tersebut ditolak. Request browser dengan Sec-Fetch-Site selain none tanpa asal terverifikasi juga ditolak.
+
+Klien native dapat mengirim Bearer tanpa Origin; autentikasi JWT/sesi server tetap wajib pada endpoint terlindungi. Login native tanpa cookie dan tanpa metadata browser tetap tersedia. Origin Tauri/dev yang diizinkan berjalan seperti sebelumnya. GET/HEAD/OPTIONS tidak diubah, termasuk preflight CORS dan pemeriksaan update sebelum login.
+
+Deploy/restart MgoApi. Periksa ALLOWED_ORIGINS pada environment hosting berisi origin frontend yang sebenarnya (scheme/host/port, tanpa wildcard/slash penutup). Tidak ada tabel, SQL, token CSRF baru di frontend, atau pembaruan aplikasi yang diperlukan untuk alur MgoApp saat ini. SameSite cookie tidak diubah karena kompatibilitas desktop/mobile.
+
+Validasi: `npm run test:csrf` memeriksa origin palsu/null, subdomain peniru, Referer palsu/malformed, cookie tanpa asal, spoof header desktop, penolakan sebelum parsing JSON, metode mutasi, serta jalur Tauri/Referer/Bearer. `npm run test:auth` memverifikasi percobaan CSRF logout tidak mencabut sesi korban, login dari origin asing ditolak, cookie Tauri dan logout Bearer tanpa Origin tetap berfungsi. Pengujian memakai server/database sementara, bukan production.

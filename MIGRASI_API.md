@@ -1,5 +1,30 @@
 # Daftar Tugas Migrasi Seluruh API PHP ke Express
 
+## Daftar perapihan validasi ke requests
+
+Kerjakan satu modul setiap tahap. Folder `src/requests` menyimpan normalisasi dan validasi input; controller menangani proses bisnis, model menangani database. Autentikasi, izin, rate limit dan pembatasan body tetap di middleware. Pertahankan action, pesan, status HTTP, tipe data, perhitungan, cache dan perilaku aplikasi yang sudah berjalan. Endpoint baca hanya perlu request jika mempunyai input yang perlu divalidasi; jangan membuat file kosong untuk setiap action.
+
+| Selesai | Urutan | Modul dan cakupan |
+|---|---|---|
+| [x] | 1 | Auth: normalisasi login, validasi reCAPTCHA dan format tiket Center. `LoginRequest` dan `DesktopLoginRequest`; tes request serta 15 alur autentikasi lulus. |
+| [ ] | 2 | User: input update profil, pengaturan dan foto. |
+| [ ] | 3 | Store dan Setting: parameter toko, logo dan pengaturan. |
+| [ ] | 4 | Product: pencarian/filter, kategori, produk, finishing dan stok. |
+| [ ] | 5 | Pendukung Product: varian, harga bertingkat, paket, konversi laser, bundle, pengaturan dan migrasi finishing. |
+| [ ] | 6 | Order dan OrderItem: tambah/ubah item, ukuran, jumlah, finishing, diskon, proses, project dan maklun; rumus harga tetap pada proses bisnis. |
+| [ ] | 7 | Payment: input pembayaran, nominal dan metode. |
+| [ ] | 8 | Finance: filter interval, pengeluaran dan bukti transfer; perhitungan refreshFinance tetap dipertahankan. |
+| [ ] | 9 | Report dan MaklunReport: filter toko, tanggal, order dan maklun. |
+| [ ] | 10 | Meter: filter laporan; perhitungan meteran tetap pada proses bisnis. |
+| [ ] | 11 | Failure dan FailureReason: input kegagalan, alasan, jumlah dan varian. |
+| [ ] | 12 | GlobalStock dan GlobalStockReport: input stok masuk/keluar, pengiriman serta filter laporan. |
+| [ ] | 13 | Location: parameter pemilihan lokasi. |
+| [ ] | 14 | Notification: parameter daftar, target dan status baca. |
+| [ ] | 15 | Help dan Tutorial: input bantuan, file dan parameter tutorial. |
+| [ ] | 16 | Dataset: parameter pemeriksaan/pembaruan cache. |
+
+Setelah setiap tahap: jalankan tes terarah yang sesuai, cek format kode, lalu perbarui status di sini. Checklist ini khusus pemindahan validasi, terpisah dari status migrasi PHP ke Express di bawah.
+
 Status keamanan autentikasi terbaru: Express hanya menerima JWT dengan `sid` yang masih aktif pada `mgo_auth_sessions`, melalui Bearer atau cookie `mgo_api_token`. Cookie identitas legacy/PHPSESSID saja dan JWT tanpa `sid` ditolak. Keterangan penerimaan cookie/sesi PHP pada hasil migrasi lama di bawah merupakan riwayat sebelum pengamanan ini.
 
 
@@ -635,3 +660,5 @@ Endpoint login dan desktop_login membatasi IP sebelum membaca body; batas akun t
 Login menerima JSON, form URLencoded dan multipart tanpa file. Maksimal 8 field, nama field 100 byte dan nilai field 8 KiB; JSON/form dibatasi 64 KiB, begitu pula Content-Length jika tersedia. Multipart tanpa Content-Length tetap dibatasi jumlah field/part dan ukuran setiap field. File, nilai bersarang dan field ganda ditolak. Pembatasan khusus login ini tidak mengubah parsing endpoint order/upload lain.
 
 Deploy/restart Express; tidak ada SQL, environment baru atau pembaruan MgoApp yang diperlukan. Validasi: test:auth-requests memeriksa format login/handoff, batas ukuran/jumlah, penolakan file, request chunked, format rusak dan pembatasan IP sebelum parser. test:auth memeriksa 15 alur autentikasi pada database sementara.
+
+Validasi input Auth dipisahkan ke `src/requests/LoginRequest.js` dan `DesktopLoginRequest.js`. LoginRequest menormalkan input dan memeriksa reCAPTCHA; DesktopLoginRequest memeriksa format tiket Center. Controller tetap menangani autentikasi database dan sesi, sedangkan pembatasan body/IP tetap di middleware. Pesan dan status respons dipertahankan, termasuk HTTP 200 untuk kegagalan reCAPTCHA pada kontrak login lama. Tidak ada perubahan route atau frontend.

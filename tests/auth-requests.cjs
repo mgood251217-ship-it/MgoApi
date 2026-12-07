@@ -141,8 +141,59 @@ const express = require('express');
         );
         const now = Math.floor(Date.now() / 1000);
         assert(limiter.consumeIp('127.0.0.1', now + 301) === 0);
+        const LoginRequest = require('../src/requests/LoginRequest');
+        const DesktopLoginRequest = require('../src/requests/DesktopLoginRequest');
+        const web = {
+            body: { username: ' ADMIN ', password: ' secret ' },
+            hostname: 'web.example.test',
+            ip: '192.0.2.1',
+            get: () => undefined,
+        };
+        assert.deepEqual(LoginRequest.input(web), {
+            username: 'admin',
+            password: ' secret ',
+            client: undefined,
+            app: false,
+        });
+        await LoginRequest.validate({ ...web, get: () => 'desktop-app' });
+        await LoginRequest.validate({ ...web, get: () => 'mobile-app' });
+        await assert.rejects(LoginRequest.validate(web), {
+            message: 'reCAPTCHA tidak valid!',
+            status: 200,
+        });
+        web.body['g-recaptcha-response'] = 'test-token';
+        const originalFetch = global.fetch;
+        try {
+            global.fetch = async () => ({
+                json: async () => ({ success: true, score: 0.9, action: 'login' }),
+            });
+            await LoginRequest.validate(web);
+            global.fetch = async () => ({
+                json: async () => ({ success: true, score: 0.1, action: 'login' }),
+            });
+            await assert.rejects(LoginRequest.validate(web), {
+                message: 'Aktivitas mencurigakan terdeteksi!',
+                status: 200,
+            });
+            global.fetch = async () => {
+                throw Error('Network test');
+            };
+            await assert.rejects(LoginRequest.validate(web), {
+                message: 'Gagal memverifikasi reCAPTCHA. Coba lagi.',
+                status: 200,
+            });
+        } finally {
+            global.fetch = originalFetch;
+        }
+        const ticket = 'a'.repeat(64);
+        assert.equal(DesktopLoginRequest.validate({ body: { ticket } }), ticket);
+        for (const ticket of [undefined, [], 'invalid'])
+            assert.throws(() => DesktopLoginRequest.validate({ body: { ticket } }), {
+                message: 'Tautan MGO tidak valid. Klik Kelola kembali dari Center.',
+                business: true,
+            });
         console.log(
-            'PASS: login/handoff JSON, form dan multipart; batas field/part/file/ukuran, chunked, nested object, IP sebelum parser, Retry-After dan endpoint lain.'
+            'PASS: batas parsing login/handoff, IP sebelum parser, endpoint lain; Request normalisasi, reCAPTCHA web/native dan validasi tiket.'
         );
     } finally {
         server.close();

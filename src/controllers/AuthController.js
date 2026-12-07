@@ -4,6 +4,8 @@ const path = require('path');
 const db = require('../config/db');
 const env = require('../config/env');
 const model = require('../models/Auth');
+const LoginRequest = require('../requests/LoginRequest');
+const DesktopLoginRequest = require('../requests/DesktopLoginRequest');
 const LoginActivity = require('../models/LoginActivity');
 const limiter = require('../utils/loginRateLimiter');
 const cookies = require('../utils/authCookies');
@@ -136,38 +138,10 @@ function payload(person, store, token) {
 }
 
 const login = endpoint(async (req, res) => {
-    const username =
-            typeof req.body.username === 'string' ? req.body.username.trim().toLowerCase() : '',
-        password = typeof req.body.password === 'string' ? req.body.password : '';
+    const { username, password, client, app } = LoginRequest.input(req);
     if (limited(req, res, username)) return;
     configuration();
-    const client = req.get('X-Client-Type'),
-        app = ['desktop-app', 'mobile-app'].includes(client),
-        local =
-            env.localHosts.includes(req.hostname) && ['127.0.0.1', '::1'].includes(address(req));
-    if (!app && !local) {
-        const token = req.body['g-recaptcha-response'];
-        if (!token) return reply(req, res, false, 'reCAPTCHA tidak valid!');
-        let valid;
-        try {
-            const body = new URLSearchParams({ secret: env.recaptcha.secret, response: token });
-            const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
-                method: 'POST',
-                body,
-                signal: AbortSignal.timeout(5000),
-            });
-            valid = await response.json();
-        } catch {
-            return reply(req, res, false, 'Gagal memverifikasi reCAPTCHA. Coba lagi.');
-        }
-        if (
-            !valid?.success ||
-            typeof valid.score !== 'number' ||
-            valid.score < 0.5 ||
-            valid.action !== 'login'
-        )
-            return reply(req, res, false, 'Aktivitas mencurigakan terdeteksi!');
-    }
+    await LoginRequest.validate(req);
     const auth = await model.credentials(username);
     if (!auth || !(await comparePassword(password, auth.password)))
         return reply(req, res, false, 'Username atau password salah!');
@@ -222,8 +196,7 @@ const desktopLogin = endpoint(async (req, res) => {
     )
         return;
     configuration();
-    if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket))
-        throw new BusinessError('Tautan MGO tidak valid. Klik Kelola kembali dari Center.');
+    DesktopLoginRequest.validate(req);
     const entry = await model.consumeTicket(ticket);
     if (!entry)
         throw new BusinessError(

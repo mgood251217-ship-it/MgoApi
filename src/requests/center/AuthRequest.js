@@ -15,26 +15,45 @@ async function validate(req) {
         ['127.0.0.1', '::1'].includes(limiter.address(req));
     if (local) return;
     const token = req.body['g-recaptcha-response'];
-    if (!env.recaptcha.secret || typeof token !== 'string' || !token)
-        throw new BusinessError('Login tidak berhasil. Periksa data dan coba lagi.');
+    if (!env.centerRecaptchaSecret)
+        throw new BusinessError(
+            'Konfigurasi reCAPTCHA Center belum lengkap. Hubungi administrator.'
+        );
+    if (typeof token !== 'string' || !token)
+        throw new BusinessError(
+            'Verifikasi reCAPTCHA belum tersedia. Muat ulang halaman lalu coba lagi.'
+        );
     let result;
     try {
         const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
             method: 'POST',
-            body: new URLSearchParams({ secret: env.recaptcha.secret, response: token }),
+            body: new URLSearchParams({ secret: env.centerRecaptchaSecret, response: token }),
             signal: AbortSignal.timeout(5000),
         });
         result = await response.json();
     } catch {
-        throw new BusinessError('Login tidak berhasil. Periksa data dan coba lagi.');
+        throw new BusinessError('Verifikasi reCAPTCHA tidak dapat dihubungi. Coba lagi.');
+    }
+    if (!result?.success) {
+        if (
+            Array.isArray(result?.['error-codes']) &&
+            result['error-codes'].includes('invalid-input-secret')
+        )
+            throw new BusinessError(
+                'Konfigurasi reCAPTCHA Center tidak valid. Hubungi administrator.'
+            );
+        throw new BusinessError('Verifikasi reCAPTCHA gagal. Muat ulang halaman lalu coba lagi.');
     }
     if (
-        !result?.success ||
-        typeof result.score !== 'number' ||
-        result.score < 0.5 ||
-        result.action !== 'login' ||
-        String(result.hostname).toLowerCase() !== new URL(env.centerOrigin).hostname.toLowerCase()
+        typeof result.hostname !== 'string' ||
+        result.hostname.toLowerCase() !== new URL(env.centerOrigin).hostname.toLowerCase()
     )
-        throw new BusinessError('Login tidak berhasil. Periksa data dan coba lagi.');
+        throw new BusinessError(
+            'Verifikasi domain Center gagal. Periksa CENTER_ORIGIN pada Express.'
+        );
+    if (typeof result.score !== 'number' || result.score < 0.5 || result.action !== 'login')
+        throw new BusinessError(
+            'Verifikasi keamanan belum berhasil. Muat ulang halaman lalu coba lagi.'
+        );
 }
 module.exports = { input, validate };

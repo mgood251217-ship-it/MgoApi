@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const net = require('net');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('../config/db');
@@ -50,13 +49,12 @@ function configuration() {
     if (!env.jwt.secret || !env.encryptionKey) throw Error('JWT_SECRET/ENCRYPTION_KEY missing');
 }
 
-function address(req) {
-    const value = String(req.ip || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    return net.isIP(value) ? value : 'UNKNOWN';
-}
+const address = limiter.address;
 
 function limited(req, res, username, handoff = false) {
-    const retry = limiter.consume(username, address(req));
+    const retry = req.authIpRateLimited
+        ? limiter.consumeAccount(username)
+        : limiter.consume(username, address(req));
     if (!retry) return false;
     res.set('Retry-After', String(retry));
     reply(

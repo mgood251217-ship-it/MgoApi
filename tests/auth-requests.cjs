@@ -1,0 +1,154 @@
+process.env.NODE_ENV = 'production';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const express = require('express');
+
+(async () => {
+    process.env.AUTH_STATE_PATH = await fs.mkdtemp(path.join(os.tmpdir(), 'mgo-auth-limits-'));
+    const env = require('../src/config/env');
+    const limiter = require('../src/utils/loginRateLimiter');
+    const app = express();
+    let calls = 0;
+    app.use('/api', require('../src/middleware/authRequestBody'));
+    app.use(express.json());
+    app.post('/api/', (req, res) => {
+        calls++;
+        res.json({ success: true, body: req.body, limited: req.authIpRateLimited });
+    });
+    app.use(require('../src/middleware/errorHandler'));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}/api/?action=`;
+    async function request(action, body, headers = {}) {
+        return fetch(base + action, { method: 'POST', headers, body });
+    }
+    try {
+        for (const action of ['login', 'desktop_login']) {
+            const fields =
+                action === 'login'
+                    ? {
+                          username: 'audit',
+                          password: 'test',
+                          'g-recaptcha-response': 'x'.repeat(3000),
+                      }
+                    : { ticket: 'a'.repeat(64) };
+            const multipart = new FormData();
+            for (const [key, value] of Object.entries(fields)) multipart.set(key, value);
+            for (const [body, headers] of [
+                [multipart, {}],
+                [JSON.stringify(fields), { 'Content-Type': 'application/json' }],
+                [new URLSearchParams(fields), {}],
+            ]) {
+                const response = await request(action, body, headers);
+                assert.equal(response.status, 200);
+                const data = await response.json();
+                assert.deepEqual(data.body, fields);
+                assert.equal(data.limited, true);
+            }
+        }
+        const maximum = new FormData();
+        for (let i = 0; i < 8; i++) maximum.append('field' + i, 'value');
+        assert.equal((await request('login', maximum)).status, 200);
+        const cases = [];
+        const many = new FormData();
+        for (let i = 0; i < 9; i++) many.append('field' + i, 'value');
+        cases.push([many, {}, 413]);
+        const large = new FormData();
+        large.append('password', 'x'.repeat(8193));
+        cases.push([large, {}, 413]);
+        const file = new FormData();
+        file.append('picture', new Blob(['test']), 'test.png');
+        cases.push([file, {}, 400]);
+        const duplicate = new FormData();
+        duplicate.append('password', 'a');
+        duplicate.append('password', 'b');
+        cases.push([duplicate, {}, 400]);
+        cases.push([
+            JSON.stringify({ password: 'x'.repeat(8193) }),
+            { 'Content-Type': 'application/json' },
+            413,
+        ]);
+        cases.push([
+            JSON.stringify({ password: 'x'.repeat(70000) }),
+            { 'Content-Type': 'application/json' },
+            413,
+        ]);
+        cases.push([
+            JSON.stringify({ password: { toString: null } }),
+            { 'Content-Type': 'application/json' },
+            400,
+        ]);
+        cases.push(['{invalid', { 'Content-Type': 'application/json' }, 400]);
+        cases.push([
+            new URLSearchParams(
+                Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['f' + i, 'x']))
+            ),
+            {},
+            413,
+        ]);
+        cases.push(['plain text', { 'Content-Type': 'text/plain' }, 415]);
+        const before = calls;
+        for (const [body, headers, status] of cases) {
+            const response = await request('login', body, headers);
+            assert.equal(response.status, status);
+            assert.equal((await response.json()).success, false);
+        }
+        assert.equal(calls, before, 'Request ditolak sebelum controller berjalan');
+        // Tanpa Content-Length pun multipart tetap dibatasi per field/part.
+        const chunked = await new Promise((resolve, reject) => {
+            const req = http.request(
+                base + 'login',
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'multipart/form-data; boundary=audit' },
+                },
+                (res) => {
+                    let body = '';
+                    res.on('data', (chunk) => {
+                        body += chunk;
+                    });
+                    res.on('end', () => resolve({ status: res.statusCode, body }));
+                }
+            );
+            req.on('error', reject);
+            req.write('--audit\r\nContent-Disposition: form-data; name="password"\r\n\r\n');
+            req.write('x'.repeat(10000));
+            req.end('\r\n--audit--\r\n');
+        });
+        assert.equal(chunked.status, 413);
+        assert.equal(calls, before);
+        const filePath = path.join(env.authStatePath, 'login-rate.json');
+        const state = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        const ip = Object.keys(state).find((key) => key.startsWith('ip:'));
+        assert(ip);
+        state[ip].count = 100;
+        await fs.writeFile(filePath, JSON.stringify(state));
+        const limited = await request('login', '{invalid', { 'Content-Type': 'application/json' });
+        assert.equal(limited.status, 429);
+        assert(Number(limited.headers.get('retry-after')) > 0);
+        assert.equal(calls, before, 'IP dibatasi sebelum parser JSON');
+        // Endpoint lain tidak ikut memakai batas login.
+        assert.equal(
+            (
+                await request('update_order', JSON.stringify({ note: 'x'.repeat(10000) }), {
+                    'Content-Type': 'application/json',
+                })
+            ).status,
+            200
+        );
+        const now = Math.floor(Date.now() / 1000);
+        assert(limiter.consumeIp('127.0.0.1', now + 301) === 0);
+        console.log(
+            'PASS: login/handoff JSON, form dan multipart; batas field/part/file/ukuran, chunked, nested object, IP sebelum parser, Retry-After dan endpoint lain.'
+        );
+    } finally {
+        server.close();
+        server.closeAllConnections();
+    }
+})().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

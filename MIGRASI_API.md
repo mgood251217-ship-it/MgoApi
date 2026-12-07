@@ -626,3 +626,12 @@ Controller Order menghapus prefix/pesan Debug dari exception internal, termasuk 
 Deploy/restart Express; tidak ada SQL atau perubahan frontend. Kontrak success/message/data tetap digunakan. Perbandingan dengan PHP lama secara sengaja menormalkan prefix Debug pada validasi preview serta mengabaikan payload path diagnostik lama pada delete_tf.
 
 Validasi lulus: 12 skenario error database/SQL/path buatan, Order/preview, upload User, Finance, JSON/multipart/ukuran, status HTTP dan logging; 122 perbandingan Order; 49 perbandingan Finance; serta kompresi gambar dan pemeriksaan format. Fixture item PHP lama menyimulasikan invalidasi cache yang sekarang dilakukan langsung oleh Express agar perbandingan cache mengikuti perilaku realtime terbaru. Pengujian memakai mock atau database/folder sementara, bukan production.
+
+
+## Pembatasan data login sebelum parsing
+
+Endpoint login dan desktop_login membatasi IP sebelum membaca body; batas akun tetap diperiksa setelah parsing. Batas tetap 100 percobaan per IP dan 10 per akun dalam 5 menit, dengan HTTP 429 serta Retry-After. Percobaan dengan format salah atau data terlalu besar juga dihitung pada batas IP.
+
+Login menerima JSON, form URLencoded dan multipart tanpa file. Maksimal 8 field, nama field 100 byte dan nilai field 8 KiB; JSON/form dibatasi 64 KiB, begitu pula Content-Length jika tersedia. Multipart tanpa Content-Length tetap dibatasi jumlah field/part dan ukuran setiap field. File, nilai bersarang dan field ganda ditolak. Pembatasan khusus login ini tidak mengubah parsing endpoint order/upload lain.
+
+Deploy/restart Express; tidak ada SQL, environment baru atau pembaruan MgoApp yang diperlukan. Validasi: test:auth-requests memeriksa format login/handoff, batas ukuran/jumlah, penolakan file, request chunked, format rusak dan pembatasan IP sebelum parser. test:auth memeriksa 15 alur autentikasi pada database sementara.

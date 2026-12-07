@@ -22,6 +22,7 @@
     "test:dataset": "node tests/dataset.integration.cjs",
     "test:errors": "node tests/errors.cjs",
     "test:csrf": "node tests/csrf.cjs",
+    "test:auth-requests": "node tests/auth-requests.cjs",
     "test:auth": "node tests/auth.integration.cjs",
     "test:notifications": "node tests/notifications.integration.cjs",
     "format": "prettier --write \"server.js\" \"src/**/*.js\" \"tests/**/*.cjs\"",

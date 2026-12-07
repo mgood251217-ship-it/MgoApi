@@ -8,7 +8,7 @@ const req = {
     body: { 'g-recaptcha-response': 'test-token' },
 };
 const fetchOriginal = global.fetch;
-const secretOriginal = env.centerRecaptchaSecret;
+const secretOriginal = env.recaptcha.secret;
 const originOriginal = env.centerOrigin;
 let response = {},
     connectionFailure = false;
@@ -20,9 +20,9 @@ global.fetch = async (url, options) => {
 };
 (async () => {
     env.centerOrigin = 'https://center.mgood.my.id';
-    env.centerRecaptchaSecret = '';
+    env.recaptcha.secret = '';
     await assert.rejects(validate(req), /Konfigurasi reCAPTCHA Center belum lengkap/);
-    env.centerRecaptchaSecret = 'test-center-secret';
+    env.recaptcha.secret = 'test-center-secret';
     await assert.rejects(validate({ ...req, body: {} }), /belum tersedia/);
     response = { success: false, 'error-codes': ['invalid-input-secret'] };
     await assert.rejects(validate(req), /Konfigurasi reCAPTCHA Center tidak valid/);
@@ -51,6 +51,6 @@ global.fetch = async (url, options) => {
     })
     .finally(() => {
         global.fetch = fetchOriginal;
-        env.centerRecaptchaSecret = secretOriginal;
+        env.recaptcha.secret = secretOriginal;
         env.centerOrigin = originOriginal;
     });

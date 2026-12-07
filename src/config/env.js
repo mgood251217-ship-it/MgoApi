@@ -56,14 +56,8 @@ module.exports = {
         prefix: process.env.ABLY_CHANNEL_PREFIX || 'mgo:notifications',
     },
 
-    centerRecaptchaSecret:
-        process.env.CENTER_RECAPTCHA_SECRET_KEY ||
-        process.env.RECAPTCHA_SECRET_KEY ||
-        process.env.RECAPTCHA_SECRET ||
-        '',
-
     recaptcha: {
-        secret: process.env.RECAPTCHA_SECRET || process.env.RECAPTCHA_SECRET_KEY || '',
+        secret: process.env.RECAPTCHA_SECRET_KEY || process.env.RECAPTCHA_SECRET || '',
     },
 
     encryptionKey: process.env.ENCRYPTION_KEY,

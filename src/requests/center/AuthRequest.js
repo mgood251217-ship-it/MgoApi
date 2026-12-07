@@ -15,7 +15,7 @@ async function validate(req) {
         ['127.0.0.1', '::1'].includes(limiter.address(req));
     if (local) return;
     const token = req.body['g-recaptcha-response'];
-    if (!env.centerRecaptchaSecret)
+    if (!env.recaptcha.secret)
         throw new BusinessError(
             'Konfigurasi reCAPTCHA Center belum lengkap. Hubungi administrator.'
         );
@@ -27,7 +27,7 @@ async function validate(req) {
     try {
         const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
             method: 'POST',
-            body: new URLSearchParams({ secret: env.centerRecaptchaSecret, response: token }),
+            body: new URLSearchParams({ secret: env.recaptcha.secret, response: token }),
             signal: AbortSignal.timeout(5000),
         });
         result = await response.json();

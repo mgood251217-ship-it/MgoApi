@@ -6,7 +6,7 @@ Tujuan: Center dan MgoApp memakai satu server API di MgoApi. Tampilan Center tet
 
 | Kelompok | Controller | API Express | Pemanggilan halaman Center |
 |---|---|---|---|
-| 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Implementasi dan pengujian awal selesai | Belum dialihkan |
+| 1 | Auth, AdministratorAccess, Dashboard, LoginActivity, Helpdesk | Selesai | Sudah memakai Express |
 | 2 | User, Store, Order, Payment, Finance | Implementasi dan pengujian awal selesai | Belum dialihkan |
 | 3 | Product, Variant, PackagePrice, LaserConversion, Bundle | Implementasi dan pengujian awal selesai | Belum dialihkan |
 | 4 | GlobalProduct, GlobalFinishing, PriceTier, Promotion, ProductHistory | Implementasi dan pengujian lokal selesai | Belum dialihkan |
@@ -25,9 +25,9 @@ Endpoint kelompok 1 (semua JSON success/message/data):
 - `GET /api/center/login-activity`: hanya ALL; start_date, end_date, store_id, source, page, dengan 50 baris per halaman.
 - `GET /api/center/helpdesk`, `POST /api/center/helpdesk/:id/answer`, `POST /api/center/helpdesk/:id/status`: administrator aktif. Status mengikuti SENT/OPEN/PROCESS/REJECT/ACCEPT/FINISHED. Tiket tidak ditemukan mengembalikan 404.
 
-Sebelum menguji endpoint ini di hosting: jalankan `migrations/center-auth.sql` pada database MGO, set CENTER_ORIGIN ke origin Center yang sebenarnya, deploy dan restart Express. Tabel administrator_permissions yang sudah dipakai PHP tetap digunakan. SQL hanya menambahkan tabel sesi Center; tidak mengubah pengguna/toko atau sesi PHP/MgoApp. Token administrator nantinya disimpan di sesi PHP sisi server, bukan query URL/localStorage. Adapter/pengalihan halaman PHP belum dibuat; jangan menghapus controller PHP yang masih dipanggil production.
+Sebelum menguji endpoint ini di hosting: jalankan `migrations/center-auth.sql` pada database MGO, set CENTER_ORIGIN ke origin Center yang sebenarnya, deploy dan restart Express. Tabel administrator_permissions yang sudah dipakai PHP tetap digunakan. SQL hanya menambahkan tabel sesi Center; tidak mengubah pengguna/toko atau sesi PHP/MgoApp. Token administrator disimpan di sesi PHP sisi server, bukan query URL/localStorage. Kelompok 1 sudah memakai adapter HTTP Express; controller PHP kelompok lain masih digunakan dan belum boleh dihapus.
 
-Validasi `npm run test:center`: 47 pemeriksaan memakai MariaDB sementara, termasuk perbandingan Dashboard, aktivitas login, tiket dan definisi/izin dengan PHP; pemisahan token user/Center, sesi terdaftar, logout, CSRF, batas body, hak ALL, cakupan cabang, izin berubah tanpa login ulang dan pembatalan sesi saat password/akun berubah. `test:auth` 15 alur MgoApp, `test:auth-requests`, `test:csrf`, `test:requests` dan pemeriksaan format juga lulus. Database production tidak diubah. Tahap ini belum menyatakan seluruh Center bermigrasi atau siap dialihkan.
+Validasi `npm run test:center`: 47 pemeriksaan memakai MariaDB sementara, termasuk kontrak Dashboard, aktivitas login, tiket dan definisi/izin melalui adapter PHP; pemisahan token user/Center, sesi terdaftar, logout, CSRF, batas body, hak ALL, cakupan cabang, izin berubah tanpa login ulang dan pembatalan sesi saat password/akun berubah. `test:auth` 15 alur MgoApp, `test:auth-requests`, `test:csrf`, `test:requests` dan pemeriksaan format juga lulus. Database production tidak diubah. Tahap ini belum menyatakan seluruh Center bermigrasi atau siap dialihkan.
 
 
 Endpoint kelompok 2, dengan Bearer sesi Center yang sama:
@@ -793,3 +793,16 @@ Login menerima JSON, form URLencoded dan multipart tanpa file. Maksimal 8 field,
 Deploy/restart Express; tidak ada SQL, environment baru atau pembaruan MgoApp yang diperlukan. Validasi: test:auth-requests memeriksa format login/handoff, batas ukuran/jumlah, penolakan file, request chunked, format rusak dan pembatasan IP sebelum parser. test:auth memeriksa 15 alur autentikasi pada database sementara.
 
 Validasi input Auth dipisahkan ke `src/requests/LoginRequest.js` dan `DesktopLoginRequest.js`. LoginRequest menormalkan input dan memeriksa reCAPTCHA; DesktopLoginRequest memeriksa format tiket Center. Controller tetap menangani autentikasi database dan sesi, sedangkan pembatasan body/IP tetap di middleware. Pesan dan status respons dipertahankan, termasuk HTTP 200 untuk kegagalan reCAPTCHA pada kontrak login lama. Tidak ada perubahan route atau frontend.
+
+
+## Pengalihan halaman Center ? kelompok 1
+
+MgoAll Center sekarang memakai `center/functions/centerApi.php` untuk login/logout, sesi, dashboard, akses administrator, aktivitas login dan helpdesk. Bagian ini tidak membuka koneksi mysqli. Sesi administrator diverifikasi ulang melalui Express sebelum membuka halaman/aksi Center, termasuk memperbarui access untuk halaman PHP yang belum dialihkan. Sidebar memakai identitas sesi API. Sesi lama perlu login ulang sekali.
+
+Konfigurasi PHP MgoAll memakai `CENTER_API_URL` di environment PHP atau `.env` root MgoAll (contoh di `center/.env.example`). Default lokal `http://127.0.0.1:5000/api/center`, hosting `https://api.mgood.my.id/api/center`. Token tidak diteruskan ke HTML, URL atau JavaScript. reCAPTCHA diperiksa Express, sedangkan site key dan CSRF form tetap di Center. Tidak meneruskan header IP dari browser sebagai IP tepercaya.
+
+Sebelum upload Center: deploy Express dengan route Center, jalankan `migrations/center-auth.sql` di database hosting, dan pastikan `CENTER_ORIGIN` serta reCAPTCHA Express sesuai domain Center. Tabel sesi sudah disiapkan di db_lokal; database hosting tidak diubah dari workspace. PHP memerlukan cURL; TLS tetap diverifikasi, opsional `CENTER_API_CA_BUNDLE` untuk XAMPP.
+
+GET yang sama digunakan ulang hanya selama satu request halaman. POST tidak diulang otomatis dan tidak kembali menjalankan query PHP bila API gagal. Respons 401 meminta login ulang; API terputus/error memberi pesan terkontrol. Form jawaban/status helpdesk dan penyimpanan izin memeriksa CSRF sebelum menghubungi Express.
+
+Validasi tambahan: `node center/tests/api.cjs` dari MgoAll menguji login, lima halaman, izin berubah, CSRF, logout, sesi kedaluwarsa, JSON tidak valid dan error API menggunakan server HTTP tiruan tanpa query database. `npm run test:center` tetap lulus 47 pemeriksaan dengan Express asli dan MariaDB sementara. Sintaks PHP diperiksa. Berikutnya kelompok 2: User, Store, Order, Payment dan Finance; pemanggilan kelompok 2?6 masih PHP.

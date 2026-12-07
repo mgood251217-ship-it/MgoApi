@@ -136,7 +136,12 @@ async function freePort() {
     }
     async function phpCase(module, query = {}) {
         const result = await exec(php, [path.join(fixtures, 'center.php')], {
-            env: { ...process.env, MGO_CASE: JSON.stringify({ module, query }) },
+            env: {
+                ...process.env,
+                MGO_CASE: JSON.stringify({ module, query }),
+                CENTER_API_URL: base + '/api/center',
+                MGO_CENTER_TOKEN: token,
+            },
             windowsHide: true,
             timeout: 10000,
         });

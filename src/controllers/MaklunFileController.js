@@ -4,8 +4,15 @@ const Drive = require('../utils/googleDrive');
 const handler = require('../middleware/asyncHandler');
 const { success } = require('../utils/response');
 const BusinessError = require('../utils/BusinessError');
+const { extname } = require('node:path');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+
+function driveFileName(name, order, driveId) {
+    const extension = extname(name);
+    return `${name.slice(0, name.length - extension.length)} [ORDER-${order}-${driveId}]${extension}`;
+}
+
 async function owned(req, write = false) {
     const order = Input.id(req.body?.order_id ?? req.query.order_id);
     return { order, scope: await Model.access(order, req.user.store_id, write) };
@@ -20,22 +27,34 @@ const list = handler(async (req, res) => {
 const start = handler(async (req, res) => {
     const { order, scope } = await owned(req, true),
         data = Input.file(req.body);
+    const userId = req.user.user_id;
     if (req.body.upload_id) {
-        const previous = await Model.find(Input.id(req.body.upload_id), order);
-        if (
-            !previous ||
-            previous.ready ||
-            previous.name !== data.name ||
-            Number(previous.size) !== data.size
-        )
+        const requested = await Model.find(Input.id(req.body.upload_id), order);
+        if (!requested)
             throw new BusinessError('Pilih kembali file asli untuk melanjutkan unggahan.');
-        return success(res, { id: previous.id, upload_url: previous.upload_url });
+        // Aplikasi lama bisa memilih sesi berdasarkan nama dan ukuran milik pengguna lain.
+        const previous =
+            Number(requested.user_id) === Number(userId)
+                ? requested
+                : await Model.findPending(order, userId, data.name, data.size);
+        if (previous) {
+            if (
+                Number(previous.ready) === 1 ||
+                !previous.upload_url ||
+                previous.name !== data.name ||
+                Number(previous.size) !== data.size
+            )
+                throw new BusinessError('Pilih kembali file asli untuk melanjutkan unggahan.');
+            return success(res, { id: previous.id, upload_url: previous.upload_url });
+        }
     }
-    const folder = await Drive.folder(scope.store_id, scope.store_name);
+    const startedAt = new Date();
+    const folder = await Drive.folder(scope.store_id, scope.store_name, startedAt);
     const generated = await (
             await Drive.request('drive/v3/files/generateIds?count=1&space=drive')
         ).json(),
-        id = generated.ids[0];
+        id = generated.ids?.[0];
+    if (!id) throw new BusinessError('ID file Google Drive tidak tersedia.');
     const upload = await Drive.request('upload/drive/v3/files?uploadType=resumable&fields=id', {
         method: 'POST',
         headers: {
@@ -45,7 +64,7 @@ const start = handler(async (req, res) => {
         },
         body: JSON.stringify({
             id,
-            name: data.name,
+            name: driveFileName(data.name, order, id),
             parents: [folder],
             appProperties: { mgo_order: String(order) },
         }),
@@ -53,13 +72,16 @@ const start = handler(async (req, res) => {
     const url = upload.headers.get('location');
     if (!url || !url.startsWith('https://www.googleapis.com/upload/'))
         throw new BusinessError('Sesi upload Drive tidak valid.');
-    const local = await Model.insert({
-        ...data,
-        order_id: order,
-        user_id: req.user.user_id,
-        drive_file_id: id,
-        upload_url: url,
-    });
+    const local = await Model.insert(
+        {
+            ...data,
+            order_id: order,
+            user_id: userId,
+            drive_file_id: id,
+            upload_url: url,
+        },
+        startedAt
+    );
     return success(res, { id: local, upload_url: url });
 });
 const progress = handler(async (req, res) => {

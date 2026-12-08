@@ -9,7 +9,13 @@ const eligible = (p) =>
 const index = read(async ({ model, schema, db, stores, store }) => {
     const prices = new Prices(db, schema);
     const ready = (await prices.model.table()) === 'product_package';
-    const products = store ? (await model.products(store)).filter(eligible) : [];
+    const products = store
+        ? (await model.products(store)).filter(eligible).map((product) => ({
+              ...product,
+              supports_size: Prices.supportsDimensions(product),
+              requires_size: Prices.requiresDimensions(product),
+          }))
+        : [];
     const rules = store ? await prices.getByStore(store, 0, false) : [];
     const counts = store ? await model.usage(store, 'product_finishing_price_id') : [];
     for (const rule of rules)

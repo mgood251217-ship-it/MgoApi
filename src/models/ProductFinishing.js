@@ -5,6 +5,7 @@ class ProductFinishing {
     }
 
     static ids(value) {
+        if (value == null) return [];
         const ids = typeof value === 'string' ? JSON.parse(value) : value;
         if (!Array.isArray(ids) || ids.some((id) => !/^[1-9][0-9]*$/.test(String(id))))
             throw Error('Daftar finishing produk tidak valid.');

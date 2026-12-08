@@ -7,7 +7,19 @@ class ProductFinishingPrice {
     async table() {
         if (!(await this.schema.has('order_items', 'product_finishing_price_id'))) return null;
         for (const name of ['product_package', 'product_finishing_prices'])
-            if (await this.schema.has(name)) return name;
+            if (
+                await this.schema.has(
+                    name,
+                    'id',
+                    'store_id',
+                    'product_id',
+                    'finishing_id',
+                    'panjang',
+                    'lebar',
+                    'price'
+                )
+            )
+                return name;
         return null;
     }
 

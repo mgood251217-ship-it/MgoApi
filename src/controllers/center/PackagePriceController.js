@@ -7,18 +7,10 @@ const eligible = (p) =>
     (['LASER', 'LASER A3'].includes(String(p.category).trim().toUpperCase()) &&
         ['PCS', '~'].includes(p.unit_type));
 const index = read(async ({ model, schema, db, stores, store }) => {
-    const ready =
-        (await schema.has('order_items', 'product_finishing_price_id')) &&
-        (await schema.has(
-            'product_package',
-            'product_id',
-            'finishing_id',
-            'panjang',
-            'lebar',
-            'price'
-        ));
+    const prices = new Prices(db, schema);
+    const ready = (await prices.model.table()) === 'product_package';
     const products = store ? (await model.products(store)).filter(eligible) : [];
-    const rules = store ? await new Prices(db, schema).getByStore(store, 0, false) : [];
+    const rules = store ? await prices.getByStore(store, 0, false) : [];
     const counts = store ? await model.usage(store, 'product_finishing_price_id') : [];
     for (const rule of rules)
         rule.order_item_count = Number(
@@ -52,18 +44,8 @@ async function assign(model, store, product, id) {
 }
 const save = write(
     ['product_finishing_prices', 'finishings', 'products', 'product_finishings'],
-    async ({ model, schema, store, input }) => {
-        if (
-            !(await schema.has('order_items', 'product_finishing_price_id')) ||
-            !(await schema.has(
-                'product_package',
-                'product_id',
-                'finishing_id',
-                'panjang',
-                'lebar',
-                'price'
-            ))
-        )
+    async ({ db, model, schema, store, input }) => {
+        if ((await new Prices(db, schema).model.table()) !== 'product_package')
             throw new BusinessError('Tabel product_package belum tersedia.');
         const command = Input.text(input.command);
         if (!['add', 'update', 'update_price', 'delete'].includes(command))

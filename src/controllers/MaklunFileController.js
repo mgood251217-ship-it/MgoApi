@@ -18,7 +18,7 @@ const list = handler(async (req, res) => {
     });
 });
 const start = handler(async (req, res) => {
-    const { order } = await owned(req, true),
+    const { order, scope } = await owned(req, true),
         data = Input.file(req.body);
     if (req.body.upload_id) {
         const previous = await Model.find(Input.id(req.body.upload_id), order);
@@ -31,7 +31,7 @@ const start = handler(async (req, res) => {
             throw new BusinessError('Pilih kembali file asli untuk melanjutkan unggahan.');
         return success(res, { id: previous.id, upload_url: previous.upload_url });
     }
-    const folder = await Drive.folder(order);
+    const folder = await Drive.folder(scope.store_id, scope.store_name);
     const generated = await (
             await Drive.request('drive/v3/files/generateIds?count=1&space=drive')
         ).json(),

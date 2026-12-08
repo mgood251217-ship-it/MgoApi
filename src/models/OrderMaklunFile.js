@@ -2,7 +2,7 @@ const db = require('../config/db');
 const BusinessError = require('../utils/BusinessError');
 async function access(order, store, write = false) {
     const [[row]] = await db.query(
-        'SELECT order_id,store_id,nomorator FROM orders WHERE order_id=?',
+        'SELECT o.order_id,o.store_id,o.nomorator,s.name AS store_name FROM orders o LEFT JOIN stores s ON s.store_id=o.store_id WHERE o.order_id=?',
         [order]
     );
     if (

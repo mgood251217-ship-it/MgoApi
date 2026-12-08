@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const env = require('../config/env');
 const BusinessError = require('./BusinessError');
+const { dateTime } = require('./orderValues');
 const key = () => crypto.createHash('sha256').update(env.jwt.secret).digest();
 function seal(text) {
     const iv = crypto.randomBytes(12),
@@ -116,42 +117,68 @@ async function callback(state, code) {
     ]);
     cached = null;
 }
-async function folder(order) {
+const folderMimeType = 'application/vnd.google-apps.folder';
+const driveQueryValue = (value) => String(value).replace(/['\\]/g, '\\$&');
+
+async function findOrCreateFolder(parent, name, storeId) {
+    const conditions = [
+        `'${driveQueryValue(parent)}' in parents`,
+        `name = '${driveQueryValue(name)}'`,
+        `mimeType = '${folderMimeType}'`,
+        'trashed = false',
+    ];
+    if (storeId)
+        conditions.push(
+            `appProperties has { key='mgo_store_id' and value='${driveQueryValue(storeId)}' }`
+        );
+
+    const params = new URLSearchParams({
+        q: conditions.join(' and '),
+        fields: 'nextPageToken,files(id)',
+        orderBy: 'createdTime',
+    });
+    do {
+        const response = await request('drive/v3/files?' + params);
+        if (!response.ok) throw new BusinessError('Folder Maklun di Google Drive tidak dapat dibaca.');
+        const { files, nextPageToken } = await response.json();
+        if (files?.[0]?.id) return files[0].id;
+        if (!nextPageToken) break;
+        params.set('pageToken', nextPageToken);
+    } while (true);
+
+    const response = await request('drive/v3/files?fields=id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name,
+            mimeType: folderMimeType,
+            parents: [parent],
+            ...(storeId ? { appProperties: { mgo_store_id: String(storeId) } } : {}),
+        }),
+    });
+    if (!response.ok) throw new BusinessError('Folder Maklun di Google Drive tidak dapat dibuat.');
+    const { id } = await response.json();
+    if (!id) throw new BusinessError('Folder Maklun di Google Drive tidak dapat dibuat.');
+    return id;
+}
+
+async function folder(storeId, storeName, now = new Date()) {
+    const name = String(storeName ?? '').replace(/[\x00-\x1f/\\]/g, '-').trim() || `TOKO-${storeId}`;
+    const dateParts = dateTime(now).slice(0, 10).split('-');
+    await accessToken();
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
         const [[root]] = await connection.query(
             'SELECT root_folder_id FROM mgo_drive_connection WHERE id=1 FOR UPDATE'
         );
-        let rootId = root.root_folder_id;
-        const create = async (name, parent) => {
-            const response = await request('drive/v3/files?fields=id', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name,
-                    mimeType: 'application/vnd.google-apps.folder',
-                    ...(parent ? { parents: [parent] } : {}),
-                }),
-            });
-            return (await response.json()).id;
-        };
-        if (!rootId) {
-            rootId = await create('MGO Maklun');
+        const rootId = await findOrCreateFolder('root', 'MGO_Maklun');
+        if (root.root_folder_id !== rootId)
             await connection.query('UPDATE mgo_drive_connection SET root_folder_id=? WHERE id=1', [
                 rootId,
             ]);
-        }
-        const [[existing]] = await connection.query(
-            'SELECT drive_folder_id FROM order_maklun_drive_folders WHERE order_id=?',
-            [order]
-        );
-        const id = existing?.drive_folder_id || (await create('ORDER-' + order, rootId));
-        if (!existing)
-            await connection.query('INSERT INTO order_maklun_drive_folders VALUES (?,?)', [
-                order,
-                id,
-            ]);
+        let id = await findOrCreateFolder(rootId, name, storeId);
+        for (const part of dateParts) id = await findOrCreateFolder(id, part);
         await connection.commit();
         return id;
     } catch (error) {

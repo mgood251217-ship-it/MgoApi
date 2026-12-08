@@ -10,8 +10,8 @@ require.cache[dbPath] = {
     loaded: true,
     exports: {
         query: async (sql, args) => {
-            if (sql.startsWith('SELECT order_id,store_id'))
-                return [[{ order_id: 101, store_id: 8, nomorator: '000101' }]];
+            if (sql.startsWith('SELECT o.order_id,o.store_id'))
+                return [[{ order_id: 101, store_id: 8, nomorator: '000101', store_name: 'MGO Uji' }]];
             if (sql.startsWith('SELECT 1 FROM order_items'))
                 return [Number(args[1]) === 14 ? [{ ok: 1 }] : []];
             if (sql.startsWith('SELECT id,name'))
@@ -43,7 +43,11 @@ require.cache[drivePath] = {
     filename: drivePath,
     loaded: true,
     exports: {
-        folder: async () => 'folder-order-101',
+        folder: async (storeId, storeName) => {
+            assert.equal(storeId, 8);
+            assert.equal(storeName, 'MGO Uji');
+            return 'folder-maklun-day';
+        },
         request: async (path, options) => {
             if (path.includes('generateIds'))
                 return { json: async () => ({ ids: ['drive-file-101'] }) };
@@ -51,7 +55,7 @@ require.cache[drivePath] = {
                 return { ok: false, status: 308, headers: new Headers({ range: 'bytes=0-511' }) };
             if (path.startsWith('upload/')) {
                 const metadata = JSON.parse(options.body);
-                assert.deepEqual(metadata.parents, ['folder-order-101']);
+                assert.deepEqual(metadata.parents, ['folder-maklun-day']);
                 assert.equal(metadata.appProperties.mgo_order, '101');
                 return {
                     headers: new Headers({

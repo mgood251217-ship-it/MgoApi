@@ -20,7 +20,7 @@ const index = endpoint('finishings', false, async ({ req, model, schema }) => {
         );
     const finishing = Input.id(req.query.finishing_id ?? 0, 'Finishing tidak valid.', 0);
     if (ready && globalId && !byId.has(globalId))
-        throw new BusinessError('Finishing global tidak ditemukan.');
+        throw new BusinessError('Master Finishing tidak ditemukan.');
     if (ready && store && !stores.some((s) => Number(s.store_id) === store))
         throw new BusinessError('Toko tidak ditemukan.');
     const locals = ready && store ? await model.locals(store) : [];
@@ -113,12 +113,12 @@ const save = endpoint('finishings', true, async ({ model, stores, input }) => {
     const globals = await model.all(true),
         old = globals.find((g) => Number(g.id) === id),
         command = Input.text(input.command);
-    if (id && !old) throw new BusinessError('Finishing global tidak ditemukan.');
+    if (id && !old) throw new BusinessError('Master Finishing tidak ditemukan.');
     let cache = [],
         modules = ['finishings', 'failures'],
         result = {};
     if (command === 'prices') {
-        if (!old) throw new BusinessError('Pilih finishing global.');
+        if (!old) throw new BusinessError('Pilih master finishing.');
         await model.saveMaster(id, {
             maklun_price: Input.price(input.maklun_price ?? old.maklun_price),
             failed_price: Input.price(input.failed_price ?? old.failed_price),

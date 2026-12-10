@@ -14,7 +14,7 @@ async function prepare(model, global, input) {
         throw new BusinessError('Pilih minimal satu varian dan isi harga jualnya.');
     for (const id of ids) {
         const row = available.find((v) => Number(v.id) === id);
-        if (!row) throw new BusinessError('Varian tidak sesuai dengan produk global.');
+        if (!row) throw new BusinessError('Varian tidak sesuai dengan master produk.');
         const source = JSON.parse(row.options_json),
             selected = Variant.formOptions(
                 Object.keys(source),
@@ -42,7 +42,7 @@ async function prepare(model, global, input) {
 async function provide(model, global, stores, input, administrator) {
     const price = Input.price(input.provide_price);
     if (!Input.fold(global.category))
-        throw new BusinessError('Isi kategori produk global terlebih dahulu.');
+        throw new BusinessError('Isi kategori master produk terlebih dahulu.');
     if (
         !(await model.schema.has('global_products', 'track_stock')) ||
         !(await model.schema.has('products', 'track_stock'))

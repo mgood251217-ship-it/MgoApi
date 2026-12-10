@@ -93,7 +93,7 @@ function prices(input, variants) {
     for (const [key, value] of Object.entries(Input.map(input))) {
         const id = Input.id(key);
         if (!variants.some((v) => Number(v.id) === id))
-            throw new BusinessError('Varian tidak sesuai dengan produk global.');
+            throw new BusinessError('Varian tidak sesuai dengan master produk.');
         result[id] = Input.price(value, true);
     }
     return result;
@@ -106,7 +106,7 @@ async function salePrices(model, global, input) {
     if (!ids.length) throw new BusinessError('Pilih varian dan isi harga jual baru.');
     for (const id of ids) {
         if (!variants.some((v) => Number(v.id) === id))
-            throw new BusinessError('Varian tidak sesuai dengan produk global.');
+            throw new BusinessError('Varian tidak sesuai dengan master produk.');
         prepared.set(id, Input.decimal(values[id], 2, 9999999999999.99, true));
     }
     const linked = await model.saleVariants(global, ids, true);

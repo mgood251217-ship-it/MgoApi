@@ -34,7 +34,7 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
             : 0,
         product = ready ? Input.id(req.query.product_id ?? 0, 'Produk tidak valid.', 0) : 0,
         selected = globals.find((g) => Number(g.id) === globalId) || null;
-    if (globalId && !selected) throw new BusinessError('Produk global tidak ditemukan.');
+    if (globalId && !selected) throw new BusinessError('Master Produk tidak ditemukan.');
     if (store && !stores.some((s) => Number(s.store_id) === store))
         throw new BusinessError('Toko tidak ditemukan.');
     let category = Input.text(
@@ -168,7 +168,7 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
     };
 });
 const linkOptions = endpoint('products', false, async ({ req, model }) => {
-    if (!(await model.ready())) throw new BusinessError('Skema Produk Global belum tersedia.');
+    if (!(await model.ready())) throw new BusinessError('Skema Master Produk belum tersedia.');
     const store = Input.id(req.query.store_id),
         product = Input.id(req.query.product_id),
         local = (await model.locals(store)).find((p) => Number(p.product_id) === product);
@@ -259,7 +259,7 @@ async function importProduct(model, store, product, globals) {
                 Input.unit(g.unit_type) === data.unit_type
         )
     )
-        throw new BusinessError('Produk global yang sama sudah ada. Hubungkan ke master tersebut.');
+        throw new BusinessError('Master Produk yang sama sudah ada. Hubungkan ke master tersebut.');
     const prepared = (await model.localVariants(store, product, true)).map((v) => {
         const source = JSON.parse(v.options_json),
             options = Variant.formOptions(
@@ -293,7 +293,7 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
         command = Input.text(input.command),
         globals = await model.all(true),
         old = globals.find((g) => Number(g.id) === id);
-    if (id && !old) throw new BusinessError('Produk global tidak ditemukan.');
+    if (id && !old) throw new BusinessError('Master Produk tidak ditemukan.');
     let cache = [],
         modules = ['products', 'failures'],
         result = {};
@@ -308,7 +308,7 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
         ].includes(command) &&
         !old
     )
-        throw new BusinessError('Pilih produk global terlebih dahulu.');
+        throw new BusinessError('Pilih master produk terlebih dahulu.');
     if (command === 'edit_variant') {
         const edited = await Variant.edit(model, id, input);
         cache = edited.stores;

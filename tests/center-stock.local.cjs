@@ -214,6 +214,55 @@ let connection,
             ),
             master.id
         );
+        await connection.query('UPDATE global_stocks SET unit_type=? WHERE id=?', [' pcs ', a.id]);
+        await connection.query('UPDATE global_stock_masters SET unit_type=? WHERE id=?', [
+            'pcs',
+            master.id,
+        ]);
+        await call(masters, 'save', {
+            command: 'link',
+            store_id: sid,
+            local_id: a.id,
+            master_id: 0,
+            expected_master_id: master.id,
+        });
+        await call(masters, 'save', {
+            command: 'link',
+            store_id: sid,
+            local_id: a.id,
+            master_id: master.id,
+            expected_master_id: 0,
+        });
+        assert.equal(
+            Number(
+                (
+                    await connection.query(
+                        'SELECT global_stock_master_id FROM global_stocks WHERE id=?',
+                        [a.id]
+                    )
+                )[0][0].global_stock_master_id
+            ),
+            master.id
+        );
+        await connection.query('UPDATE global_stocks SET unit_type=? WHERE id=?', ['ROLL', b.id]);
+        await assert.rejects(
+            call(masters, 'save', {
+                command: 'link',
+                store_id: sid,
+                local_id: b.id,
+                master_id: master.id,
+                expected_master_id: 0,
+            }),
+            /Satuan barang cabang dan global harus sama/
+        );
+        await connection.query('UPDATE global_stocks SET unit_type=? WHERE id IN (?)', [
+            'PCS',
+            [a.id, b.id],
+        ]);
+        await connection.query('UPDATE global_stock_masters SET unit_type=? WHERE id=?', [
+            'PCS',
+            master.id,
+        ]);
         await assert.rejects(
             call(masters, 'save', {
                 command: 'link',

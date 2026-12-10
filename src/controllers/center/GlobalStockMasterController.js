@@ -175,7 +175,7 @@ const save = write(async ({ model, stores, input }) => {
                     Number(local.global_stock_master_id || 0)
             )
                 throw new BusinessError('Hubungan barang sudah berubah. Muat ulang halaman.');
-            if (selected && local.unit_type !== selected.unit_type)
+            if (selected && Service.fold(local.unit_type) !== Service.fold(selected.unit_type))
                 throw new BusinessError('Satuan barang cabang dan global harus sama.');
             if (
                 master &&

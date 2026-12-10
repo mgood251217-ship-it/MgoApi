@@ -9,7 +9,7 @@ class Dashboard {
                 : ' WHERE store_id IN (SELECT store_id FROM stores WHERE administrator=?)';
         const [[row]] = await this.db.query(
             `SELECT (SELECT COUNT(*) FROM stores${filter}) AS totalCabang,
-                (SELECT COUNT(*) FROM users${filter}) AS totalUsers,
+                (SELECT COUNT(*) FROM users${filter}${filter ? ' AND' : ' WHERE'} is_deleted=0) AS totalUsers,
                 (SELECT COUNT(*) FROM orders${filter}) AS totalOrders,
                 (SELECT COALESCE(SUM(nominal),0) FROM payment${filter}) AS totalTransaksi`,
             filter ? Array(4).fill(access || null) : []

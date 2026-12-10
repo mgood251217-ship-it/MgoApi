@@ -245,7 +245,11 @@ async function freePort() {
     assert.equal((await request('/permissions', null, token)).body.data.all, true);
     const data = (await request('/dashboard', null, token)).body.data;
     assert.equal(Number(data.totalCabang), 2);
-    assert.equal(Number(data.totalUsers), 3);
+    assert.equal(
+        Number(data.totalUsers),
+        2,
+        'Deleted users must not count toward dashboard totals'
+    );
     assert.equal(Number(data.totalOrders), 1);
     assert.equal(data.totalTransaksiFormatted, 'Rp 10.000');
     assert.equal(data.locations[0].latitude, -6.9);
@@ -265,8 +269,8 @@ async function freePort() {
         INSERT INTO locations VALUES(14,'OTHER BRANCH',-7,108);
     `);
     for (const [credential, branches, users, orders, amount, locationIds] of [
-        [token, 2, 4, 2, 'Rp 30.000', [8, 14]],
-        [teamToken, 1, 3, 1, 'Rp 10.000', [8]],
+        [token, 2, 3, 2, 'Rp 30.000', [8, 14]],
+        [teamToken, 1, 2, 1, 'Rp 10.000', [8]],
         [otherToken, 1, 1, 1, 'Rp 20.000', [14]],
     ]) {
         const response = await request('/dashboard?access=ALL&store_id=14', null, credential);

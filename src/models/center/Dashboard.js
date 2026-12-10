@@ -2,14 +2,31 @@ class Dashboard {
     constructor(db) {
         this.db = db;
     }
-    async summary() {
+    async summary(access) {
+        const filter =
+            access === 'ALL'
+                ? ''
+                : ' WHERE store_id IN (SELECT store_id FROM stores WHERE administrator=?)';
         const [[row]] = await this.db.query(
-            'SELECT (SELECT COUNT(*) FROM stores) AS totalCabang,(SELECT COUNT(*) FROM users) AS totalUsers,(SELECT COUNT(*) FROM orders) AS totalOrders,(SELECT COALESCE(SUM(nominal),0) FROM payment) AS totalTransaksi'
+            `SELECT (SELECT COUNT(*) FROM stores${filter}) AS totalCabang,
+                (SELECT COUNT(*) FROM users${filter}) AS totalUsers,
+                (SELECT COUNT(*) FROM orders${filter}) AS totalOrders,
+                (SELECT COALESCE(SUM(nominal),0) FROM payment${filter}) AS totalTransaksi`,
+            filter ? Array(4).fill(access || null) : []
         );
         return row;
     }
-    async locations() {
-        return (await this.db.query('SELECT store_id,name,latitude,longitude FROM locations'))[0];
+    async locations(access) {
+        const filter =
+            access === 'ALL'
+                ? ''
+                : ' WHERE store_id IN (SELECT store_id FROM stores WHERE administrator=?)';
+        return (
+            await this.db.query(
+                'SELECT store_id,name,latitude,longitude FROM locations' + filter,
+                filter ? [access || null] : []
+            )
+        )[0];
     }
 }
 module.exports = Dashboard;

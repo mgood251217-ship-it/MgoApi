@@ -103,8 +103,8 @@ async function freePort() {
         CREATE TABLE administrator_permissions(administrator_id INT,permission VARCHAR(100),allowed TINYINT,PRIMARY KEY(administrator_id,permission));
         CREATE TABLE orders(order_id INT PRIMARY KEY,store_id INT);
         INSERT INTO orders VALUES(101,8);
-        CREATE TABLE payment(payment_id INT PRIMARY KEY,nominal DECIMAL(15,2));
-        INSERT INTO payment VALUES(1,10000.20);
+        CREATE TABLE payment(payment_id INT PRIMARY KEY,store_id INT,nominal DECIMAL(15,2));
+        INSERT INTO payment VALUES(1,8,10000.20);
         CREATE TABLE locations(store_id INT,name VARCHAR(100),latitude DECIMAL(12,8),longitude DECIMAL(12,8));
         INSERT INTO locations VALUES(8,'CABANG',-6.9000,107.6000);
         CREATE TABLE help_center(id INT PRIMARY KEY,user_id INT,category VARCHAR(100),subject TEXT,detail TEXT,answer TEXT,status VARCHAR(30),datetime DATETIME,picture TEXT);
@@ -251,6 +251,44 @@ async function freePort() {
     assert.equal(data.locations[0].latitude, -6.9);
     assert.deepEqual(canonical(data), canonical(await phpCase('dashboard')));
     checks++;
+    const emptyDashboard = (await request('/dashboard', null, otherToken)).body.data;
+    assert.equal(Number(emptyDashboard.totalCabang), 0);
+    assert.equal(Number(emptyDashboard.totalUsers), 0);
+    assert.equal(Number(emptyDashboard.totalOrders), 0);
+    assert.equal(emptyDashboard.totalTransaksiFormatted, 'Rp 0');
+    assert.deepEqual(emptyDashboard.locations, []);
+    await admin.query(`
+        UPDATE stores SET administrator='OTHER' WHERE store_id=14;
+        INSERT INTO users(user_id,store_id,name) VALUES(4,14,'OTHER USER');
+        INSERT INTO orders VALUES(102,14);
+        INSERT INTO payment VALUES(2,14,20000);
+        INSERT INTO locations VALUES(14,'OTHER BRANCH',-7,108);
+    `);
+    for (const [credential, branches, users, orders, amount, locationIds] of [
+        [token, 2, 4, 2, 'Rp 30.000', [8, 14]],
+        [teamToken, 1, 3, 1, 'Rp 10.000', [8]],
+        [otherToken, 1, 1, 1, 'Rp 20.000', [14]],
+    ]) {
+        const response = await request('/dashboard?access=ALL&store_id=14', null, credential);
+        assert.equal(response.status, 200);
+        const summary = response.body.data;
+        assert.equal(Number(summary.totalCabang), branches);
+        assert.equal(Number(summary.totalUsers), users);
+        assert.equal(Number(summary.totalOrders), orders);
+        assert.equal(summary.totalTransaksiFormatted, amount);
+        assert.deepEqual(
+            summary.locations.map((row) => Number(row.store_id)).sort((a, b) => a - b),
+            locationIds
+        );
+        checks++;
+    }
+    await admin.query(`
+        DELETE FROM users WHERE user_id=4;
+        DELETE FROM orders WHERE order_id=102;
+        DELETE FROM payment WHERE payment_id=2;
+        DELETE FROM locations WHERE store_id=14;
+        UPDATE stores SET administrator='TEAM' WHERE store_id=14;
+    `);
     const activity = await request(
         '/login-activity?start_date=2026-12-07&end_date=2026-12-07&store_id=8&source=DESKTOP&page=99',
         null,

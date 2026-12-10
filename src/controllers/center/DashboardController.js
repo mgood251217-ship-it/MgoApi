@@ -6,7 +6,7 @@ const { success } = require('../../utils/response');
 const index = asyncHandler(async (req, res) => {
     const data = await transaction(async (db) => {
         const model = new Model(db),
-            summary = await model.summary();
+            summary = await model.summary(req.administrator.access);
         return {
             totalCabang: summary.totalCabang,
             totalUsers: summary.totalUsers,
@@ -16,7 +16,7 @@ const index = asyncHandler(async (req, res) => {
                 new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(
                     summary.totalTransaksi
                 ),
-            locations: (await model.locations()).map((row) => ({
+            locations: (await model.locations(req.administrator.access)).map((row) => ({
                 ...row,
                 latitude: Number(row.latitude),
                 longitude: Number(row.longitude),

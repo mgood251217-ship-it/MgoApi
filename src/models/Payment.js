@@ -53,13 +53,7 @@ function forConnection(db = pool) {
     }
     async function updateLastStatusPayment(orderId, value) {
         const [result] = await db.query(
-            `UPDATE payment
-     SET status = ?
-     WHERE payment_id = (
-         SELECT payment_id FROM (
-             SELECT payment_id FROM payment WHERE order_id = ? ORDER BY date DESC LIMIT 1
-         ) AS subquery
-     )`,
+            'UPDATE payment SET status=? WHERE order_id=? ORDER BY date DESC,payment_id DESC LIMIT 1',
             [value, orderId]
         );
         return true;

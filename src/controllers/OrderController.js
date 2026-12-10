@@ -1,6 +1,7 @@
 const OrderItemRequest = require('../requests/OrderItemRequest');
 const OrderRequest = require('../requests/OrderRequest');
 const pool = require('../config/db');
+const retryTransaction = require('../utils/retryTransaction');
 const Project = require('../models/Project');
 const Discount = require('../models/OrderDiscount');
 const Notification = require('./NotificationController');
@@ -54,19 +55,7 @@ const endpoint = (handler, status = 200) =>
     });
 
 async function transaction(req, work) {
-    const connection = await pool.getConnection();
-    try {
-        await connection.beginTransaction();
-        const items = new Items(dbFor(connection), req.user.store_id);
-        const result = await work(items);
-        await connection.commit();
-        return result;
-    } catch (e) {
-        await connection.rollback();
-        throw e;
-    } finally {
-        connection.release();
-    }
+    return retryTransaction((connection) => work(new Items(dbFor(connection), req.user.store_id)));
 }
 
 const index = endpoint(async (req, res, items) => {

@@ -852,3 +852,12 @@ Validasi kode: npm run build pada MgoApp, node tests/maklun-files.cjs (otorisasi
 
 
 Perbaikan UI lampiran: memilih file hanya menyiapkan pilihan; pengguna menekan Upload File untuk mulai mengirim. Laporan maklun membawa jumlah file siap dan unggahan tertunda per order melalui satu query agregasi untuk seluruh order dalam hasil laporan. Cabang tujuan tidak menerima hitungan unggahan tertunda. MgoApp menampilkan File Maklun (jumlah) / Belum ada file, dan memperbarui hitungan lokal setelah upload/hapus tanpa memuat ulang semua laporan. Endpoint dan izin upload tetap untuk cabang asal. Tidak ada SQL/env baru; perlu deploy Express dan build MgoApp terbaru.
+
+
+## Konflik payment ketika menyimpan item order
+
+updateLastStatusPayment memakai UPDATE satu tabel berdasarkan order_id dengan ORDER BY date DESC, payment_id DESC LIMIT 1. Tidak lagi membaca payment melalui derived subquery pada UPDATE yang sama; tanggal pembayaran yang sama diputuskan oleh payment_id terbesar. Hasil perhitungan total dan DP/LUNAS tetap memakai rumus yang ada.
+
+Transaksi OrderController mengulang seluruh callback database maksimal 3 percobaan hanya untuk ER_CHECKREAD/1020 atau ER_LOCK_DEADLOCK/1213 pada tahap kerja, setelah rollback berhasil. Item controller dan koneksi dibuat ulang per percobaan; cache/realtime/response tetap dikirim setelah commit berhasil. Kegagalan commit, koneksi, validasi dan rollback tidak dicoba ulang. Tidak mengubah isolasi global atau skema database.
+
+Validasi: node tests/order-transaction-retry.cjs memeriksa batas retry, rollback, saldo stok/item tidak terakumulasi, kegagalan commit/koneksi dan SQL pembayaran terakhir; test:payments membandingkan 57 skenario dan test:orders membandingkan 122 skenario PHP/Express pada database sementara. Deploy/restart MgoApi; tidak perlu SQL atau build MgoApp.

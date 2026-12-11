@@ -3,6 +3,7 @@
   "min_required_version": "2.1.6",
   "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6_x64-setup.exe",
   "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6.apk",
+  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6_amd64.deb",
   "force_update": false,
   "release_notes": [
     "🔐 update: Login Android Lebih Mudah: Login Android sekarang tidak lagi menggunakan reCAPTCHA, tapi diganti dengan rate limiter supaya lebih mudah masuk tanpa mengurangi keamanan.",

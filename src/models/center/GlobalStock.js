@@ -135,6 +135,13 @@ class GlobalStock {
             )
         )[0];
     }
+    async linkedStores() {
+        return (
+            await this.db.query(
+                'SELECT s.global_stock_master_id AS master_id,s.store_id,t.name AS store_name FROM global_stocks s JOIN stores t ON t.store_id=s.store_id WHERE s.global_stock_master_id IS NOT NULL GROUP BY s.global_stock_master_id,s.store_id,t.name ORDER BY t.name,s.store_id'
+            )
+        )[0];
+    }
     async locals(store = 0) {
         return this.normalize(
             (

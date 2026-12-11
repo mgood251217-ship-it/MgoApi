@@ -14,7 +14,15 @@ const index = read(async ({ req, db }) => {
         ready = await model.ready(),
         categories = ready ? await model.masterCategories() : [],
         items = ready ? await model.masters() : [],
+        linkedStores = ready ? await model.linkedStores() : [],
         stores = ready ? await new Stores(db).visible('ALL') : [];
+    for (const item of items)
+        item.linked_stores = linkedStores
+            .filter((row) => Number(row.master_id) === Number(item.id))
+            .map((row) => ({
+                store_id: Number(row.store_id),
+                name: row.store_name,
+            }));
     const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0),
         store = Input.id(
             req.query.store_id ??

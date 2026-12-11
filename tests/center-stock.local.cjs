@@ -203,6 +203,16 @@ let connection,
         });
         const connected = await call(masters, 'save', { command: 'auto_link' });
         assert(connected.linked >= 1);
+        const masterIndex = await call(
+            masters,
+            'index',
+            {},
+            { store_id: String(sid), tab: 'master' }
+        );
+        const linkedMaster = masterIndex.items.find((item) => Number(item.id) === master.id);
+        assert(linkedMaster);
+        assert(linkedMaster.linked_stores.some((store) => Number(store.store_id) === sid));
+        assert.equal(linkedMaster.linked_count, linkedMaster.linked_stores.length);
         assert.equal(
             Number(
                 (

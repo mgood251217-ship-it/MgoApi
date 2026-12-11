@@ -87,7 +87,13 @@ async function provide(model, input, stores) {
     const masterId = Input.id(input.master_id),
         all = await model.masters(),
         selected = all.find((r) => Number(r.id) === masterId),
-        scope = input.provide_scope ?? 'variant';
+        scope = input.provide_scope ?? 'variant',
+        targetIds = input.target_store_ids == null ? null : Input.ids(input.target_store_ids),
+        available = new Map(stores.map((row) => [Number(row.store_id), row]));
+    if (targetIds !== null && !targetIds.length)
+        throw new BusinessError('Pilih minimal satu cabang tujuan.');
+    if (targetIds !== null && targetIds.some((id) => !available.has(id)))
+        throw new BusinessError('Cabang tujuan tidak tersedia.');
     if (!selected || !['variant', 'product'].includes(scope))
         throw new BusinessError('Pilih master stok opname dan jenis penambahan yang valid.');
     const masters =
@@ -102,7 +108,8 @@ async function provide(model, input, stores) {
         changed = new Set(),
         issues = [],
         counts = { created: 0, connected: 0, existing: 0, skipped: 0 };
-    for (const storeRow of stores) {
+    const targets = targetIds === null ? stores : targetIds.map((id) => available.get(id));
+    for (const storeRow of targets) {
         const store = Number(storeRow.store_id);
         for (const master of masters) {
             const locals = inventory.filter((r) => Number(r.store_id) === store);

@@ -302,6 +302,15 @@ let connection,
         });
         assert.equal(again.counts.created, 0);
         assert.equal(again.counts.connected, 0);
+        const selected = await call(masters, 'save', {
+            command: 'provide_all',
+            master_id: master.id,
+            provide_scope: 'variant',
+            target_store_ids: [sid],
+        });
+        assert.equal(selected.counts.existing, 1);
+        assert.equal(selected.counts.created, 0);
+        assert.equal(selected.counts.connected, 0);
         await assert.rejects(
             call(masters, 'save', { command: 'delete', id: master.id }),
             /masih terhubung/

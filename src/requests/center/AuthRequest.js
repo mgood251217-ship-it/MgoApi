@@ -44,9 +44,12 @@ async function validate(req) {
             );
         throw new BusinessError('Verifikasi reCAPTCHA gagal. Muat ulang halaman lalu coba lagi.');
     }
+    const centerHostnames = env.centerOrigins.map((origin) =>
+        new URL(origin).hostname.toLowerCase()
+    );
     if (
         typeof result.hostname !== 'string' ||
-        result.hostname.toLowerCase() !== new URL(env.centerOrigin).hostname.toLowerCase()
+        !centerHostnames.includes(result.hostname.toLowerCase())
     )
         throw new BusinessError(
             'Verifikasi domain Center gagal. Periksa CENTER_ORIGIN pada Express.'

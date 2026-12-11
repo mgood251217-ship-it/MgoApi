@@ -15,7 +15,6 @@ async function start() {
 
     server.listen(env.port, () => {
         console.log(`Server running on port ${env.port}`);
-        console.log(`Loaded .env from: ${env.envPath}`);
     });
 }
 

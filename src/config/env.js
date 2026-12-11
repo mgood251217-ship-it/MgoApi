@@ -1,17 +1,19 @@
 const path = require('path');
-const dotenv = require('dotenv');
-
-const envPath = process.env.ENV_PATH || path.resolve(__dirname, '../../../.env');
-
-if (process.env.NODE_ENV !== 'production') {
-    dotenv.config({ path: envPath });
-}
 
 process.env.TZ = process.env.TZ || 'Asia/Jakarta';
 
-module.exports = {
-    envPath,
+const centerOrigins = (
+    process.env.CENTER_ORIGINS?.trim() ||
+    process.env.CENTER_ORIGIN?.trim() ||
+    'https://center.mgood.my.id'
+)
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
 
+if (!centerOrigins.length) centerOrigins.push('https://center.mgood.my.id');
+
+module.exports = {
     port: Number(process.env.PORT || 5000),
 
     db: {
@@ -39,12 +41,13 @@ module.exports = {
             'http://tauri.localhost',
             'https://tauri.localhost',
             'tauri://localhost',
-            process.env.CENTER_ORIGIN || 'https://center.mgood.my.id',
+            ...centerOrigins,
         ]),
     ],
 
     baseUrl: process.env.BASE_URL || '',
-    centerOrigin: process.env.CENTER_ORIGIN || 'https://center.mgood.my.id',
+    centerOrigins,
+    centerOrigin: centerOrigins[0],
     uploadUrl: (process.env.BASE_URL_UPLOAD || '').trim().replace(/\/+$/, ''),
     appVersionFile: process.env.APP_VERSION_FILE || '',
     authStatePath:

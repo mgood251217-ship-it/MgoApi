@@ -17,7 +17,7 @@ Sesi Center memakai Bearer JWT dengan audience `mgo-center`, berlaku 8 jam dan t
 
 Endpoint kelompok 1 (semua JSON success/message/data):
 
-- `POST /api/center/auth/login`: usernames, password, g-recaptcha-response. Mengembalikan token dan identitas administrator. reCAPTCHA browser tetap wajib di luar localhost, termasuk ketika X-Client-Type mengaku desktop; hostname reCAPTCHA harus sesuai CENTER_ORIGIN. Login dibatasi ukuran field/body dan percobaan IP/akun sebelum query.
+- `POST /api/center/auth/login`: usernames, password, g-recaptcha-response. Mengembalikan token dan identitas administrator. reCAPTCHA browser tetap wajib di luar localhost, termasuk ketika X-Client-Type mengaku desktop; hostname reCAPTCHA harus sesuai salah satu `CENTER_ORIGINS`. `CENTER_ORIGIN` lama tetap dipakai sebagai fallback. Login dibatasi ukuran field/body dan percobaan IP/akun sebelum query.
 - `GET /api/center/auth/session`, `POST /api/center/auth/logout`.
 - `GET /api/center/permissions`: izin administrator pemanggil.
 - `GET /api/center/administrator-access?administrator_id=...`, `POST /api/center/administrator-access`: hanya ALL; body penyimpanan administrator_id dan array permissions. Perubahan disimpan dalam transaksi.
@@ -25,7 +25,7 @@ Endpoint kelompok 1 (semua JSON success/message/data):
 - `GET /api/center/login-activity`: hanya ALL; start_date, end_date, store_id, source, page, dengan 50 baris per halaman.
 - `GET /api/center/helpdesk`, `POST /api/center/helpdesk/:id/answer`, `POST /api/center/helpdesk/:id/status`: administrator aktif. Status mengikuti SENT/OPEN/PROCESS/REJECT/ACCEPT/FINISHED. Tiket tidak ditemukan mengembalikan 404.
 
-Sebelum menguji endpoint ini di hosting: jalankan `migrations/center-auth.sql` pada database MGO, set CENTER_ORIGIN ke origin Center yang sebenarnya, deploy dan restart Express. Tabel administrator_permissions yang sudah dipakai PHP tetap digunakan. SQL hanya menambahkan tabel sesi Center; tidak mengubah pengguna/toko atau sesi PHP/MgoApp. Token administrator disimpan di sesi PHP sisi server, bukan query URL/localStorage. Kelompok 1 sudah memakai adapter HTTP Express; controller PHP kelompok lain masih digunakan dan belum boleh dihapus.
+Sebelum menguji endpoint ini di hosting: jalankan `migrations/center-auth.sql` pada database MGO, set `CENTER_ORIGINS` ke daftar origin Center yang sebenarnya (dipisahkan koma) atau gunakan `CENTER_ORIGIN` lama, deploy dan restart Express. Tabel administrator_permissions yang sudah dipakai PHP tetap digunakan. SQL hanya menambahkan tabel sesi Center; tidak mengubah pengguna/toko atau sesi PHP/MgoApp. Token administrator disimpan di sesi PHP sisi server, bukan query URL/localStorage. Kelompok 1 sudah memakai adapter HTTP Express; controller PHP kelompok lain masih digunakan dan belum boleh dihapus.
 
 Validasi `npm run test:center`: 47 pemeriksaan memakai MariaDB sementara, termasuk kontrak Dashboard, aktivitas login, tiket dan definisi/izin melalui adapter PHP; pemisahan token user/Center, sesi terdaftar, logout, CSRF, batas body, hak ALL, cakupan cabang, izin berubah tanpa login ulang dan pembatalan sesi saat password/akun berubah. `test:auth` 15 alur MgoApp, `test:auth-requests`, `test:csrf`, `test:requests` dan pemeriksaan format juga lulus. Database production tidak diubah. Tahap ini belum menyatakan seluruh Center bermigrasi atau siap dialihkan.
 
@@ -584,7 +584,7 @@ Seluruh 15 action PHP aktif diterjemahkan, termasuk meter_pakaian, meter_compone
 - [x] Akrilik PCS terpisah dari CM/CM2/M/M2. Luas CM dibagi 10.000 untuk total m2. DTF/DTF UV PCS dikelompokkan berdasarkan unit_type; total panjang dibulatkan 2 desimal. Bahan mendukung detail KG maupun luas dari varian, termasuk data lama sesuai PHP.
 - [x] Konversi laser mencocokkan bahan, ukuran dan finishing; rasio dibulatkan ke atas per item, termasuk isi bundle. Aturan 25 produk = 2 print menghasilkan 12 menjadi 1, 25 menjadi 2 dan 26 menjadi 3; rasio 2 produk = 7/13 print juga dibandingkan langsung dengan PHP.
 - [x] Autentikasi memakai middleware kompatibel cookie/sesi PHP dan JWT. Meteran tetap tersedia untuk seluruh pengguna terautentikasi. Pembacaan data memakai satu snapshot REPEATABLE READ, transaksi READ ONLY dan tanggal Asia/Jakarta.
-- [x] npm run test:meters:local: 217 perbandingan PHP-Express pada db_lokal XAMPP sesuai .env. Mencakup 15 endpoint di toko 5, 8, 14 dan 25 untuk 3-5 Desember 2026, interval kosong dan tanggal default; helper varian/bundle, ID order serta rasio print turut dibandingkan. Nilai bilangan pecahan dibandingkan dengan toleransi kecil untuk representasi float.
+- [x] npm run test:meters:local: 217 perbandingan PHP-Express pada db_lokal XAMPP sesuai process environment. Mencakup 15 endpoint di toko 5, 8, 14 dan 25 untuk 3-5 Desember 2026, interval kosong dan tanggal default; helper varian/bundle, ID order serta rasio print turut dibandingkan. Nilai bilangan pecahan dibandingkan dengan toleransi kecil untuk representasi float.
 - [x] Runner lokal menolak target selain host lokal dan db_lokal; transaksi koneksi PHP/Express hanya membaca dan cache pengujian memakai direktori sementara. Tidak ada migrasi skema, INSERT/UPDATE/DELETE, atau perubahan data lokal dalam pengujian Meter.
 - [x] Regresi Produk: 40 perbandingan; Order: 122 perbandingan, memakai database sementara terpisah agar pengujian mutasi tidak menulis ke db_lokal.
 - [ ] Uji tampilan meteran dan ekspor langsung dari MgoApp terpasang di staging.
@@ -700,7 +700,7 @@ Uji terarah notifications tetap lulus 11 perbandingan PHP?Express. Tambahan asse
 
 ABLY_API_KEY hanya di environment server PHP/Express, dengan ABLY_CHANNEL_PREFIX sama. Petunjuk pemasangan ada di README MgoApp dan .env.example. Tidak ada migrasi database tambahan; aplikasi PHP lama tetap dapat dipakai.
 
-Perbaikan development Ably: gunakan @ably/pubsub-device v3 untuk akun MAU, dan tambahkan clientType=server pada publish HTTP agar server tidak dianggap pengguna anonim. HTTP 200/201 diterima sebagai sukses. PHP memakai HTTPS stream dengan verifikasi SSL bila cURL tidak tersedia; CA lokal dapat ditentukan lewat ABLY_CA_BUNDLE. Token/key lokal PHP dan Express harus dikonfigurasi pada file env masing-masing. Nodemon development juga memantau ../.env.
+Perbaikan development Ably: gunakan @ably/pubsub-device v3 untuk akun MAU, dan tambahkan clientType=server pada publish HTTP agar server tidak dianggap pengguna anonim. HTTP 200/201 diterima sebagai sukses. PHP memakai HTTPS stream dengan verifikasi SSL bila cURL tidak tersedia; CA lokal dapat ditentukan lewat ABLY_CA_BUNDLE. Token/key lokal PHP dan Express harus dikonfigurasi pada environment masing-masing. MgoApi membaca process environment langsung.
 
 Klien mencoba ulang saat focus/online jika konfigurasi awal belum aktif. Event dideduplikasi berdasarkan ID Ably, bukan urutan versi cache PHP/Express yang mungkin terpisah. Event realtime tetap menyegarkan lonceng ketika aplikasi tidak fokus. Tidak menambahkan polling periodik.
 
@@ -801,7 +801,7 @@ MgoAll Center sekarang memakai `center/functions/centerApi.php` untuk login/logo
 
 Konfigurasi PHP MgoAll memakai `CENTER_API_URL` di environment PHP atau `.env` root MgoAll (contoh di `center/.env.example`). Default lokal `http://127.0.0.1:5000/api/center`, hosting `https://api.mgood.my.id/api/center`. Token tidak diteruskan ke HTML, URL atau JavaScript. reCAPTCHA diperiksa Express, sedangkan site key dan CSRF form tetap di Center. Tidak meneruskan header IP dari browser sebagai IP tepercaya.
 
-Sebelum upload Center: deploy Express dengan route Center, jalankan `migrations/center-auth.sql` di database hosting, dan pastikan `CENTER_ORIGIN` serta reCAPTCHA Express sesuai domain Center. Tabel sesi sudah disiapkan di db_lokal; database hosting tidak diubah dari workspace. PHP memerlukan cURL; TLS tetap diverifikasi, opsional `CENTER_API_CA_BUNDLE` untuk XAMPP.
+Sebelum upload Center: deploy Express dengan route Center, jalankan `migrations/center-auth.sql` di database hosting, dan pastikan `CENTER_ORIGINS` (atau fallback `CENTER_ORIGIN`) serta reCAPTCHA Express sesuai domain Center. Tabel sesi sudah disiapkan di db_lokal; database hosting tidak diubah dari workspace. PHP memerlukan cURL; TLS tetap diverifikasi, opsional `CENTER_API_CA_BUNDLE` untuk XAMPP.
 
 GET yang sama digunakan ulang hanya selama satu request halaman. POST tidak diulang otomatis dan tidak kembali menjalankan query PHP bila API gagal. Respons 401 meminta login ulang; API terputus/error memberi pesan terkontrol. Form jawaban/status helpdesk dan penyimpanan izin memeriksa CSRF sebelum menghubungi Express.
 

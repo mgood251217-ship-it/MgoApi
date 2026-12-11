@@ -10,6 +10,7 @@ const req = {
 const fetchOriginal = global.fetch;
 const secretOriginal = env.recaptcha.secret;
 const originOriginal = env.centerOrigin;
+const originsOriginal = env.centerOrigins;
 let response = {},
     connectionFailure = false;
 global.fetch = async (url, options) => {
@@ -20,6 +21,7 @@ global.fetch = async (url, options) => {
 };
 (async () => {
     env.centerOrigin = 'https://center.mgood.my.id';
+    env.centerOrigins = ['https://center.mgood.my.id', 'https://second-center.mgood.my.id'];
     env.recaptcha.secret = '';
     await assert.rejects(validate(req), /Konfigurasi reCAPTCHA Center belum lengkap/);
     env.recaptcha.secret = 'test-center-secret';
@@ -38,11 +40,13 @@ global.fetch = async (url, options) => {
     await assert.rejects(validate(req), /Verifikasi keamanan belum berhasil/);
     response.action = 'login';
     await validate(req);
+    response.hostname = 'second-center.mgood.my.id';
+    await validate(req);
     connectionFailure = true;
     await assert.rejects(validate(req), /tidak dapat dihubungi/);
     await validate({ hostname: 'localhost', ip: '127.0.0.1', body: {} });
     console.log(
-        'PASS: 10 Center reCAPTCHA checks; configuration, token, hostname, score/action, network and local access.'
+        'PASS: 11 Center reCAPTCHA checks; configuration, token, hostname, score/action, network and local access.'
     );
 })()
     .catch((error) => {
@@ -53,4 +57,5 @@ global.fetch = async (url, options) => {
         global.fetch = fetchOriginal;
         env.recaptcha.secret = secretOriginal;
         env.centerOrigin = originOriginal;
+        env.centerOrigins = originsOriginal;
     });

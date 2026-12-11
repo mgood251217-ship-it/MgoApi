@@ -6,8 +6,6 @@ const os = require('node:os');
 const http = require('node:http');
 const { execFile } = require('node:child_process');
 const exec = require('node:util').promisify(execFile);
-const dotenv = require('dotenv');
-dotenv.config({ path: process.env.ENV_PATH || path.resolve(__dirname, '../../.env') });
 let pool, server, connection;
 (async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'mgo-meter-local-'));

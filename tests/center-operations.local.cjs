@@ -3,10 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const dotenv = require('dotenv');
 let pool, connection;
 (async () => {
-    dotenv.config({ path: process.env.ENV_PATH || path.resolve(__dirname, '../../.env') });
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'mgo-center-operations-'));
     process.env.BASE_PATH_UPLOAD = directory;
     process.env.BASE_URL_UPLOAD = 'http://upload.test';

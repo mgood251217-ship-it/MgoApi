@@ -94,16 +94,18 @@ async function provide(model, input, stores) {
         throw new BusinessError('Pilih minimal satu cabang tujuan.');
     if (targetIds !== null && targetIds.some((id) => !available.has(id)))
         throw new BusinessError('Cabang tujuan tidak tersedia.');
-    if (!selected || !['variant', 'product'].includes(scope))
+    if (!selected || !['variant', 'product', 'category'].includes(scope))
         throw new BusinessError('Pilih master stok opname dan jenis penambahan yang valid.');
     const masters =
             scope === 'variant'
                 ? [selected]
-                : all.filter(
-                      (m) =>
-                          Number(m.category_id) === Number(selected.category_id) &&
-                          fold(m.name) === fold(selected.name)
-                  ),
+                : scope === 'category'
+                  ? all.filter((m) => Number(m.category_id) === Number(selected.category_id))
+                  : all.filter(
+                        (m) =>
+                            Number(m.category_id) === Number(selected.category_id) &&
+                            fold(m.name) === fold(selected.name)
+                    ),
         inventory = await model.locals(),
         changed = new Set(),
         issues = [],

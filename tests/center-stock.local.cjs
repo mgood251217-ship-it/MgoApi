@@ -311,6 +311,15 @@ let connection,
         assert.equal(selected.counts.existing, 1);
         assert.equal(selected.counts.created, 0);
         assert.equal(selected.counts.connected, 0);
+        const categoryResult = await call(masters, 'save', {
+            command: 'provide_all',
+            master_id: master.id,
+            provide_scope: 'category',
+            target_store_ids: [sid],
+        });
+        assert(categoryResult.counts.existing >= 1);
+        assert.equal(categoryResult.counts.created, 0);
+        assert.equal(categoryResult.counts.connected, 0);
         await assert.rejects(
             call(masters, 'save', { command: 'delete', id: master.id }),
             /masih terhubung/

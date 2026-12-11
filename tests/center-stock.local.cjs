@@ -193,6 +193,17 @@ let connection,
         assert.equal(legacy.unit_type, 'PCS');
         assert.equal(legacy.explicit_unit, false);
         const mc = await call(masters, 'save', { command: 'category', name });
+        const editedCategory = await call(masters, 'save', {
+            command: 'category',
+            id: mc.id,
+            name: name + ' EDIT',
+        });
+        assert.equal(editedCategory.id, mc.id);
+        const [[categoryName]] = await connection.query(
+            'SELECT name FROM global_stock_master_categories WHERE id=?',
+            [mc.id]
+        );
+        assert.equal(categoryName.name, name + ' EDIT');
         const master = await call(masters, 'save', {
             command: 'item',
             category_id: mc.id,
@@ -403,6 +414,17 @@ let connection,
             ),
             /Tanggal awal/
         );
+        await call(masters, 'save', { command: 'category', id: mc.id, delete: '1' });
+        for (const [table, column, value] of [
+            ['global_stock_master_categories', 'id', mc.id],
+            ['global_stock_masters', 'category_id', mc.id],
+            ['global_stocks', 'global_stock_master_id', master.id],
+        ]) {
+            const [rows] = await connection.query(`SELECT 1 FROM ${table} WHERE ${column}=?`, [
+                value,
+            ]);
+            assert.equal(rows.length, 0, table);
+        }
         await connection.query(
             'INSERT INTO global_stock_deliveries(store_id,to_store_id,global_stock_id,to_global_stock_id,qty,date) VALUES(?,?,?,?,?,?)',
             [sid, sid, a.id, a.id, '1.0000', '2025-03-01']

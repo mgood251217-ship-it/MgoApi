@@ -92,15 +92,24 @@ const save = write(async ({ model, stores, input }) => {
         changed = r.stores;
         result = { counts: r.counts, issues: r.issues };
     } else if (command === 'category') {
-        const name = Input.field(input.name),
-            key = Service.hash(Service.fold(name));
-        if ((await model.masterCategories()).some((c) => c.name_key === key))
-            throw new BusinessError('Kategori global sudah ada.');
-        id = await model.save('global_stock_master_categories', 0, {
-            name,
-            name_key: key,
-            source_store_id: null,
-        });
+        id = Input.id(input.id || 0, 'Kategori tidak valid.', 0);
+        if (Input.text(input.delete ?? '') === '1') {
+            id = Input.id(input.id);
+            await model.find('global_stock_master_categories', id);
+            changed = await model.deleteMasterCategory(id);
+        } else {
+            const name = Input.field(input.name),
+                key = Service.hash(Service.fold(name)),
+                categories = await model.masterCategories();
+            if (categories.some((c) => c.name_key === key && Number(c.id) !== id))
+                throw new BusinessError('Kategori global sudah ada.');
+            if (id) await model.find('global_stock_master_categories', id);
+            id = await model.save(
+                'global_stock_master_categories',
+                id,
+                id ? { name, name_key: key } : { name, name_key: key, source_store_id: null }
+            );
+        }
     } else if (command === 'item') {
         id = Input.id(input.id || 0, 'Master tidak valid.', 0);
         const category = Input.id(input.category_id),

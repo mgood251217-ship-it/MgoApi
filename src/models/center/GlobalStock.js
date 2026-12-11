@@ -142,6 +142,19 @@ class GlobalStock {
             )
         )[0];
     }
+    async deleteMasterCategory(id) {
+        const [stores] = await this.db.query(
+            'SELECT DISTINCT s.store_id FROM global_stocks s JOIN global_stock_masters m ON m.id=s.global_stock_master_id WHERE m.category_id=?',
+            [id]
+        );
+        await this.db.query(
+            'UPDATE global_stocks SET global_stock_master_id=NULL WHERE global_stock_master_id IN (SELECT id FROM global_stock_masters WHERE category_id=?)',
+            [id]
+        );
+        await this.db.query('DELETE FROM global_stock_masters WHERE category_id=?', [id]);
+        await this.db.query('DELETE FROM global_stock_master_categories WHERE id=?', [id]);
+        return stores.map((row) => Number(row.store_id));
+    }
     async locals(store = 0) {
         return this.normalize(
             (

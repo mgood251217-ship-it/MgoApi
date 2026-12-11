@@ -123,7 +123,8 @@ function catalog(isCategory, command) {
                       .filter((r) => Number(r.global_stock_category_id) === id)
                       .map((r) => Number(r.id))
                 : [id];
-            await model.ensureDeletable(store, ids);
+            if (isCategory) await model.deleteCategoryHistory(store, ids);
+            else await model.ensureDeletable(store, ids);
             if (isCategory)
                 for (const stock of ids) await model.delete('global_stocks', stock, store);
             await model.delete(table, id, store);

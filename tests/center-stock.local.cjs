@@ -393,6 +393,27 @@ let connection,
             ),
             /Tanggal awal/
         );
+        await connection.query(
+            'INSERT INTO global_stock_deliveries(store_id,to_store_id,global_stock_id,to_global_stock_id,qty,date) VALUES(?,?,?,?,?,?)',
+            [sid, sid, a.id, a.id, '1.0000', '2025-03-01']
+        );
+        await call(stocks, 'deleteCategory', {}, {}, { id: category.id });
+        for (const [table, column] of [
+            ['global_stock_categories', 'id'],
+            ['global_stocks', 'global_stock_category_id'],
+            ['global_stock_daily_values', 'global_stock_id'],
+            ['global_stock_monthly_values', 'global_stock_id'],
+            ['global_stock_deliveries', 'global_stock_id'],
+        ]) {
+            const [rows] = await connection.query(`SELECT 1 FROM ${table} WHERE ${column}=?`, [
+                table === 'global_stock_categories'
+                    ? category.id
+                    : table === 'global_stocks'
+                      ? category.id
+                      : a.id,
+            ]);
+            assert.equal(rows.length, 0, table);
+        }
         console.log(
             'PASS: ' +
                 checks +

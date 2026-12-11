@@ -111,6 +111,18 @@ class GlobalStock {
                 'Barang atau kategori memiliki riwayat pengiriman sehingga tidak dapat dihapus.'
             );
     }
+    async deleteCategoryHistory(store, ids) {
+        if (!ids.length) return;
+        for (const table of ['global_stock_daily_values', 'global_stock_monthly_values'])
+            await this.db.query(
+                `DELETE FROM ${table} WHERE store_id=? AND global_stock_id IN (?)`,
+                [store, ids]
+            );
+        await this.db.query(
+            'DELETE FROM global_stock_deliveries WHERE (store_id=? AND global_stock_id IN (?)) OR (to_store_id=? AND to_global_stock_id IN (?))',
+            [store, ids, store, ids]
+        );
+    }
     async masterCategories() {
         return (
             await this.db.query('SELECT * FROM global_stock_master_categories ORDER BY name,id')

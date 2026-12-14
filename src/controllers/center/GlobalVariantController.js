@@ -45,8 +45,8 @@ async function edit(model, global, input) {
             input.variant_option_values ?? []
         ),
         key = Input.variantKey(selected),
-        normalized = JSON.parse(key),
-        previous = JSON.parse(Input.variantKey(old.options_json));
+        normalized = Input.parseOptions(key),
+        previous = Input.parseOptions(old.options_json);
     if (JSON.stringify(Object.keys(previous)) !== JSON.stringify(Object.keys(normalized)))
         throw new BusinessError('Jenis pilihan varian tetap. Ubah nilai pilihan yang tersedia.');
     if (variants.some((v) => Number(v.id) !== id && Input.variantKey(v.options_json) === key))
@@ -54,7 +54,7 @@ async function edit(model, global, input) {
     const linked = scope === 'linked' ? await model.saleVariants(global, [id], true) : [],
         prepared = [];
     for (const row of linked) {
-        const local = JSON.parse(row.options_json),
+        const local = Input.parseOptions(row.options_json),
             names = Object.keys(local).map(Input.fold).sort();
         if (JSON.stringify(names) !== JSON.stringify(Object.keys(normalized)))
             throw new BusinessError('Jenis pilihan varian cabang berbeda. Perubahan dibatalkan.');

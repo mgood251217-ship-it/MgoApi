@@ -122,7 +122,7 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
                 (provisionRecipes[id] ||= []).push({ name: row.name, quantity: row.quantity });
         }
     for (const row of variants)
-        for (const [name, value] of Object.entries(JSON.parse(row.options_json))) {
+        for (const [name, value] of Object.entries(Input.parseOptions(row.options_json))) {
             if (!['string', 'number', 'boolean'].includes(typeof value)) continue;
             const key = Input.fold(name),
                 option = Input.fold(String(value));
@@ -261,7 +261,7 @@ async function importProduct(model, store, product, globals) {
     )
         throw new BusinessError('Master Produk yang sama sudah ada. Hubungkan ke master tersebut.');
     const prepared = (await model.localVariants(store, product, true)).map((v) => {
-        const source = JSON.parse(v.options_json),
+        const source = Input.parseOptions(v.options_json),
             options = Variant.formOptions(
                 Object.keys(source),
                 Object.values(source).map((value) => String(value))

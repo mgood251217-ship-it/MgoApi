@@ -15,7 +15,7 @@ async function prepare(model, global, input) {
     for (const id of ids) {
         const row = available.find((v) => Number(v.id) === id);
         if (!row) throw new BusinessError('Varian tidak sesuai dengan master produk.');
-        const source = JSON.parse(row.options_json),
+        const source = Input.parseOptions(row.options_json),
             selected = Variant.formOptions(
                 Object.keys(source),
                 Object.values(source).map((value) => String(value))
@@ -84,7 +84,9 @@ async function provide(model, global, stores, input, administrator) {
             skip(store, 'produk memakai paket atau konversi laser');
             continue;
         }
-        const groups = current.length ? Object.keys(JSON.parse(current[0].options_json)) : [],
+        const groups = current.length
+                ? Object.keys(Input.parseOptions(current[0].options_json))
+                : [],
             names = groups.map(Input.fold).sort();
         if (
             groups.length &&
@@ -146,7 +148,7 @@ async function provide(model, global, stores, input, administrator) {
                             let value = variant.options[Input.fold(name)];
                             for (const row of current)
                                 for (const [key, old] of Object.entries(
-                                    JSON.parse(row.options_json)
+                                    Input.parseOptions(row.options_json)
                                 ))
                                     if (
                                         Input.fold(key) === Input.fold(name) &&

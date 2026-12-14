@@ -3,8 +3,23 @@ const BusinessError = require('../../utils/BusinessError');
 const fold = (value) => Input.text(value).replace(/\s+/gu, ' ').toUpperCase();
 const unit = (value) => ({ M2: 'M', CM2: 'CM', '~': 'PCS' })[fold(value)] || fold(value);
 const json = (value) => JSON.stringify(value).replace(/\//g, '\\/');
+function parseOptions(value) {
+    let options = value;
+    if (typeof value === 'string') {
+        try {
+            options = JSON.parse(value);
+        } catch (error) {
+            if (error instanceof SyntaxError)
+                throw new BusinessError('Pilihan varian tidak valid.');
+            throw error;
+        }
+    }
+    if (!options || Array.isArray(options) || typeof options !== 'object')
+        throw new BusinessError('Pilihan varian tidak valid.');
+    return options;
+}
 function variantKey(value) {
-    const options = typeof value === 'string' ? JSON.parse(value) : value;
+    const options = parseOptions(value);
     if (
         !options ||
         Array.isArray(options) ||
@@ -79,4 +94,4 @@ function master(input, old = {}, finishing = false) {
         fields,
     };
 }
-module.exports = { ...Input, fold, unit, json, variantKey, map, price, master };
+module.exports = { ...Input, fold, unit, json, parseOptions, variantKey, map, price, master };

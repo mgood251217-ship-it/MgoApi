@@ -9,9 +9,14 @@ const Stock = require('../src/requests/GlobalStockRequest');
 const Location = require('../src/requests/LocationRequest');
 const Notification = require('../src/requests/NotificationRequest');
 const Help = require('../src/requests/HelpRequest');
+const GlobalCatalog = require('../src/requests/center/GlobalCatalogRequest');
 const { dateTime } = require('../src/utils/orderValues');
 
 const invalid = (work, message) => assert.throws(work, { business: true, message });
+
+assert.deepEqual(GlobalCatalog.parseOptions('{"MODEL":"SATU"}'), { MODEL: 'SATU' });
+assert.deepEqual(GlobalCatalog.parseOptions({ MODEL: 'SATU' }), { MODEL: 'SATU' });
+invalid(() => GlobalCatalog.parseOptions('{"MODEL":'), 'Pilihan varian tidak valid.');
 
 assert.equal(Payment.validateCreate({ order_id: '101' }), 101);
 for (const order_id of [0, '01', [], '1 OR 1=1'])

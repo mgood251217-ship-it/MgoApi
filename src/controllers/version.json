@@ -1,19 +1,17 @@
 {
-  "version": "2.1.6",
-  "min_required_version": "2.1.6",
-  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6_x64-setup.exe",
-  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6.apk",
-  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.6/MgoDesktop_2.1.6_amd64.deb",
+  "version": "2.1.7",
+  "min_required_version": "2.1.7",
+  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7_x64-setup.exe",
+  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7.apk",
+  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7_amd64.deb",
   "force_update": false,
   "release_notes": [
-    "🔐 update: Login Android Lebih Mudah: Login Android sekarang tidak lagi menggunakan reCAPTCHA, tapi diganti dengan rate limiter supaya lebih mudah masuk tanpa mengurangi keamanan.",
-    "📦 feat: Pengelolaan Stok Global di Center: Pengaturan dan pengelolaan data stok global sekarang dilakukan melalui Panel Center. Sedangkan stok masuk, stok keluar, dan pengiriman tetap bisa dilakukan di aplikasi MGO.",
-    "🚚 feat: Pengiriman Stok Otomatis: Pengiriman stok sekarang otomatis menyesuaikan dengan master data stok global, jadi tidak perlu mengatur ulang data secara manual.",
-    "🔔 feat: Notifikasi Realtime & Popup: Notifikasi sekarang muncul secara realtime dengan popup seperti WhatsApp. Meskipun aplikasi berjalan di latar belakang, notifikasi tetap bisa muncul di layar.",
-    "⚡ update: Backend Menggunakan Express: Backend sekarang menggunakan Express.js supaya proses pengambilan data lebih cepat dan mendukung fitur realtime.",
-    "🔄 feat: List Order Realtime: Daftar order sekarang otomatis diperbarui di semua komputer. Jadi kalau ada perubahan order dari satu komputer, komputer lain juga langsung mendapatkan pembaruannya.",
-    "🛡️ fix: Pencegahan Stok Duplikat: Menambahkan validasi supaya data stok yang sama tidak tercatat dua kali.",
-    "📋 update: Pembaruan Kolom Produk: Kolom Ukuran sekarang diganti menjadi Varian, sekaligus menambahkan kolom Satuan supaya informasi produk lebih lengkap.",
-    "📝 fix: Perbaikan Form Kegagalan: Mengganti pilihan checkbox yang terlalu banyak menjadi input supaya pengisian data kegagalan lebih mudah dan tidak membingungkan."
+    "📦 feat: Pengelompokan Maklun per Order: Maklun sekarang dikelompokkan berdasarkan order supaya pekerjaan dari setiap pesanan lebih mudah dilihat dan dipantau.",
+    "📁 feat: Upload File Maklun Antar Cabang (BETA): Menambahkan fitur upload file maklun untuk mempermudah pengiriman dan penerimaan file antar cabang.",
+    "📅 feat: Pemilihan Bulan & Tahun Custom: Menambahkan pilihan bulan dan tahun secara custom supaya pengguna lebih bebas menentukan periode data yang ingin dilihat.",
+    "👷 feat: Pengelompokan Kegagalan per Operator: Data kegagalan sekarang dikelompokkan berdasarkan operator supaya hasil pekerjaan dan catatan kegagalan lebih mudah dianalisis.",
+    "💰 feat: Harga Maklun & Kegagalan: Menambahkan harga maklun dan kegagalan untuk produk tertentu.",
+    "🗓️ fix: Perbaikan Filter Tanggal: Memperbaiki error yang menyebabkan aplikasi crash saat memilih filter tanggal.",
+    "🏷️ fix: Perbaikan Harga Stiker Oneway: Memperbaiki masalah harga produk Stiker Oneway yang sebelumnya salah masuk ke perhitungan minimum order."
   ]
 }

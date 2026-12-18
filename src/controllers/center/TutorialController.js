@@ -6,11 +6,26 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const cleanup = require('../../middleware/CenterTutorialUpload').cleanup;
+function present(row) {
+    return {
+        ...row,
+        video_url: row.video_filename ? Media.url('video/tutorials', row.video_filename) : null,
+        thumbnail_url: row.thumbnail_filename
+            ? Media.url('image/tutorials', row.thumbnail_filename)
+            : null,
+    };
+}
 const index = asyncHandler(async (req, res) =>
-    success(res, await transaction((db) => new Model(db).all(), true))
+    success(
+        res,
+        (await transaction((db) => new Model(db).all(), true)).map(present)
+    )
 );
 const find = asyncHandler(async (req, res) =>
-    success(res, await transaction((db) => new Model(db).find(Input.id(req.params.id)), true))
+    success(
+        res,
+        present(await transaction((db) => new Model(db).find(Input.id(req.params.id)), true))
+    )
 );
 function save(editing) {
     return asyncHandler(async (req, res) => {

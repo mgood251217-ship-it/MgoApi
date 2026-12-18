@@ -4,10 +4,21 @@ const transaction = require('../../utils/centerTransaction');
 const asyncHandler = require('../../middleware/asyncHandler');
 const BusinessError = require('../../utils/BusinessError');
 const { success } = require('../../utils/response');
+const Media = require('../../utils/centerMedia');
 
-const index = asyncHandler(async (req, res) =>
-    success(res, await transaction((db) => new Model(db).tickets(), true))
-);
+const index = asyncHandler(async (req, res) => {
+    const tickets = await transaction((db) => new Model(db).tickets(), true);
+    return success(
+        res,
+        tickets.map((ticket) => ({
+            ...ticket,
+            picture_url:
+                ticket.picture && ticket.picture !== '0'
+                    ? Media.url('image/help_center', ticket.picture)
+                    : null,
+        }))
+    );
+});
 function update(field) {
     return asyncHandler(async (req, res) => {
         const id = Request.id(req.params.id),

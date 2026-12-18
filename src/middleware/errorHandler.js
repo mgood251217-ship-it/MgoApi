@@ -23,7 +23,7 @@ module.exports = (err, req, res, next) => {
     if (production) {
         if (status >= 500)
             console.error(
-                `[api error] ${req.method} ${req.path} ${err.code || err.name}: ${err.message}`
+                `[api error] ${req.method} ${req.logPath || req.path} ${err.code || err.name}: ${err.message}`
             );
     } else {
         console.error(err);

@@ -40,6 +40,8 @@ if (production) {
     app.use((req, res, next) => {
         if (skipRequestLog(req)) return next();
         const started = process.hrtime.bigint();
+        const requestPath = req.path;
+        req.logPath = requestPath;
         let logged = false;
         const log = (aborted = false) => {
             if (logged) return;
@@ -47,7 +49,7 @@ if (production) {
             const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
             const status = res.statusCode;
             if (aborted || status >= 400 || durationMs >= slowRequestMs) {
-                const line = `[request] ${req.method} ${req.path} ${aborted ? 'ABORTED' : status} ${durationMs.toFixed(0)}ms`;
+                const line = `[request] ${req.method} ${requestPath} ${aborted ? 'ABORTED' : status} ${durationMs.toFixed(0)}ms`;
                 if (status >= 500 || aborted) console.error(line);
                 else console.warn(line);
             }
@@ -62,6 +64,12 @@ if (production) {
     app.use(morgan('dev', { skip: skipRequestLog }));
 }
 
+// Endpoint publik untuk pengecekan host/browser; letakkan sebelum route API.
+app.get('/', (req, res) =>
+    res.status(200).json({ success: true, message: 'MgoApi is running.' })
+);
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
 app.use('/api', csrfProtection, authRequestBody);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -70,11 +78,6 @@ app.use('/api/center/drive', require('./routes/DriveRoutes'));
 app.use('/api/drive', require('./routes/DriveRoutes'));
 app.use('/api/center', require('./routes/CenterRoutes'));
 app.use('/api', routes);
-
-app.get('/', (req, res) =>
-    res.status(200).json({ success: true, message: 'MgoApi is running.' })
-);
-app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 app.use(notFound);
 app.use(errorHandler);

@@ -71,6 +71,11 @@ app.use('/api/drive', require('./routes/DriveRoutes'));
 app.use('/api/center', require('./routes/CenterRoutes'));
 app.use('/api', routes);
 
+app.get('/', (req, res) =>
+    res.status(200).json({ success: true, message: 'MgoApi is running.' })
+);
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
 app.use(notFound);
 app.use(errorHandler);
 

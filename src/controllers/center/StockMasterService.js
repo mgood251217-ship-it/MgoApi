@@ -6,6 +6,7 @@ const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const identity = (category, name, variant, unit) =>
     hash(json([Number(category), fold(name), fold(variant === '-' ? '' : variant), fold(unit)]));
 const match = (a, b) =>
+    fold(a.category_name) === fold(b.category_name) &&
     fold(a.name) === fold(b.name) &&
     fold(a.variant) === fold(b.variant) &&
     fold(a.unit_type) === fold(b.unit_type);

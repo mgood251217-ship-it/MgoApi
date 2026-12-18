@@ -9,8 +9,7 @@ async function start() {
     try {
         await db.testConnection();
     } catch (err) {
-        console.log('Database gagal terhubung');
-        console.log(err.message);
+        console.error('[startup] Database gagal terhubung:', err.message);
     }
 
     server.listen(env.port, () => {

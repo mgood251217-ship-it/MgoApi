@@ -14,6 +14,8 @@ const authRequestBody = require('./middleware/authRequestBody');
 
 const app = express();
 app.set('trust proxy', env.trustProxy);
+const production = process.env.NODE_ENV === 'production';
+const slowRequestMs = Math.max(1000, Number(process.env.SLOW_REQUEST_LOG_MS) || 5000);
 
 const corsOptions = {
     origin(origin, callback) {
@@ -33,12 +35,36 @@ const corsOptions = {
 
 app.use(helmet());
 app.use(cors(corsOptions));
+const skipRequestLog = (req) => /^\/api\/(?:center\/)?drive\/callback\/?$/.test(req.path);
+if (production) {
+    app.use((req, res, next) => {
+        if (skipRequestLog(req)) return next();
+        const started = process.hrtime.bigint();
+        let logged = false;
+        const log = (aborted = false) => {
+            if (logged) return;
+            logged = true;
+            const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+            const status = res.statusCode;
+            if (aborted || status >= 400 || durationMs >= slowRequestMs) {
+                const line = `[request] ${req.method} ${req.path} ${aborted ? 'ABORTED' : status} ${durationMs.toFixed(0)}ms`;
+                if (status >= 500 || aborted) console.error(line);
+                else console.warn(line);
+            }
+        };
+        res.once('finish', () => log());
+        res.once('close', () => {
+            if (!res.writableFinished) log(true);
+        });
+        next();
+    });
+} else {
+    app.use(morgan('dev', { skip: skipRequestLog }));
+}
+
 app.use('/api', csrfProtection, authRequestBody);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(
-    morgan('dev', { skip: (req) => /^\/api\/(?:center\/)?drive\/callback\/?$/.test(req.path) })
-);
 
 app.use('/api/center/drive', require('./routes/DriveRoutes'));
 app.use('/api/drive', require('./routes/DriveRoutes'));

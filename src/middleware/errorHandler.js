@@ -1,5 +1,6 @@
 const { error } = require('../utils/response');
 const multer = require('multer');
+const production = process.env.NODE_ENV === 'production';
 
 const parserMessages = {
     'entity.parse.failed': 'Format JSON tidak valid.',
@@ -12,7 +13,6 @@ const parserMessages = {
 
 module.exports = (err, req, res, next) => {
     if (res.headersSent) return next(err);
-    console.error(err);
     const suppliedStatus = err.statusCode ?? err.status;
     const status =
         Number.isInteger(suppliedStatus) && suppliedStatus >= 400 && suppliedStatus <= 599
@@ -20,6 +20,14 @@ module.exports = (err, req, res, next) => {
             : err.business || err instanceof multer.MulterError
               ? 400
               : 500;
+    if (production) {
+        if (status >= 500)
+            console.error(
+                `[api error] ${req.method} ${req.path} ${err.code || err.name}: ${err.message}`
+            );
+    } else {
+        console.error(err);
+    }
     const message = err.business
         ? err.message
         : err instanceof multer.MulterError

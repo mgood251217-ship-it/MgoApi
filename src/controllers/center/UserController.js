@@ -30,11 +30,26 @@ const index = asyncHandler(async (req, res) =>
                     row.production_sections,
                     row.role
                 );
+                row.picture_link =
+                    env.uploadUrl.replace(/\/+$/, '') +
+                    '/image/user/' +
+                    encodeURIComponent(row.picture || 'default.png');
                 (groupedUsers[row.store_name || 'Tanpa Toko'] ||= []).push(row);
+            }
+            const deletedUsers = await model.listing(req.administrator.access, true);
+            for (const row of deletedUsers) {
+                row.production_sections = effectiveProductionSections(
+                    row.production_sections,
+                    row.role
+                );
+                row.picture_link =
+                    env.uploadUrl.replace(/\/+$/, '') +
+                    '/image/user/' +
+                    encodeURIComponent(row.picture || 'default.png');
             }
             return {
                 groupedUsers: Object.keys(groupedUsers).length ? groupedUsers : [],
-                deletedUsers: await model.listing(req.administrator.access, true),
+                deletedUsers,
                 stores: await new Stores(db).visible(req.administrator.access),
                 productionSectionsAvailable: await model.productionAvailable(),
             };

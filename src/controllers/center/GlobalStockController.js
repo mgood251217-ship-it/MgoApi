@@ -87,6 +87,7 @@ const index = read(async ({ req, db, stores, store }) => {
             permissions.migrate_global_stock && report
                 ? report.stock_rows.map((r) => ({
                       id: Number(r.id),
+                      category_id: Number(r.global_stock_category_id),
                       name: r.name,
                       variant: r.variant,
                       unit_type: r.unit_type,

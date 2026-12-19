@@ -1,6 +1,8 @@
 const GlobalStockRequest = require('../requests/GlobalStockRequest');
 const pool = require('../config/db');
 const Stock = require('../models/GlobalStock');
+const Schema = require('../models/Schema');
+const Notification = require('./NotificationController');
 const Report = require('./GlobalStockReportController');
 const N = require('../utils/globalStockNumbers');
 const BusinessError = require('../utils/BusinessError');
@@ -47,6 +49,7 @@ const endpoint = (work, write = false) =>
                         values
                     ),
             };
+            ctx.db = db;
             ctx.model = Stock.forConnection(db);
             ctx.report = new Report(ctx.model);
             if (!write) {
@@ -78,6 +81,13 @@ const endpoint = (work, write = false) =>
                 } else if (!updated)
                     result.message =
                         'Stok sudah diperbarui, tetapi cache belum diperbarui. Gunakan Update Cache.';
+            }
+            if (result.notificationStore) {
+                try {
+                    updateStoreCache(result.notificationStore, 'notifications');
+                } catch (error) {
+                    console.error('Stock notification cache:', error.code || error.name);
+                }
             }
             try {
                 sendMgoNotificationHeaders(res, ctx.store);
@@ -276,9 +286,16 @@ const sendStock = endpoint(async (req, ctx) => {
     else await ctx.model.createDailyStockIn(destinationId, target, qty, date);
     await recalculate(ctx.model, id, ctx.store, date.slice(0, 7));
     await recalculate(ctx.model, destinationId, target, date.slice(0, 7));
+    const notified = await new Notification(ctx.db, new Schema(ctx.db)).stockTransferReceived(
+        ctx.store,
+        target,
+        item,
+        qty
+    );
     return {
         message: 'Barang berhasil dikirim dan terhubung dengan stok toko tujuan.',
         cacheStores: [ctx.store, target],
+        notificationStore: notified ? target : 0,
         transfer: true,
     };
 }, true);

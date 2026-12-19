@@ -36,6 +36,24 @@ class NotificationController {
         return true;
     }
 
+    async stockTransferReceived(source, destination, item, quantity) {
+        if (
+            !destination ||
+            destination === source ||
+            !(await this.model.isAvailable()) ||
+            !(await this.model.getType('STOCK_TRANSFER_IN'))
+        )
+            return false;
+        await this.model.create('STOCK_TRANSFER_IN', destination, source, null, null, {
+            category: item.category_name || item.cat_name || '',
+            product: item.name,
+            variant: item.variant || '',
+            quantity,
+            unit: item.unit_type,
+        });
+        return true;
+    }
+
     processLabel(value) {
         const text = String(value || '').trim();
         return (
@@ -125,6 +143,15 @@ class NotificationController {
                 quantity: row.quantity === null ? '-' : formatQuantity.format(Number(row.quantity)),
                 nomorator: row.nomorator || '#' + row.order_id,
                 process: this.processLabel(values.process),
+            };
+        else if (row.code === 'STOCK_TRANSFER_IN')
+            values = {
+                source_store: row.source_store || '#' + row.source_store_id,
+                category: values.category || 'Tanpa kategori',
+                product: values.product || 'Barang',
+                variant: values.variant ? ' (' + values.variant + ')' : '',
+                quantity: formatQuantity.format(Number(values.quantity) || 0),
+                unit: values.unit || '',
             };
         if (data.administrator_id != null) {
             for (const key of ['administrator', 'user', 'product', 'from_store', 'to_store']) {

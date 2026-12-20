@@ -355,7 +355,8 @@ function forConnection(db = pool) {
                 WHERE u.store_id=? AND p.date BETWEEN ? AND ? AND p.process='DIAMBIL'
                 GROUP BY p.user_id
             UNION ALL
-            SELECT 'setting' AS activity,o.user_id,COUNT(DISTINCT o.order_id) AS total
+            SELECT 'setting' AS activity,o.user_id,
+                COALESCE(SUM(CAST(oi.size AS DECIMAL(15,4))*oi.quantity),0) AS total
                 FROM orders o
                 JOIN order_items oi ON oi.order_id=o.order_id
                 JOIN products p ON p.product_id=oi.product_id

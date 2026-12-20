@@ -372,16 +372,18 @@ const statistics = endpoint(async (req, db) => {
         pickupCounts = Object.create(null),
         settingCounts = Object.create(null),
         omsetPerUser = Object.create(null);
-    for (const [method, target] of [
-        ['getReceiverCounts', receiverCounts],
-        ['getPickupCounts', pickupCounts],
-        ['getSettingCounts', settingCounts],
-    ]) {
-        for (const row of await model[method](store, startDate, endDate)) {
-            if (users?.[row.user_id] != null) target[row.user_id] = Number(row.total);
+    const counters = {
+        receiver: receiverCounts,
+        pickup: pickupCounts,
+        setting: settingCounts,
+    };
+    for (const row of await model.getEmployeeActivityCounts(store, startDate, endDate)) {
+        const target = counters[row.activity];
+        if (target && users?.[row.user_id] != null) {
+            target[row.user_id] = Number(row.total);
         }
     }
-    for (const row of await model.getUserPayments(store, startDate, endDate))
+    for (const row of await model.getUserPaymentsFast(store, startDate, endDate))
         omsetPerUser[row.user_id] =
             (omsetPerUser[row.user_id] || 0) +
             Number(row.nominal) / String(row.order_id).split(',').length;

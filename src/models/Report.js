@@ -313,7 +313,7 @@ function forConnection(db = pool) {
         return rows(
             `SELECT o.user_id, COUNT(*) as total
             FROM orders o
-            WHERE o.store_id = ? AND DATE(o.date) BETWEEN ? AND ?
+            WHERE o.store_id = ? AND o.date BETWEEN ? AND ?
             GROUP BY o.user_id`,
             [store_id, start_date, end_date]
         );
@@ -323,7 +323,7 @@ function forConnection(db = pool) {
             `SELECT p.user_id, COUNT(*) as total
             FROM projects p
             JOIN users u ON p.user_id = u.user_id
-            WHERE u.store_id = ? AND DATE(p.date) BETWEEN ? AND ? AND p.process = 'DIAMBIL'
+            WHERE u.store_id = ? AND p.date BETWEEN ? AND ? AND p.process = 'DIAMBIL'
             GROUP BY p.user_id`,
             [store_id, start_date, end_date]
         );
@@ -342,15 +342,88 @@ function forConnection(db = pool) {
             [store_id, store_id, start_date, end_date]
         );
     }
+    async function getEmployeeActivityCounts(store_id, start_date, end_date) {
+        return rows(
+            `SELECT 'receiver' AS activity,o.user_id,COUNT(*) AS total
+                FROM orders o
+                WHERE o.store_id=? AND o.date BETWEEN ? AND ?
+                GROUP BY o.user_id
+            UNION ALL
+            SELECT 'pickup' AS activity,p.user_id,COUNT(*) AS total
+                FROM projects p
+                JOIN users u ON u.user_id=p.user_id
+                WHERE u.store_id=? AND p.date BETWEEN ? AND ? AND p.process='DIAMBIL'
+                GROUP BY p.user_id
+            UNION ALL
+            SELECT 'setting' AS activity,o.user_id,COUNT(DISTINCT o.order_id) AS total
+                FROM orders o
+                JOIN order_items oi ON oi.order_id=o.order_id
+                JOIN products p ON p.product_id=oi.product_id
+                WHERE o.store_id=? AND p.store_id=? AND p.name='SETTING'
+                    AND o.date BETWEEN ? AND ?
+                GROUP BY o.user_id`,
+            [
+                store_id,
+                start_date,
+                end_date,
+                store_id,
+                start_date,
+                end_date,
+                store_id,
+                store_id,
+                start_date,
+                end_date,
+            ]
+        );
+    }
     async function getUserPayments(store_id, start_date, end_date) {
         return rows(
-            `SELECT p.nominal, p.order_id, o.order_id, o.user_id
+            `SELECT p.nominal,p.order_id,o.order_id,o.user_id
             FROM payment p
-            JOIN orders o
-                ON FIND_IN_SET(o.order_id, p.order_id)
-            WHERE p.store_id = ? AND o.store_id = ? AND p.date BETWEEN ? AND ?`,
+            JOIN orders o ON FIND_IN_SET(o.order_id,p.order_id)
+            WHERE p.store_id=? AND o.store_id=? AND p.date BETWEEN ? AND ?`,
             [store_id, store_id, start_date, end_date]
         );
+    }
+    async function getUserPaymentsFast(store_id, start_date, end_date) {
+        const payments = await rows(
+            'SELECT nominal,order_id FROM payment WHERE store_id=? AND date BETWEEN ? AND ?',
+            [store_id, start_date, end_date]
+        );
+        const paymentOrderIds = payments.map((payment) =>
+            String(payment.order_id ?? '')
+                .split(',')
+                .map((value) => value.trim())
+                .filter((value) => /^[1-9][0-9]*$/.test(value))
+        );
+        const orderIds = [...new Set(paymentOrderIds.flat())];
+        if (!orderIds.length) return [];
+
+        const usersByOrder = new Map();
+        for (let offset = 0; offset < orderIds.length; offset += 500) {
+            const batch = orderIds.slice(offset, offset + 500);
+            const orders = await rows(
+                'SELECT order_id,user_id FROM orders WHERE store_id=? AND order_id IN (?)',
+                [store_id, batch]
+            );
+            for (const order of orders) {
+                usersByOrder.set(String(order.order_id), order.user_id);
+            }
+        }
+
+        const result = [];
+        for (let index = 0; index < payments.length; index++) {
+            const payment = payments[index];
+            for (const orderId of paymentOrderIds[index]) {
+                if (!usersByOrder.has(orderId)) continue;
+                result.push({
+                    nominal: payment.nominal,
+                    order_id: orderId,
+                    user_id: usersByOrder.get(orderId),
+                });
+            }
+        }
+        return result;
     }
     return {
         getPaymentSummary,
@@ -375,7 +448,9 @@ function forConnection(db = pool) {
         getReceiverCounts,
         getPickupCounts,
         getSettingCounts,
+        getEmployeeActivityCounts,
         getUserPayments,
+        getUserPaymentsFast,
         getMaklunFileCounts,
         getMaklunIn,
         getMaklunOut,

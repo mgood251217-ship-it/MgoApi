@@ -73,7 +73,7 @@ class OrderItemController {
             weight = Tier.weightInput(product, weight, size);
             if (weight > 0) {
                 unit *= weight;
-                size = weight + ' KG';
+                size = String(weight);
             }
         }
         if (Tier.usesTime(product)) {
@@ -86,7 +86,7 @@ class OrderItemController {
                 String(name).toUpperCase() === 'SETTING';
             if (setting) time = Math.max(15, time);
             unit *= setting && !minute ? time / 60 : time;
-            size = time + ' MENIT';
+            size = String(time);
         }
         if (
             category === 'TEKSTIL' ||
@@ -178,7 +178,7 @@ class OrderItemController {
 
             if (weight > 0) {
                 length = width = time = 0;
-                size = weight + ' KG';
+                size = String(weight);
             }
         }
         if (aneka) weight = time = 0;
@@ -292,7 +292,7 @@ class OrderItemController {
             if (length <= 0) throw new BusinessError('Isi panjang lebih dari 0.');
             factor = length;
             unitType = previous.unit_type;
-            size = length + ' ' + unitType;
+            size = String(length);
         } else if (['M2', 'CM2'].includes(calculation)) {
             if (length <= 0 || width <= 0)
                 throw new BusinessError('Isi panjang dan lebar lebih dari 0.');

@@ -91,7 +91,7 @@ class ProductPriceTierController {
     static weightFromSize(size) {
         const m = String(size)
             .trim()
-            .match(/^(\d+(?:\.\d+)?)\s*KG$/i);
+            .match(/^(\d+(?:\.\d+)?)(?:\s*KG)?$/i);
         return m ? Number(m[1]) : 0;
     }
 
@@ -112,7 +112,7 @@ class ProductPriceTierController {
         if (both) return Number(both[1]) * 60 + Number(both[2]);
         const m = String(size)
             .trim()
-            .match(/^(\d+(?:\.\d+)?)\s*Menit$/i);
+            .match(/^(\d+(?:\.\d+)?)(?:\s*Menit)?$/i);
         return m ? Number(m[1]) : 0;
     }
 

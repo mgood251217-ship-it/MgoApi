@@ -267,10 +267,23 @@ const orderDetail = endpoint(async (req, res, items) => {
         laser_product_id: row.laser_product_id ?? null,
         laser_material_name: row.laser_material_name ?? null,
     }));
+    const described = Tier.describe(rows, integer(req.query.unit_schema));
     return reply(req, res, true, 'Berhasil mengambil data item', {
         order: record,
         total: await items.orders.getOneValue(order, 'total'),
-        items: Tier.describe(rows, integer(req.query.unit_schema)),
+        items: described.map((row) => {
+            const unit = String(row.unit_type || '').trim().toLowerCase();
+            const size = String(row.size || '').trim();
+            const match = size.match(/^(\d+(?:\.\d+)?)(?:\s*(kg|menit|m|cm))?$/i);
+            return {
+                ...row,
+                size_value: size,
+                size:
+                    match && ['kg', 'menit', 'm', 'cm'].includes(unit)
+                        ? `${match[1]} ${unit}`
+                        : size,
+            };
+        }),
         diskon_per_produk: Object.keys(discounts).length ? discounts : [],
         discounts: await new Discount(items.db, items.schema).getByOrder(order, items.store),
         note: note.note ?? '',

@@ -18,7 +18,7 @@ const tracksStock = (row) =>
 
 const finishingUsesLegacyLength = (finishing, size) =>
     ['M', 'CM'].includes(finishing.unit_type) &&
-    /^\d+(?:\.\d+)?\s*(?:M|CM)$/i.test(String(size).trim());
+    /^\d+(?:\.\d+)?(?:\s*(?:M|CM))?$/i.test(String(size).trim());
 
 async function saveStockTracking(db, schema, table, id, input) {
     if (!['products', 'finishings'].includes(table)) throw Error('Tabel stok tidak valid.');

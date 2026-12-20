@@ -275,13 +275,16 @@ const orderDetail = endpoint(async (req, res, items) => {
             const unit = String(row.unit_type || '').trim().toLowerCase();
             const size = String(row.size || '').trim();
             const match = size.match(/^(\d+(?:\.\d+)?)(?:\s*(kg|menit|m|cm))?$/i);
+            const dimensions = size.match(/^(\d+(?:\.\d+)?)\s*[x×X]\s*(\d+(?:\.\d+)?)$/);
+            let displaySize = size;
+            if (dimensions && ['m', 'm2', 'cm', 'cm2'].includes(unit))
+                displaySize = `${dimensions[1]}x${dimensions[2]} ${unit.startsWith('cm') ? 'cm' : 'm'}`;
+            else if (match && ['kg', 'menit', 'm', 'cm'].includes(unit))
+                displaySize = `${match[1]} ${unit}`;
             return {
                 ...row,
                 size_value: size,
-                size:
-                    match && ['kg', 'menit', 'm', 'cm'].includes(unit)
-                        ? `${match[1]} ${unit}`
-                        : size,
+                size: displaySize,
             };
         }),
         diskon_per_produk: Object.keys(discounts).length ? discounts : [],

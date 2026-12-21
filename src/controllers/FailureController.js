@@ -218,6 +218,7 @@ const index = endpoint(async (req, ctx) => {
             variant = variants.get(Number(item.product_variant_id));
         if (variant && Number(variant.product_id) !== Number(item.product_id)) variant = null;
         if (product && variant?.failed_price != null) product.failed_price = variant.failed_price;
+        item.failed_price = product ? Number(product.failed_price) || 0 : 0;
         item.variant = Number(item.product_variant_id)
             ? {
                   id: Number(item.product_variant_id),

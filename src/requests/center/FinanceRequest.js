@@ -8,7 +8,7 @@ function update(body, before, expenditure) {
     const data = {
         nominal,
         information: Input.text(body.information),
-        date: Input.date(body.date),
+        date: Input.date(body.date).slice(0, 10),
     };
     if (expenditure)
         data.expenditure_category_id = Input.id(

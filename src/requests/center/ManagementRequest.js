@@ -17,7 +17,12 @@ function text(value = '') {
 }
 function date(value) {
     const input = text(value).replace('T', ' '),
-        result = input.length === 16 ? input + ':00' : input;
+        result =
+            input.length === 10
+                ? input + ' 00:00:00'
+                : input.length === 16
+                  ? input + ':00'
+                  : input;
     const parsed = new Date(result.replace(' ', 'T') + 'Z');
     if (
         !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(result) ||

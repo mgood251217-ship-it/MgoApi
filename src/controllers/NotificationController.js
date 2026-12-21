@@ -36,6 +36,20 @@ class NotificationController {
         return true;
     }
 
+    async maklunFileUploaded(source, destination, order, fileName) {
+        if (
+            !destination ||
+            destination === source ||
+            !(await this.model.isAvailable()) ||
+            !(await this.model.getType('MAKLUN_FILE'))
+        )
+            return false;
+        await this.model.create('MAKLUN_FILE', destination, source, order, null, {
+            file_name: String(fileName || 'File Maklun'),
+        });
+        return true;
+    }
+
     async stockTransferReceived(source, destination, item, quantity) {
         if (
             !destination ||
@@ -135,8 +149,15 @@ class NotificationController {
                 ['string', 'number', 'boolean'].includes(typeof value)
             )
         );
-        const maklun = ['MAKLUN_IN', 'MAKLUN_PROCESS'].includes(row.code);
-        if (maklun)
+        const maklun = ['MAKLUN_IN', 'MAKLUN_PROCESS'].includes(row.code),
+            maklunFile = row.code === 'MAKLUN_FILE';
+        if (maklunFile)
+            values = {
+                source_store: row.source_store || '#' + row.source_store_id,
+                file_name: data.file_name || 'File Maklun',
+                nomorator: row.nomorator || '#' + row.order_id,
+            };
+        else if (maklun)
             values = {
                 source_store: row.source_store || '#' + row.source_store_id,
                 product: row.product_name || 'item #' + row.order_item_id,
@@ -178,7 +199,7 @@ class NotificationController {
             created_at: timestamp(row.created_at),
             read_at: timestamp(row.read_at),
             order_date: row.order_date ? row.order_date.slice(0, 10) : null,
-            active: maklun && Boolean(Number(row.active)),
+            active: (maklun || maklunFile) && Boolean(Number(row.active)),
         };
     }
 

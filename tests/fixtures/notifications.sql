@@ -16,7 +16,8 @@ CREATE TABLE notification_types(id INT PRIMARY KEY,code VARCHAR(50),title VARCHA
 INSERT INTO notification_types VALUES(1,'MAKLUN_IN','Maklun masuk','{source_store}: {product} {quantity} / {nomorator}'),
 (2,'MAKLUN_PROCESS','Proses maklun','{source_store}: {product} {process} / {nomorator}'),
 (3,'PAYMENT_UPDATE','Pembayaran diubah','{administrator} / {nomorator} / {details} / {nominal}'),
-(4,'PRODUCT_CREATE','Produk ditambah','{administrator}: {product}'),(5,'OTHER','Lainnya','{text}');
+(4,'PRODUCT_CREATE','Produk ditambah','{administrator}: {product}'),(5,'OTHER','Lainnya','{text}'),
+(6,'MAKLUN_FILE','File Maklun','Cabang {source_store} mengirim file {file_name} untuk nota {nomorator}.');
 CREATE TABLE store_notifications(id INT PRIMARY KEY AUTO_INCREMENT,notification_type_id INT,store_id INT,source_store_id INT NULL,order_id INT NULL,order_item_id INT NULL,data TEXT NULL,created_at DATETIME,read_at DATETIME NULL,KEY idx_store_id(store_id,id));
 INSERT INTO store_notifications VALUES(1,5,8,NULL,NULL,NULL,'{"text":"PESAN 1"}','2026-12-03 10:00:00',NULL);
 INSERT INTO store_notifications VALUES(2,5,8,NULL,NULL,NULL,'{"text":"PESAN 2"}','2026-12-03 10:00:00',NULL);

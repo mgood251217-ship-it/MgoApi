@@ -46,6 +46,13 @@ async function findPending(order, user, name, size) {
     );
     return row;
 }
+async function destinations(order, source) {
+    const [rows] = await db.query(
+        'SELECT DISTINCT maklun AS store_id FROM order_items WHERE order_id=? AND store_id=? AND maklun>0',
+        [order, source]
+    );
+    return rows.map((row) => Number(row.store_id));
+}
 async function insert(data, startedAt) {
     const [result] = await db.query('INSERT INTO order_maklun_files SET ?', [
         { ...data, created_at: dateTime(startedAt) },
@@ -58,4 +65,4 @@ async function complete(id) {
 async function remove(id) {
     await db.query('DELETE FROM order_maklun_files WHERE id=?', [id]);
 }
-module.exports = { access, list, find, findPending, insert, complete, remove };
+module.exports = { access, list, find, findPending, destinations, insert, complete, remove };

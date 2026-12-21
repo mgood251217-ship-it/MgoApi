@@ -1,9 +1,13 @@
 const Model = require('../models/OrderMaklunFile');
+const pool = require('../config/db');
+const Schema = require('../models/Schema');
+const Notification = require('./NotificationController');
 const Input = require('../requests/MaklunFileRequest');
 const Drive = require('../utils/googleDrive');
 const handler = require('../middleware/asyncHandler');
 const { success } = require('../utils/response');
 const BusinessError = require('../utils/BusinessError');
+const { updateStoreCache } = require('../utils/cacheHelpers');
 const { extname } = require('node:path');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -109,7 +113,7 @@ const progress = handler(async (req, res) => {
     return success(res, { offset });
 });
 const complete = handler(async (req, res) => {
-    const { order } = await owned(req, true),
+    const { order, scope } = await owned(req, true),
         row = await Model.find(Input.id(req.body.id), order);
     if (!row) throw new BusinessError('Lampiran tidak ditemukan.');
     const response = await Drive.request(
@@ -125,7 +129,29 @@ const complete = handler(async (req, res) => {
         file.appProperties?.mgo_order !== String(order)
     )
         throw new BusinessError('Isi unggahan belum sesuai. Silakan lanjutkan upload.');
-    await Model.complete(row.id);
+    if (!row.ready) {
+        await Model.complete(row.id);
+        const notification = new Notification(pool, new Schema(pool));
+        let destinations = [];
+        try {
+            destinations = await Model.destinations(order, scope.store_id);
+        } catch (error) {
+            console.error('Maklun file destinations:', error.code || error.name);
+        }
+        for (const destination of destinations) {
+            try {
+                const notified = await notification.maklunFileUploaded(
+                    scope.store_id,
+                    destination,
+                    order,
+                    row.name
+                );
+                if (notified) updateStoreCache(destination, ['maklun', 'notifications']);
+            } catch (error) {
+                console.error('Maklun file notification:', error.code || error.name);
+            }
+        }
+    }
     return success(res, null, 'File berhasil diunggah.');
 });
 const remove = handler(async (req, res) => {

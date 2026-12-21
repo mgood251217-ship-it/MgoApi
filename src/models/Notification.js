@@ -51,7 +51,8 @@ class Notification {
       COALESCE(p.name,oi.judul) AS product_name,oi.quantity,
       CASE WHEN o.order_id IS NOT NULL AND
         ((t.code='MAKLUN_IN' AND oi.maklun=n.store_id)
-        OR (t.code='MAKLUN_PROCESS' AND oi.maklun=n.source_store_id)) THEN 1 ELSE 0 END AS active
+        OR (t.code='MAKLUN_PROCESS' AND oi.maklun=n.source_store_id)
+        OR (t.code='MAKLUN_FILE' AND EXISTS(SELECT 1 FROM order_items fi WHERE fi.order_id=n.order_id AND fi.store_id=o.store_id AND fi.maklun=n.store_id))) THEN 1 ELSE 0 END AS active
       FROM store_notifications n JOIN notification_types t ON t.id=n.notification_type_id
       LEFT JOIN stores s ON s.store_id=n.source_store_id
       LEFT JOIN orders o ON o.order_id=n.order_id AND o.store_id=CASE WHEN t.code='MAKLUN_PROCESS' THEN n.store_id ELSE n.source_store_id END

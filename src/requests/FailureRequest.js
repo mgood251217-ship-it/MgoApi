@@ -53,6 +53,7 @@ function validate(body, store) {
         'failure_cause_other',
     ])
         data[key] = str(scalar(body, key, '')).trim();
+    data.loss_burden = data.loss_burden.toUpperCase();
     const variant = scalar(body, 'product_variant_id', 0);
     data.product_variant_id = id(
         variant === '' || variant === null ? 0 : variant,
@@ -88,6 +89,9 @@ function validate(body, store) {
 
 function validateCreate(body, store) {
     const data = validate(body, store);
+    if (data.user_id_fail <= 0) throw new BusinessError('Pilih operator kegagalan.');
+    if (!['KANTOR', 'OPERATOR'].includes(data.loss_burden))
+        throw new BusinessError('Pilih beban kerugian yang valid.');
     if (data.product_id <= 0 || data.quantity <= 0)
         throw new BusinessError('Pilih produk dan isi jumlah lebih dari 0.');
     return data;

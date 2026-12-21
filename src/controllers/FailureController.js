@@ -286,6 +286,11 @@ const reasons = endpoint(async (req, ctx) => ({
 }));
 const create = endpoint(async (req, ctx) => {
     const data = FailureRequest.validateCreate(req.body, ctx.store);
+    const [operators] = await ctx.db.query(
+        'SELECT 1 FROM users WHERE user_id=? AND store_id=? AND is_deleted=0 LIMIT 1',
+        [data.user_id_fail, ctx.store]
+    );
+    if (!operators.length) throw new BusinessError('Operator tidak ditemukan di toko ini.');
     const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
     if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
     if (data.product_variant_id) {

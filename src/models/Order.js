@@ -333,8 +333,28 @@ function forConnection(db = pool) {
             values.push(system);
         }
         if (search !== '') {
-            where += ' AND (customer_name LIKE ? OR nomorator LIKE ?)';
-            values.push('%' + search + '%', '%' + search + '%');
+            const searchableItems = ['oi.judul LIKE ?', 'p.name LIKE ?'];
+            if (await schema.has('order_items', 'product_variant_data'))
+                searchableItems.push('oi.product_variant_data LIKE ?');
+            if (
+                (await schema.has('order_items', 'product_variant_id')) &&
+                await schema.has(
+                    'product_variants',
+                    'id',
+                    'product_id',
+                    'store_id',
+                    'options_json'
+                )
+            )
+                searchableItems.push(
+                    'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.id=oi.product_variant_id AND pv.product_id=oi.product_id AND pv.store_id=oi.store_id AND pv.options_json LIKE ?)'
+                );
+            where += ` AND (customer_name LIKE ? OR nomorator LIKE ? OR EXISTS (SELECT 1 FROM order_items oi LEFT JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id WHERE oi.order_id=orders.order_id AND oi.store_id=orders.store_id AND (${searchableItems.join(' OR ')})))`;
+            values.push(
+                '%' + search + '%',
+                '%' + search + '%',
+                ...searchableItems.map(() => '%' + search + '%')
+            );
         }
         if (categories.length) {
             where += ` AND EXISTS(SELECT 1 FROM order_items oi JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id JOIN categories c ON c.category_id=p.category_id AND c.store_id=p.store_id WHERE oi.order_id=orders.order_id AND oi.store_id=orders.store_id AND UPPER(TRIM(c.name)) IN (?))`;

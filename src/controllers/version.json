@@ -1,17 +1,17 @@
 {
-  "version": "2.1.7",
-  "min_required_version": "2.1.7",
-  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7_x64-setup.exe",
-  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7.apk",
-  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.7/MgoDesktop_2.1.7_amd64.deb",
+  "version": "2.1.8",
+  "min_required_version": "2.1.8",
+  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8_x64-setup.exe",
+  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8.apk",
+  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8_amd64.deb",
   "force_update": false,
   "release_notes": [
-    "📦 feat: Pengelompokan Maklun per Order: Maklun sekarang dikelompokkan berdasarkan order supaya pekerjaan dari setiap pesanan lebih mudah dilihat dan dipantau.",
-    "📁 feat: Upload File Maklun Antar Cabang (BETA): Menambahkan fitur upload file maklun untuk mempermudah pengiriman dan penerimaan file antar cabang.",
-    "📅 feat: Pemilihan Bulan & Tahun Custom: Menambahkan pilihan bulan dan tahun secara custom supaya pengguna lebih bebas menentukan periode data yang ingin dilihat.",
-    "👷 feat: Pengelompokan Kegagalan per Operator: Data kegagalan sekarang dikelompokkan berdasarkan operator supaya hasil pekerjaan dan catatan kegagalan lebih mudah dianalisis.",
-    "💰 feat: Harga Maklun & Kegagalan: Menambahkan harga maklun dan kegagalan untuk produk tertentu.",
-    "🗓️ fix: Perbaikan Filter Tanggal: Memperbaiki error yang menyebabkan aplikasi crash saat memilih filter tanggal.",
-    "🏷️ fix: Perbaikan Harga Stiker Oneway: Memperbaiki masalah harga produk Stiker Oneway yang sebelumnya salah masuk ke perhitungan minimum order."
+    "🔔 feat: Notifikasi Pengiriman Stok Opname: Menambahkan notifikasi untuk aktivitas pengiriman stok opname supaya pengguna bisa mengetahui saat ada pengiriman stok.",
+    "⏱️ update: Statistik Waktu Setting Karyawan: Mengubah statistik karyawan dari jumlah setting menjadi total waktu setting supaya durasi pekerjaan lebih mudah dipantau dan dianalisis.",
+    "👷 feat: Keterangan Operator Maklun: Menambahkan informasi operator pada data maklun supaya lebih mudah mengetahui siapa yang mengerjakan pekerjaan tersebut.",
+    "🧾 feat: Satuan di Invoice: Menambahkan informasi satuan pada invoice supaya detail produk dan jumlah pesanan lebih jelas.",
+    "🔍 feat: Searching Produk di Halaman Order: Menambahkan fitur pencarian produk di halaman order supaya lebih mudah mencari order.",
+    "🔔 feat: Notifikasi File Maklun: Menambahkan notifikasi saat ada penambahan atau pembaruan file maklun, sehingga cabang terkait bisa mengetahui perubahan file.",
+    "💰 update: Informasi Harga Kegagalan: Menambahkan tampilan harga kegagalan yang lebih jelas supaya biaya kegagalan lebih mudah diketahui dan dipahami."
   ]
 }

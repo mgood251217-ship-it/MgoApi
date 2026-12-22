@@ -1,13 +1,9 @@
 const { read, write, Input } = require('./StockContext');
 const Model = require('../../models/center/GlobalStock');
-const Stores = require('../../models/center/Store');
 const Access = require('../../models/center/AdministratorAccess');
 const { requiredFor } = require('../../utils/centerPermissions');
 const Report = require('../GlobalStockReportController');
-const Csv = require('../../requests/center/StockCsvRequest');
 const N = require('../../utils/globalStockNumbers');
-const transaction = require('../../utils/centerTransaction');
-const asyncHandler = require('../../middleware/asyncHandler');
 const BusinessError = require('../../utils/BusinessError');
 const actions = [
     'add_global_stock',
@@ -16,8 +12,6 @@ const actions = [
     'add_global_stock_category',
     'edit_global_stock_category',
     'delete_global_stock_category',
-    'import_global_stock',
-    'export_global_stock',
     'migrate_global_stock',
 ];
 const index = read(async ({ req, db, stores, store }) => {
@@ -159,67 +153,6 @@ function catalog(isCategory, command) {
         };
     });
 }
-const importCsv = write(async ({ req, model, store }) => {
-    await model.requireCatalog();
-    const rows = Csv.read(req.file),
-        counts = { imported: 0, updated: 0, unchanged: 0 },
-        categories = new Map();
-    for (const row of rows) {
-        if (!categories.has(row.category)) {
-            const matches = (await model.core.getCategories(store))
-                .filter((c) => c.name.toUpperCase() === row.category.toUpperCase())
-                .sort((a, b) => Number(a.id) - Number(b.id));
-            categories.set(
-                row.category,
-                matches[0]?.id ||
-                    (await model.save('global_stock_categories', 0, {
-                        store_id: store,
-                        name: row.category,
-                    }))
-            );
-        }
-        const category = categories.get(row.category),
-            old = await model.imported(
-                store,
-                category,
-                row.name,
-                row.variant,
-                row.explicit_unit ? row.unit_type : null
-            );
-        if (!old) {
-            await model.save('global_stocks', 0, {
-                store_id: store,
-                global_stock_category_id: category,
-                name: row.name,
-                variant: row.variant,
-                unit_type: row.unit_type,
-                price: row.price,
-            });
-            counts.imported++;
-        } else if (Number(row.price) > 0 && Number(row.price) !== Number(old.price)) {
-            await model.save('global_stocks', old.id, { price: row.price }, store);
-            counts.updated++;
-        } else counts.unchanged++;
-    }
-    return counts;
-});
-const exportCsv = asyncHandler(async (req, res) => {
-    const store = Input.id(req.centerStore),
-        rows = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id);
-            return new Model(db).core.getStocks(store);
-        }, true),
-        csv = Csv.encode([
-            ['Nama Kategori', 'Nama Barang', 'Varian', 'Satuan', 'Harga Dasar'],
-            ...rows.map((r) => [r.category_name, r.name, r.variant, r.unit_type, r.price]),
-        ]);
-    res.set('Content-Type', 'text/csv; charset=utf-8');
-    res.set(
-        'Content-Disposition',
-        'attachment; filename="Master_Barang_' + store + '_' + Input.today() + '.csv"'
-    );
-    return res.send(csv);
-});
 module.exports = {
     index,
     create: catalog(false, 'add'),
@@ -228,6 +161,4 @@ module.exports = {
     createCategory: catalog(true, 'add'),
     updateCategory: catalog(true, 'edit'),
     deleteCategory: catalog(true, 'delete'),
-    importCsv,
-    exportCsv,
 };

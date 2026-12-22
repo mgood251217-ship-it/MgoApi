@@ -28,8 +28,6 @@ const definitions = {
     },
     'Stok Opname': {
         'migrate_global_stock': 'Migrasi/gabung barang stok',
-        'import_global_stock': 'Impor CSV barang stok',
-        'export_global_stock': 'Ekspor CSV barang stok',
         'add_global_stock': 'Tambah barang stok',
         'edit_global_stock': 'Ubah barang stok',
         'delete_global_stock': 'Hapus barang stok',
@@ -64,8 +62,6 @@ function requiredFor(action, input = {}) {
         required = key ? [key] : [];
     if (action === 'migrate_global_stock')
         required.push('edit_global_stock', 'delete_global_stock');
-    if (action === 'import_global_stock')
-        required.push('add_global_stock', 'add_global_stock_category', 'edit_global_stock');
     if (action === 'delete_global_stock_category') required.push('delete_global_stock');
     if (
         action === 'migrate_product' &&

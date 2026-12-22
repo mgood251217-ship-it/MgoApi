@@ -147,47 +147,6 @@ let connection,
         );
         const source = await connection.query('SELECT price FROM global_stocks WHERE id=?', [b.id]);
         assert.equal(Number(source[0][0].price), 1200.2);
-        const csv = await call(stocks, 'exportCsv');
-        assert(csv.includes('Nama Kategori,Nama Barang,Varian,Satuan,Harga Dasar'));
-        const data =
-            'Nama Kategori;Nama Barang;Varian;Satuan;Harga Dasar\r\n"' +
-            name +
-            '";"' +
-            name +
-            ' CSV";"VAR;SATU";ROLL;"1234,20"\r\n';
-        const imported = await call(
-            stocks,
-            'importCsv',
-            {},
-            {},
-            {},
-            { originalname: 'test.csv', buffer: Buffer.from(data) }
-        );
-        assert.equal(imported.imported, 1);
-        const repeated = await call(
-            stocks,
-            'importCsv',
-            {},
-            {},
-            {},
-            { originalname: 'test.csv', buffer: Buffer.from(data) }
-        );
-        assert.equal(repeated.unchanged, 1);
-        const csvReader = require('../src/requests/center/StockCsvRequest');
-        assert.throws(
-            () =>
-                csvReader.read({ originalname: 'bad.csv', buffer: Buffer.from('salah,header\n') }),
-            /header/
-        );
-        assert.equal(
-            csvReader.read({
-                originalname: 'quoted.csv',
-                buffer: Buffer.from(
-                    '"Nama Kategori";"Nama Barang";"Varian";"Satuan";"Harga Dasar"\nCAT;ITEM;;PCS;1000\n'
-                ),
-            })[0].price,
-            '1000'
-        );
         const legacy = require('../src/requests/center/StockRequest').metadata({ size: 'M' });
         assert.equal(legacy.variant, 'M');
         assert.equal(legacy.unit_type, 'PCS');
@@ -449,7 +408,7 @@ let connection,
         console.log(
             'PASS: ' +
                 checks +
-                ' pemeriksaan tahap 5 lokal; laporan, katalog/CSV, master/hubungan, provision berulang dan migrasi saldo/riwayat 4 desimal.'
+                ' pemeriksaan tahap 5 lokal; laporan, katalog, master/hubungan, provision berulang dan migrasi saldo/riwayat 4 desimal.'
         );
     } finally {
         await connection.rollback();

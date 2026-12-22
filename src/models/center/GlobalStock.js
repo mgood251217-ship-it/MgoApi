@@ -253,16 +253,6 @@ class GlobalStock {
         );
         if (r.affectedRows !== sources.length) throw Error('Barang sumber gagal dihapus.');
     }
-    async imported(store, category, name, variant, unit) {
-        const [rows] = await this.db.query(
-            "SELECT id,price FROM global_stocks WHERE store_id=? AND global_stock_category_id=? AND LOWER(name)=LOWER(?) AND LOWER(TRIM(COALESCE(variant,'')))=LOWER(?) AND (? IS NULL OR UPPER(TRIM(unit_type))=?) ORDER BY id LIMIT 2",
-            [store, category, name, variant, unit, unit]
-        );
-        if (rows.length > 1)
-            throw new BusinessError(
-                'Barang duplikat. Gunakan CSV dengan kolom Satuan dan rapikan barang ganda.'
-            );
-        return rows[0];
-    }
+
 }
 module.exports = GlobalStock;

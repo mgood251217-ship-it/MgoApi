@@ -9,7 +9,7 @@ const Laser = require('./ProductLaserConversionController');
 const Schema = require('../models/Schema');
 const BusinessError = require('../utils/BusinessError');
 const { integer, number } = require('../utils/orderValues');
-const { tracksStock } = require('../utils/productStock');
+const { tracksStock, productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 
 function parseSize(product, size) {
@@ -28,6 +28,41 @@ function parseSize(product, size) {
         time: Tier.timeFromSize(size),
         weight,
     };
+}
+
+function failurePricing(ctx, product, finishing, qty, length, width, time, weight, size) {
+    const category = String(product.category || '').trim().toUpperCase(),
+        name = String(product.name || '').trim().toUpperCase(),
+        apparel =
+            category === 'TEKSTIL' ||
+            (category === 'DTF' && name.includes('KAOS') && productUnitType(product) === 'PCS'),
+        sizeLevel = apparel
+            ? {
+                  XL: 1,
+                  '2XL': 2,
+                  '3XL': 3,
+                  '4XL': 4,
+                  '5XL': 5,
+              }[String(size || '').trim().toUpperCase()] || 0
+            : 0,
+        pricing = ctx.items.calculate(
+            product,
+            Number(product.failed_price),
+            finishing,
+            qty,
+            length,
+            width,
+            time,
+            weight,
+            sizeLevel ? '' : size
+        );
+    if (sizeLevel) {
+        const surcharge = sizeLevel * 7000;
+        pricing.unit += surcharge;
+        pricing.amount += surcharge * qty;
+        pricing.size = size;
+    }
+    return pricing;
 }
 
 async function prepare(ctx, product, data) {
@@ -83,9 +118,9 @@ async function prepare(ctx, product, data) {
             quantity,
         });
     }
-    const pricing = ctx.items.calculate(
+    const pricing = failurePricing(
+        ctx,
         product,
-        Number(product.failed_price),
         price,
         data.quantity,
         length,
@@ -241,9 +276,9 @@ const index = endpoint(async (req, ctx) => {
             date.getUTCFullYear();
         const size = product ? parseSize(product, item.size) : {};
         item.total_loss = product
-            ? ctx.items.calculate(
+            ? failurePricing(
+                  ctx,
                   product,
-                  Number(product.failed_price),
                   selected.reduce((sum, row) => sum + Number(row.failed_price), 0),
                   integer(item.quantity),
                   size.length,

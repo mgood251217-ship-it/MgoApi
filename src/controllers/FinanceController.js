@@ -299,9 +299,13 @@ const deleteTf = endpoint(async (req, res) => {
     return reply(req, res, true, notify(req.user.store_id, ['payments'], message));
 });
 const syncFinanceInterval = endpoint(async (req, res) => {
+    const { start, end } = FinanceRequest.interval({
+        start_date: req.body.start_date,
+        end_date: req.body.end_date,
+    });
     const dates = getDatesFromRange(
-        FinanceRequest.dateOnly(req.body.start_date),
-        FinanceRequest.dateOnly(req.body.end_date)
+        start,
+        end
     );
     await transaction(req, async (ctx) => {
         for (const date of dates) await refreshDailyFinance(ctx.model, ctx.store, date);

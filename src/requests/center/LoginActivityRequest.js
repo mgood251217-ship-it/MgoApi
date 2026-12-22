@@ -1,5 +1,6 @@
 const { dateTime } = require('../../utils/orderValues');
 const BusinessError = require('../../utils/BusinessError');
+const { validateDateRange } = require('../../utils/dateRange');
 
 function date(value) {
     if (typeof value !== 'string') throw new BusinessError('Tanggal tidak valid.');
@@ -16,6 +17,7 @@ function validate(query) {
     const start = date(query.start_date ?? dateTime().slice(0, 10)),
         end = date(query.end_date ?? dateTime().slice(0, 10));
     if (start > end) throw new BusinessError('Tanggal awal tidak boleh melewati tanggal akhir.');
+    validateDateRange(start, end);
     const store = query.store_id ?? 0,
         source = query.source ?? '';
     if (

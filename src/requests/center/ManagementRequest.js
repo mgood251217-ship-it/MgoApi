@@ -1,5 +1,6 @@
 const BusinessError = require('../../utils/BusinessError');
 const { dateTime } = require('../../utils/orderValues');
+const { validateDateRange } = require('../../utils/dateRange');
 
 function id(value, message = 'ID tidak valid.', min = 1) {
     if (
@@ -34,10 +35,11 @@ function date(value) {
 }
 function interval(query) {
     const today = dateTime().slice(0, 10),
-        start = query.start_date ?? today,
-        end = query.end_date ?? today;
+        start = String(query.start_date ?? '').trim() || today,
+        end = String(query.end_date ?? '').trim() || today;
     date(start + ' 00:00:00');
     date(end + ' 23:59:59');
+    validateDateRange(start, end);
     return {
         start,
         end,

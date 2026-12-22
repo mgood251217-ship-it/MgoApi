@@ -1,6 +1,7 @@
 const BusinessError = require('../utils/BusinessError');
 const { dateTime } = require('../utils/orderValues');
 const { moneyInputDecimal } = require('../utils/money');
+const { validateDateRange } = require('../utils/dateRange');
 
 function dateOnly(value) {
     if (typeof value !== 'string') throw new BusinessError('Tanggal tidak valid.');
@@ -35,7 +36,10 @@ function input(body) {
 }
 function interval(query) {
     const today = dateTime().slice(0, 10);
-    return { start: dateOnly(query.start_date ?? today), end: dateOnly(query.end_date ?? today) };
+    const start = dateOnly(query.start_date ?? today),
+        end = dateOnly(query.end_date ?? today);
+    validateDateRange(start, end);
+    return { start, end };
 }
 
 module.exports = { input, interval, dateOnly };

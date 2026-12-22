@@ -1,6 +1,7 @@
 const Input = require('./CatalogRequest');
 const { dateTime } = require('../../utils/orderValues');
 const BusinessError = require('../../utils/BusinessError');
+const { validateDateRange } = require('../../utils/dateRange');
 function day(value = dateTime().slice(0, 10)) {
     if (typeof value !== 'string') throw new BusinessError('Tanggal tidak valid.');
     Input.date(value + ' 00:00:00');
@@ -10,6 +11,7 @@ function period(query) {
     const start = day(query.start_date),
         end = day(query.end_date);
     if (start > end) throw new BusinessError('Tanggal awal tidak boleh melewati tanggal akhir.');
+    validateDateRange(start, end);
     const until = new Date(end + 'T00:00:00Z');
     until.setUTCDate(until.getUTCDate() + 1);
     return {

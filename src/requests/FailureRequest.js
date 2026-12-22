@@ -1,5 +1,6 @@
 const BusinessError = require('../utils/BusinessError');
 const { dateTime, integer } = require('../utils/orderValues');
+const { validateDateRange } = require('../utils/dateRange');
 
 const str = (value) =>
     value == null ? '' : typeof value === 'boolean' ? (value ? '1' : '') : String(value);
@@ -100,9 +101,13 @@ function info(body, store) {
     return { failure_id: integer(body.failure_id), info: str(body.info).trim(), store_id: store };
 }
 function interval(query) {
+    const today = dateTime().slice(0, 10),
+        start = str(query.start_date).trim() || today,
+        end = str(query.end_date).trim() || today;
+    validateDateRange(start, end);
     return {
-        start: query.start_date ?? dateTime().slice(0, 10),
-        end: query.end_date ?? dateTime().slice(0, 10),
+        start,
+        end,
     };
 }
 

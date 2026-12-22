@@ -9,6 +9,7 @@ const Items = require('./OrderItemController');
 const Tier = require('./ProductPriceTierController');
 const asyncHandler = require('../middleware/asyncHandler');
 const { number, integer, dateTime, encrypt } = require('../utils/orderValues');
+const { validateDateRange } = require('../utils/dateRange');
 const { productionOrderCategories } = require('../utils/userProduction');
 const {
     updateStoreCache,
@@ -64,8 +65,11 @@ const index = endpoint(async (req, res, items) => {
         role = String(user.role).toUpperCase(),
         search = String(req.query.search ?? '').trim(),
         today = dateTime().slice(0, 10),
-        start = (req.query.start_date ?? today) + ' 00:00:00',
-        end = (req.query.end_date ?? today) + ' 23:59:59';
+        startDate = String(req.query.start_date ?? '').trim() || today,
+        endDate = String(req.query.end_date ?? '').trim() || today;
+    validateDateRange(startDate, endDate);
+    const start = startDate + ' 00:00:00',
+        end = endDate + ' 23:59:59';
     const all = ['PRODUKSI', 'MANAGER', 'ADMIN'].includes(role),
         system = all || role === 'SETTING' ? 'OFFLINE' : 'ONLINE';
     const [[setting]] = await items.db.query('SELECT * FROM user_setting WHERE user_id=?', [

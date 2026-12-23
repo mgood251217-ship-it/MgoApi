@@ -348,6 +348,7 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
                 stores,
                 {
                     ...input,
+                    provide_price: input.provide_new_price ?? 0,
                     provide_variant_ids: [variant],
                     provide_variant_prices: { [variant]: input.provide_new_price ?? '' },
                     provide_recipes: { [variant]: input.provide_new_recipes ?? [] },

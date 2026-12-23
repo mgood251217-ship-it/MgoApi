@@ -41,6 +41,13 @@ async function prepare(model, global, input) {
 }
 async function provide(model, global, stores, input, administrator) {
     const price = Input.price(input.provide_price);
+    if (Object.hasOwn(input, 'target_store_ids')) {
+        const ids = Input.ids(input.target_store_ids),
+            allowed = new Set(stores.map((store) => Number(store.store_id)));
+        if (!ids.length || ids.some((id) => !allowed.has(id)))
+            throw new BusinessError('Cabang tujuan tidak valid.');
+        stores = stores.filter((store) => ids.includes(Number(store.store_id)));
+    }
     if (!Input.fold(global.category))
         throw new BusinessError('Isi kategori master produk terlebih dahulu.');
     if (
@@ -122,11 +129,14 @@ async function provide(model, global, stores, input, administrator) {
                 await model.history(product, administrator);
             counts.created++;
             cache.add(sid);
-        } else if (!Number(matches[0].global_product_id)) {
-            await model.linkLocal(sid, product, global.id);
-            counts.connected++;
+        } else {
+            if (!Number(matches[0].global_product_id)) {
+                await model.linkLocal(sid, product, global.id);
+                counts.connected++;
+                current = current.map((v) => ({ ...v, global_variant_id: null }));
+            }
+            await model.update('products', product, { price });
             cache.add(sid);
-            current = current.map((v) => ({ ...v, global_variant_id: null }));
         }
         for (const [id, variant] of variants) {
             if (current.some((v) => Number(v.global_variant_id) === id)) continue;

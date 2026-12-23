@@ -5,6 +5,7 @@ const { pipeline } = require('stream/promises');
 const asyncHandler = require('../middleware/asyncHandler');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const env = require('../config/env');
+const BusinessError = require('../utils/BusinessError');
 const storeModel = require('../models/Store');
 
 function respond(req, res, ok, message, data = [], status = 200) {
@@ -64,6 +65,8 @@ const updateMachine = endpoint(async (req, res) => {
 });
 const deleteMachine = endpoint(async (req, res) => {
     const id = StoreRequest.deleteMachine(req);
+    if (await storeModel.machineHasTroubles(id, req.user.store_id))
+        throw new BusinessError('Mesin tidak bisa dihapus karena masih memiliki riwayat trouble.');
     if (!(await storeModel.deleteMachine(id, req.user.store_id)))
         return respond(req, res, false, 'Gagal menghapus mesin', [], 500);
     updateStoreCache(req.user.store_id, 'machines');

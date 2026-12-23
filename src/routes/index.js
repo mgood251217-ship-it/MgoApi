@@ -10,6 +10,7 @@ const productActions = require('./ProductRoutes');
 const financeActions = require('./FinanceRoutes');
 const paymentActions = require('./PaymentRoutes');
 const storeActions = require('./StoreRoutes');
+const machineTroubleActions = require('./MachineTroubleRoutes');
 const orderActions = require('./OrderRoutes');
 const reportActions = require('./ReportRoutes');
 const locationActions = require('./LocationRoutes');
@@ -30,6 +31,7 @@ const actions = {
     ...financeActions,
     ...paymentActions,
     ...storeActions,
+    ...machineTroubleActions,
     ...orderActions,
     ...reportActions,
     ...locationActions,

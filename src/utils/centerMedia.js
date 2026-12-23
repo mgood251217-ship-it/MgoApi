@@ -100,6 +100,8 @@ async function remove(folder, name) {
 }
 const branchFolder = (name, date) =>
     'image/branch_check/' + name.replace(/[^A-Za-z0-9_-]+/g, '_') + '/' + date.split('-').join('/');
+const troubleFolder = (name, date) =>
+    'trouble_mesin/' + name.replace(/[^A-Za-z0-9_-]+/g, '_') + '/' + date.split('-').join('/');
 const url = (folder, name) =>
     env.uploadUrl.replace(/\/+$/, '') + '/' + folder + '/' + encodeURIComponent(name);
-module.exports = { image, video, remove, branchFolder, url };
+module.exports = { image, video, remove, branchFolder, troubleFolder, url };

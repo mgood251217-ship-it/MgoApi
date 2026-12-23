@@ -38,6 +38,14 @@ async function updateMachine(data) {
     return result.affectedRows > 0;
 }
 
+async function machineHasTroubles(id, storeId) {
+    const [[row]] = await db.query(
+        'SELECT 1 AS found FROM machine_troubles WHERE machine_id=? AND store_id=? LIMIT 1',
+        [id, storeId]
+    );
+    return Boolean(row);
+}
+
 async function deleteMachine(id, storeId) {
     await db.query('DELETE FROM machine WHERE machine_id = ? AND store_id = ?', [id, storeId]);
     return true;
@@ -50,4 +58,5 @@ module.exports = {
     createMachine,
     updateMachine,
     deleteMachine,
+    machineHasTroubles,
 };

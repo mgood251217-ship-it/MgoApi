@@ -18,8 +18,10 @@ function day(value, optional = false) {
     if (!text && optional) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text))
         throw new BusinessError('Tanggal perbaikan tidak valid.');
-    const date = new Date(`${text}T00:00:00`);
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text)
+    const [year, month, date] = text.split('-').map(Number);
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (year < 1000 || month < 1 || month > 12 || date < 1 || date > daysInMonth[month - 1])
         throw new BusinessError('Tanggal perbaikan tidak valid.');
     return text;
 }

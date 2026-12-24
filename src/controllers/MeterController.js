@@ -412,7 +412,7 @@ const getBahanSublim = endpoint(async (ctx) => {
         const size = String(row.size || '')
                 .trim()
                 .toUpperCase(),
-            weight = size.match(/^(\d+(?:\.\d+)?)\s*KG$/),
+            weight = unit === 'KG' ? size.match(/^(\d+(?:\.\d+)?)$/) : null,
             area = size.match(/^(\d+(?:\.\d+)?)[X](\d+(?:\.\d+)?)$/);
         if (
             (!weight && !area) ||

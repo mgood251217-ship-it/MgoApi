@@ -1,17 +1,17 @@
 {
-  "version": "2.1.8",
-  "min_required_version": "2.1.8",
-  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8_x64-setup.exe",
-  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8.apk",
-  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.8/MgoDesktop_2.1.8_amd64.deb",
+  "version": "2.1.9",
+  "min_required_version": "2.1.9",
+  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9_x64-setup.exe",
+  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9.apk",
+  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9_amd64.deb",
   "force_update": false,
   "release_notes": [
-    "🔔 feat: Notifikasi Pengiriman Stok Opname: Menambahkan notifikasi untuk aktivitas pengiriman stok opname supaya pengguna bisa mengetahui saat ada pengiriman stok.",
-    "⏱️ update: Statistik Waktu Setting Karyawan: Mengubah statistik karyawan dari jumlah setting menjadi total waktu setting supaya durasi pekerjaan lebih mudah dipantau dan dianalisis.",
-    "👷 feat: Keterangan Operator Maklun: Menambahkan informasi operator pada data maklun supaya lebih mudah mengetahui siapa yang mengerjakan pekerjaan tersebut.",
-    "🧾 feat: Satuan di Invoice: Menambahkan informasi satuan pada invoice supaya detail produk dan jumlah pesanan lebih jelas.",
-    "🔍 feat: Searching Produk di Halaman Order: Menambahkan fitur pencarian produk di halaman order supaya lebih mudah mencari order.",
-    "🔔 feat: Notifikasi File Maklun: Menambahkan notifikasi saat ada penambahan atau pembaruan file maklun, sehingga cabang terkait bisa mengetahui perubahan file.",
-    "💰 update: Informasi Harga Kegagalan: Menambahkan tampilan harga kegagalan yang lebih jelas supaya biaya kegagalan lebih mudah diketahui dan dipahami."
+    "🖥️ feat: Dukungan Linux: Menambahkan link download khusus Linux dengan format .deb agar aplikasi bisa diinstal pada sistem Linux.",
+    "🔧 feat: Pencatatan Trouble Mesin: Menambahkan fitur untuk mencatat masalah atau kendala pada mesin supaya riwayat kerusakan dan penanganannya lebih mudah dipantau.",
+    "🖼️ feat: Preview Gambar Interaktif: Menambahkan fitur preview gambar yang bisa diperbesar, diperkecil, dan digeser ke berbagai arah supaya detail gambar lebih mudah dilihat.",
+    "🪟 update: Confirm Dialog Menggunakan Modal: Mengganti dialog konfirmasi yang sebelumnya menggunakan alert menjadi modal agar tampilannya lebih rapi dan nyaman digunakan.",
+    "📱 fix: Perbaikan Tampilan Tabel Stok Opname: Merapikan tampilan tabel stok opname supaya lebih nyaman digunakan di layar HP dan tidak melebar keluar area tampilan.",
+    "🛠️ fix: Perbaikan Pesan Error: Memperjelas pesan respons error supaya pengguna lebih mudah memahami penyebab masalah yang terjadi.",
+    "📝 update: Perbaikan Layout Update Notes: Merapikan tampilan catatan update supaya informasi perubahan versi lebih mudah dibaca dan dipahami."
   ]
 }

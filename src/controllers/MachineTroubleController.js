@@ -133,4 +133,21 @@ const remove = asyncHandler(async (req, res) => {
     return success(res, [], 'Riwayat trouble berhasil dihapus.');
 });
 
-module.exports = { index, create, update, remove };
+const removePhoto = asyncHandler(async (req, res) => {
+    const storeId = id(req.user.store_id, 'Cabang'),
+        troubleId = id(req.body.trouble_id, 'Riwayat trouble'),
+        photoId = id(req.body.photo_id, 'Foto'),
+        row = await Model.find(troubleId, storeId);
+    if (!row) throw new BusinessError('Riwayat trouble tidak ditemukan.');
+
+    const photo = row.photos.find((item) => Number(item.photo_id) === photoId);
+    if (!photo) throw new BusinessError('Foto trouble tidak ditemukan.');
+    if (!(await Model.deletePhoto(photoId, troubleId, storeId)))
+        throw new BusinessError('Foto trouble gagal dihapus.');
+
+    const folder = Media.troubleFolder(row.store_name, String(photo.file_date).slice(0, 10));
+    await Media.remove(folder, photo.file_name);
+    return success(res, [], 'Foto trouble berhasil dihapus.');
+});
+
+module.exports = { index, create, update, remove, removePhoto };

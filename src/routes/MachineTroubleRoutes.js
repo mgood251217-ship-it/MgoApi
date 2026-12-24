@@ -17,4 +17,9 @@ module.exports = {
         middlewares: [protect, require('multer')().none()],
         handler: controller.remove,
     },
+    delete_machine_trouble_photo: {
+        method: 'POST',
+        middlewares: [protect, require('multer')().none()],
+        handler: controller.removePhoto,
+    },
 };

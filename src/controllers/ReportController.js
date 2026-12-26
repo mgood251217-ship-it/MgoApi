@@ -37,7 +37,7 @@ const endpoint = (handler) =>
             };
             req.report = db;
             req.order = Order;
-            req.finance = Finance.forConnection(db);
+            req.finance = Finance;
             const data = await handler(req, db);
             await connection.commit();
             try {

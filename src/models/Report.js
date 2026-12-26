@@ -79,11 +79,8 @@ const Report = {
         return rows[0] || null;
     },
 
-    async getProductSales(connection = db, storeId, start, end, schema = Report.schemaFor(connection)) {
-        const tracked = (await schema.has('products', 'track_stock'))
-            ? 'p.track_stock=1'
-            : "p.unit_type<>'~'";
-        const sql = `SELECT p.product_id,p.name,SUM(oi.quantity) AS total_qty,SUM(CASE WHEN (${tracked}) THEN oi.amount ELSE 0 END) AS total_omset FROM order_items oi JOIN orders o ON oi.order_id=o.order_id JOIN products p ON p.product_id=oi.product_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? GROUP BY p.product_id,p.name`;
+    async getProductSales(connection = db, storeId, start, end) {
+        const sql = `SELECT p.product_id,p.name,SUM(oi.quantity) AS total_qty,SUM(CASE WHEN p.track_stock=1 THEN oi.amount ELSE 0 END) AS total_omset FROM order_items oi JOIN orders o ON oi.order_id=o.order_id JOIN products p ON p.product_id=oi.product_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? GROUP BY p.product_id,p.name`;
         const [rows] = await connection.query({ sql, dateStrings: true }, [storeId, start, end]);
         return rows;
     },

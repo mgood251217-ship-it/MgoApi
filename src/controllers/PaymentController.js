@@ -112,7 +112,7 @@ const create = endpoint(async (req, res) => {
         };
         if (!(await Payment.createPayment(data, db)))
             throw new BusinessError('Pembayaran gagal disimpan.');
-        await refreshFinance(Finance.forConnection(db), store, data.date.slice(0, 10));
+        await refreshFinance(Finance, store, data.date.slice(0, 10), db);
         const previous = await Project.getLastProjectProcessByOrderId(db, id);
         const process =
             truthy(previous) && previous !== 'BELUM BAYAR' ? previous : 'BELUM DIPROSES';

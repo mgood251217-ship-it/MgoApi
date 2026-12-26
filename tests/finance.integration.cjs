@@ -307,9 +307,10 @@ async function freePort() {
         assert.deepEqual(actualCache, await cache(phpUpload), action + ' cache');
         checks++;
     }
-    const model = require('../src/models/Finance').forConnection({
+    const model = require('../src/models/Finance');
+    const modelConnection = {
         query: (sql, values) => pool.query({ sql, dateStrings: true }, values),
-    });
+    };
     const modelCases = [
         ['getExpenditureCategories', 'getExpenditureCategories', []],
         ['getTfById', 'getTfById', [1]],
@@ -365,7 +366,7 @@ async function freePort() {
     ];
     for (const [nodeMethod, method, args] of modelCases) {
         await reset();
-        const actual = { value: await model[nodeMethod](...args) },
+        const actual = { value: await model[nodeMethod](...args, modelConnection) },
             actualState = await state();
         await reset();
         const expected = await phpCase({ mode: 'model', method, args });
@@ -379,7 +380,12 @@ async function freePort() {
     ]) {
         await reset();
         await admin.query(setup);
-        const actual = await model.getOmsetItemByIntervalDate(8, today, today),
+        const actual = await model.getOmsetItemByIntervalDate(
+            8,
+            today,
+            today,
+            modelConnection
+        ),
             expected = await phpCase({
                 mode: 'model',
                 method: 'getOmsetItemByIntervalDate',

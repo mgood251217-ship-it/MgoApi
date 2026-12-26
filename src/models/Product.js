@@ -61,12 +61,17 @@ const Product = {
         return Product.writeCatalog('finishings', 'finishing_id', data, true);
     },
 
-    async getProductById(id, storeId) {
+    async getProductById(id) {
         const [rows] = await db.query(
-            `SELECT p.*,c.name AS category FROM products p
-             LEFT JOIN categories c ON c.category_id=p.category_id AND c.store_id=p.store_id
-             WHERE p.product_id=? AND p.store_id=? LIMIT 1`,
-            [id, storeId]
+            `SELECT
+            p.*,
+            c.name AS category
+         FROM products p
+         LEFT JOIN categories c
+             ON c.category_id = p.category_id
+         WHERE p.product_id = ?
+         LIMIT 1`,
+            [id]
         );
         return rows[0] || null;
     },
@@ -123,9 +128,6 @@ const Product = {
     },
 
     async getMaterialUsageByIntervalDate(storeId, startDate, endDate, connection = db) {
-        const tracked = (await new Schema(connection).has('products', 'track_stock'))
-            ? 'p.track_stock=1'
-            : "p.unit_type<>'~'";
         const [rows] = await connection.query(
             `SELECT
             p.product_id,
@@ -134,10 +136,8 @@ const Product = {
             COALESCE(
                 SUM(
                     CASE
-                        WHEN p.unit_type IN ('M', 'M2') AND oi.size LIKE '%x%'
+                        WHEN p.unit_type = 'M' AND oi.size LIKE '%x%'
                         THEN oi.quantity * CAST(SUBSTRING_INDEX(oi.size, 'x', 1) AS DECIMAL(10,4)) * CAST(SUBSTRING_INDEX(oi.size, 'x', -1) AS DECIMAL(10,4))
-                        WHEN p.unit_type IN ('M', 'M2')
-                        THEN oi.quantity
                         ELSE oi.quantity
                     END
                 ), 0
@@ -147,7 +147,7 @@ const Product = {
          INNER JOIN orders o ON o.order_id = oi.order_id AND o.store_id = ?
          WHERE
             p.store_id = ?
-            AND (${tracked})
+            AND p.track_stock=1
             AND DATE(o.date) BETWEEN ? AND ?
          GROUP BY p.product_id
          ORDER BY p.category_id DESC, p.name ASC`,

@@ -76,7 +76,7 @@ const create = asyncHandler(async (req, res) => {
                 date: dateTime(),
             };
             data.payment_id = await model.create(data);
-            await refreshFinance(Finance.forConnection(db), store, data.date.slice(0, 10));
+            await refreshFinance(Finance, store, data.date.slice(0, 10), db);
             return { payment: data, isLunas: data.status === 'LUNAS' };
         });
     return success(
@@ -151,7 +151,7 @@ function change(deleting) {
                     dateTime().slice(0, 10),
                 ].filter(Boolean)
             ))
-                await refreshFinance(Finance.forConnection(db), store, date);
+                await refreshFinance(Finance, store, date, db);
             return { order, notified };
         });
         const modules = ['activities', 'orders', 'payments', 'finance'];

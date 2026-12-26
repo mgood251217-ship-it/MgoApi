@@ -4,7 +4,7 @@ const Variant = require('./ProductVariant');
 const Meter = {
     async products(store, category, acrylic = false, connection = db) {
         const [rows] = await connection.query(
-            `SELECT p.product_id,p.name,p.unit_type FROM products p JOIN categories c ON p.category_id=c.category_id WHERE ${acrylic ? "UPPER(TRIM(c.name))='AKRILIK' AND UPPER(TRIM(p.unit_type)) IN ('CM','CM2','M','M2')" : 'c.name=?'} AND p.store_id=?`,
+            `SELECT p.product_id,p.name,p.unit_type FROM products p JOIN categories c ON p.category_id=c.category_id WHERE ${acrylic ? "UPPER(TRIM(c.name))='AKRILIK' AND UPPER(TRIM(p.unit_type)) IN ('CM','M')" : 'c.name=?'} AND p.store_id=?`,
             acrylic ? [store] : [category, store]
         );
         return rows;
@@ -45,7 +45,7 @@ const Meter = {
 
     async accessories(store, start, end, legacyOnly, connection = db) {
         const [rows] = await connection.query(
-            `SELECT p.name,SUM(oi.quantity) AS total_qty FROM order_items oi JOIN orders o ON o.order_id=oi.order_id AND o.store_id=oi.store_id JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id JOIN categories c ON c.category_id=p.category_id AND c.store_id=p.store_id WHERE oi.store_id=? AND o.date BETWEEN ? AND ? AND UPPER(TRIM(c.name))='PELENGKAP' AND UPPER(TRIM(p.unit_type)) IN ('PCS','~') ${legacyOnly} GROUP BY p.product_id,p.name ORDER BY p.name`,
+            `SELECT p.name,SUM(oi.quantity) AS total_qty FROM order_items oi JOIN orders o ON o.order_id=oi.order_id AND o.store_id=oi.store_id JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id JOIN categories c ON c.category_id=p.category_id AND c.store_id=p.store_id WHERE oi.store_id=? AND o.date BETWEEN ? AND ? AND UPPER(TRIM(c.name))='PELENGKAP' AND UPPER(TRIM(p.unit_type))='PCS' ${legacyOnly} GROUP BY p.product_id,p.name ORDER BY p.name`,
             [store, start, end]
         );
         return rows;

@@ -319,13 +319,15 @@ async function freePort() {
     }
     async function refreshScenario(name, date, setup, store = 8, repeat = 1) {
         const refresh = require('../src/controllers/FinanceRefreshController').refreshFinance;
-        const finance = require('../src/models/Finance').forConnection({
+        const financeConnection = {
             query: (sql, values) => pool.query({ sql, dateStrings: true }, values),
-        });
+        };
+        const finance = require('../src/models/Finance');
         await reset();
         if (setup) await admin.query(setup);
         let actual;
-        for (let i = 0; i < repeat; i++) actual = await refresh(finance, store, date);
+        for (let i = 0; i < repeat; i++)
+            actual = await refresh(finance, store, date, financeConnection);
         const actualState = await state();
         await reset();
         if (setup) await admin.query(setup);

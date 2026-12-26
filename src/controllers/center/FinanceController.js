@@ -82,7 +82,7 @@ function change(kind, deleting) {
             for (const date of new Set(
                 [String(before.date).slice(0, 10), data?.date.slice(0, 10)].filter(Boolean)
             ))
-                await refreshFinance(Finance.forConnection(db), store, date);
+                await refreshFinance(Finance, store, date, db);
         });
         return success(
             res,

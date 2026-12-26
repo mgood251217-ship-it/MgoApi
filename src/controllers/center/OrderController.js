@@ -141,7 +141,7 @@ const deleteOrder = asyncHandler(async (req, res) => {
         await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
             for (const date of new Set([...dates, dateTime().slice(0, 10)]))
-                await refreshFinance(Finance.forConnection(db), store, date);
+                await refreshFinance(Finance, store, date, db);
         return new Notification(db, items.schema).centerChanged(
             'ORDER_DELETE',
             store,

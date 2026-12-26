@@ -14,7 +14,7 @@ function headers(req, res) {
 }
 
 const index = asyncHandler(async (req, res) => {
-    const locations = await Location.getAllLocation();
+    const locations = await Location.getAllLocation(pool);
     headers(req, res);
     return success(res, locations);
 });
@@ -29,9 +29,9 @@ const setLocation = asyncHandler(async (req, res) => {
             [data.store_id]
         );
         if (!store) throw Error('Cabang tidak tersedia.');
-        const model = Location.forConnection(connection);
-        if (await model.checkLocation(data.store_id)) await model.updateLocation(data);
-        else await model.createLocation(data);
+        if (await Location.checkLocation(data.store_id, connection))
+            await Location.updateLocation(data, connection);
+        else await Location.createLocation(data, connection);
         await connection.commit();
     } catch (error) {
         await connection.rollback();

@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const env = require('../config/env');
 const Model = require('../models/Help');
+const db = require('../config/db');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const asyncHandler = require('../middleware/asyncHandler');
 
@@ -21,7 +22,7 @@ function respond(req, res, success, message, data = []) {
 }
 
 const index = asyncHandler(async (req, res) => {
-    const rows = await Model.getHelps(req.user.user_id),
+    const rows = await Model.getHelps(req.user.user_id, db),
         base = env.uploadUrl.replace(/\/+$/, '');
     for (const row of rows)
         row.picture_link =
@@ -60,7 +61,7 @@ const create = asyncHandler(async (req, res) => {
         picture = await upload(req.file);
         uploading = false;
         const data = HelpRequest.input(req, picture);
-        await Model.createHelp(data);
+        await Model.createHelp(data, db);
         saved = true;
         return respond(req, res, true, 'Berhasil mengirim pengajuan');
     } catch (error) {

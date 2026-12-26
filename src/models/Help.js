@@ -1,8 +1,8 @@
-const pool = require('../config/db');
+const db = require('../config/db');
 
-function forConnection(db = pool) {
-    async function createHelp(data) {
-        await db.query(
+const Help = {
+    async createHelp(data, connection = db) {
+        await connection.query(
             'INSERT INTO help_center(user_id,category,subject,detail,status,datetime,picture) VALUES(?,?,?,?,?,?,?)',
             [
                 data.user_id,
@@ -15,30 +15,20 @@ function forConnection(db = pool) {
             ]
         );
         return true;
-    }
-    async function getHelps(user) {
-        return (
-            await db.query(
-                {
-                    sql: 'SELECT * FROM help_center WHERE user_id=?',
-                    dateStrings: true,
-                },
-                [user]
-            )
-        )[0];
-    }
-    async function updateHelpStatus(id, status) {
-        await db.query('UPDATE help_center SET status=? WHERE id=?', [status, id]);
-        return true;
-    }
-    return {
-        createHelp,
-        getHelps,
-        updateHelpStatus,
-    };
-}
+    },
 
-module.exports = {
-    ...forConnection(),
-    forConnection,
+    async getHelps(user, connection = db) {
+        const [rows] = await connection.query(
+            { sql: 'SELECT * FROM help_center WHERE user_id=?', dateStrings: true },
+            [user]
+        );
+        return rows;
+    },
+
+    async updateHelpStatus(id, status, connection = db) {
+        await connection.query('UPDATE help_center SET status=? WHERE id=?', [status, id]);
+        return true;
+    },
 };
+
+module.exports = Help;

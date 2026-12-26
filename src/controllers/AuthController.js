@@ -92,12 +92,13 @@ async function issue(person, administrator = null, activity = null) {
         const auth = Auth.forConnection(connection);
         await auth.createSession(sid, person, expires, administrator);
         if (activity)
-            await LoginActivity.forConnection(connection).logLogin(
+            await LoginActivity.logLogin(
                 person,
                 activity.address,
                 dateTime(),
                 activity.source,
-                administrator
+                administrator,
+                connection
             );
         await connection.commit();
     } catch (error) {

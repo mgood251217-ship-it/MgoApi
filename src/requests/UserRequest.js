@@ -6,7 +6,15 @@ const lower = (value) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase(
 
 function text(value = '') {
     if (typeof value !== 'string') throw new BusinessError('Data user tidak valid.');
-    return value.replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '');
+    const trimChar = (character) => {
+        const code = character.charCodeAt(0);
+        return code === 0 || (code >= 9 && code <= 13) || code === 32;
+    };
+    let start = 0;
+    let end = value.length;
+    while (start < end && trimChar(value[start])) start++;
+    while (end > start && trimChar(value[end - 1])) end--;
+    return value.slice(start, end);
 }
 
 function validate(req) {

@@ -3,7 +3,16 @@ const BusinessError = require('../utils/BusinessError');
 function text(value = '') {
     if (!['string', 'number'].includes(typeof value))
         throw new BusinessError('Data mesin tidak valid.');
-    return String(value).replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '');
+    const string = String(value);
+    const trimChar = (character) => {
+        const code = character.charCodeAt(0);
+        return code === 0 || (code >= 9 && code <= 13) || code === 32;
+    };
+    let start = 0;
+    let end = string.length;
+    while (start < end && trimChar(string[start])) start++;
+    while (end > start && trimChar(string[end - 1])) end--;
+    return string.slice(start, end);
 }
 
 function machine(req) {

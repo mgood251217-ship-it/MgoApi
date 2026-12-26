@@ -12,8 +12,7 @@ const {
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
 const env = require('../config/env');
-const User = require('../models/User');
-const userModel = new User(db);
+const userModel = require('../models/User');
 
 const uploadDir = path.join(env.uploadPath, 'image/user');
 

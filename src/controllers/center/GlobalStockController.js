@@ -22,7 +22,7 @@ const index = read(async ({ req, db, stores, store }) => {
         category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
     if (!['stok', 'pengiriman'].includes(tab) || Buffer.byteLength(search) > 200)
         throw new BusinessError('Filter laporan tidak valid.');
-    const categories = store ? await model.core.getCategories(store) : [],
+    const categories = store ? await model.core.getCategories(store, db) : [],
         names = new Map(categories.map((c) => [Number(c.id), c.name]));
     if (category && !names.has(category))
         throw new BusinessError('Kategori tidak tersedia di toko ini.');
@@ -36,7 +36,7 @@ const index = read(async ({ req, db, stores, store }) => {
         );
     const report =
         store && tab === 'stok'
-            ? await new Report(model.core).getData(store, month, categories)
+            ? await new Report(model.core, db).getData(store, month, categories)
             : null;
     let rows = report
         ? report.stock_rows.filter(
@@ -49,7 +49,7 @@ const index = read(async ({ req, db, stores, store }) => {
                           .includes(search.toUpperCase()))
           )
         : store
-          ? await model.core.getDeliveries(store, month + '%')
+          ? await model.core.getDeliveries(store, month + '%', db)
           : [];
     if (tab === 'pengiriman' && search)
         rows = rows.filter((r) =>

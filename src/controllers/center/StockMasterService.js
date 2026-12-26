@@ -11,7 +11,9 @@ const match = (a, b) =>
     fold(a.variant) === fold(b.variant) &&
     fold(a.unit_type) === fold(b.unit_type);
 async function category(model, store, name) {
-    const old = (await model.core.getCategories(store)).find((c) => fold(c.name) === fold(name));
+    const old = (await model.core.getCategories(store, model.db)).find(
+        (c) => fold(c.name) === fold(name)
+    );
     return old?.id || model.save('global_stock_categories', 0, { store_id: store, name });
 }
 async function create(model, store, master) {

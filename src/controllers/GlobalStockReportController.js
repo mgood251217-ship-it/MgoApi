@@ -1,8 +1,9 @@
 const N = require('../utils/globalStockNumbers');
 
 class GlobalStockReportController {
-    constructor(model) {
+    constructor(model, connection = null) {
         this.model = model;
+        this.connection = connection;
     }
 
     numeric(rows, columns) {
@@ -16,8 +17,13 @@ class GlobalStockReportController {
         const days = new Date(
             Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)
         ).getUTCDate();
-        categories = categories ?? (await this.model.getCategories(store));
-        const stocks_list = await this.model.getStocks(store),
+        categories =
+            categories ??
+            (await this.model.getCategories(store, ...(this.connection ? [this.connection] : [])));
+        const stocks_list = await this.model.getStocks(
+                store,
+                ...(this.connection ? [this.connection] : [])
+            ),
             stocks = new Map();
         for (const row of stocks_list) {
             const daily = {};
@@ -35,7 +41,11 @@ class GlobalStockReportController {
                 daily,
             });
         }
-        const awal_list = await this.model.getMonthlyValues(store, month),
+        const awal_list = await this.model.getMonthlyValues(
+                store,
+                month,
+                ...(this.connection ? [this.connection] : [])
+            ),
             snapshots = new Set();
         for (const row of awal_list) {
             const stock = stocks.get(row.global_stock_id);
@@ -45,7 +55,11 @@ class GlobalStockReportController {
                 if (row.month_year === month) snapshots.add(row.global_stock_id);
             }
         }
-        const daily_list = await this.model.getDailyValues(store, month + '%');
+        const daily_list = await this.model.getDailyValues(
+            store,
+            month + '%',
+            ...(this.connection ? [this.connection] : [])
+        );
         for (const row of daily_list) {
             const stock = stocks.get(row.global_stock_id),
                 day = stock?.daily[row.day_date];
@@ -58,7 +72,11 @@ class GlobalStockReportController {
                     stock.sa_akhir = N.sum(stock.sa_akhir, incoming - outgoing);
             }
         }
-        for (const row of await this.model.getTransferDailyTotals(store, month + '%')) {
+        for (const row of await this.model.getTransferDailyTotals(
+            store,
+            month + '%',
+            ...(this.connection ? [this.connection] : [])
+        )) {
             const day = stocks.get(row.global_stock_id)?.daily[row.day_date];
             if (day) {
                 day.transfer_in = N.sum(day.transfer_in, N.read(row.stock_in));

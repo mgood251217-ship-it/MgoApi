@@ -11,7 +11,7 @@ class GlobalStock {
     constructor(db) {
         this.db = db;
         this.schema = new Schema(db);
-        this.core = Core.forConnection(db);
+        this.core = Core;
     }
     normalize(rows) {
         return rows.map((row) => ({
@@ -233,7 +233,7 @@ class GlobalStock {
                 [store, ids]
             );
         for (const [date, row] of daily)
-            await this.core.createDailyStock(target, store, row.in, row.out, date);
+            await this.core.createDailyStock(target, store, row.in, row.out, date, this.db);
         for (const [month, row] of monthly)
             await this.db.query(
                 'INSERT INTO global_stock_monthly_values(global_stock_id,store_id,month_year,initial_stock,final_stock,opening_adjustment) VALUES(?,?,?,?,?,?)',
@@ -253,6 +253,5 @@ class GlobalStock {
         );
         if (r.affectedRows !== sources.length) throw Error('Barang sumber gagal dihapus.');
     }
-
 }
 module.exports = GlobalStock;

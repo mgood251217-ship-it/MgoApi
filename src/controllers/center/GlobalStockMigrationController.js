@@ -1,7 +1,7 @@
 const { write, Input } = require('./StockContext');
 const N = require('../../utils/globalStockNumbers');
 const BusinessError = require('../../utils/BusinessError');
-const migrate = write(async ({ model, schema, store, input }) => {
+const migrate = write(async ({ model, schema, store, input, db }) => {
     const { target, sources } = Input.migration(input),
         ids = [...sources, target].sort((a, b) => a - b);
     if (!(await schema.has('global_stock_monthly_values', 'opening_adjustment')))
@@ -100,7 +100,7 @@ const migrate = write(async ({ model, schema, store, input }) => {
         daily.set(date, { in: N.decimal(row.in), out: N.decimal(row.out) });
     await model.replaceHistory(store, ids, target, daily, monthly);
     await model.moveDeliveries(store, sources, target);
-    await model.core.updateCurrentStock(target, store);
+    await model.core.updateCurrentStock(target, store, db);
     const savedDaily = await model.daily(store, [target]),
         savedMonthly = await model.monthly(store, [target]);
     if (savedDaily.length !== daily.size || savedMonthly.length !== monthly.size)

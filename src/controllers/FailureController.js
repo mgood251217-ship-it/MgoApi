@@ -101,7 +101,7 @@ async function prepare(ctx, product, data) {
         }
     }
     const ids = Laser.finishingIds(data.finishing_str),
-        finishings = await ctx.model.finishings(ids, ctx.store, true);
+        finishings = await ctx.model.finishings(ids, ctx.store, true, ctx.db, ctx.schema);
     if (finishings.length !== ids.length)
         throw new BusinessError('Finishing tidak ditemukan di toko ini.');
     let price = 0;
@@ -170,7 +170,7 @@ const endpoint = (handler, write = false) =>
                 db,
                 schema,
                 store,
-                model: Failure.forConnection(db),
+                model: Failure,
                 reasons: new Reasons(db),
                 items: new OrderItem(db, store),
             };
@@ -215,12 +215,17 @@ const endpoint = (handler, write = false) =>
 
 const index = endpoint(async (req, ctx) => {
     const { start, end } = FailureRequest.interval(req.query);
-    const items = await ctx.reasons.attach(await ctx.model.index(ctx.store, start, end));
+    const items = await ctx.reasons.attach(
+        await ctx.model.index(ctx.store, start, end, ctx.db)
+    );
     const products = new Map(
         (
             await ctx.model.products(
                 [...new Set(items.map((row) => row.product_id).filter(Boolean))],
-                ctx.store
+                ctx.store,
+                false,
+                ctx.db,
+                ctx.schema
             )
         ).map((row) => [row.product_id, row])
     );
@@ -228,7 +233,9 @@ const index = endpoint(async (req, ctx) => {
         (
             await ctx.model.failureVariants(
                 [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
-                ctx.store
+                ctx.store,
+                ctx.db,
+                ctx.schema
             )
         ).map((row) => [row.id, row])
     );
@@ -236,7 +243,10 @@ const index = endpoint(async (req, ctx) => {
         (
             await ctx.model.finishings(
                 [...new Set(items.flatMap((row) => Laser.finishingIds(row.finishing || '')))],
-                ctx.store
+                ctx.store,
+                false,
+                ctx.db,
+                ctx.schema
             )
         ).map((row) => [row.finishing_id, row])
     );
@@ -326,14 +336,23 @@ const create = endpoint(async (req, ctx) => {
         [data.user_id_fail, ctx.store]
     );
     if (!operators.length) throw new BusinessError('Operator tidak ditemukan di toko ini.');
-    const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
+    const product = (
+        await ctx.model.products([data.product_id], ctx.store, true, ctx.db, ctx.schema)
+    )[0];
     if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
     if (data.product_variant_id) {
-        if (!(await ctx.model.hasVariantColumn()))
+        if (!(await ctx.model.hasVariantColumn(ctx.db, ctx.schema)))
             throw new BusinessError(
                 'Jalankan SQL global_variant_failure_prices.sql sebelum menyimpan kegagalan dengan varian.'
             );
-        const variant = (await ctx.model.failureVariants([data.product_variant_id], ctx.store))[0];
+        const variant = (
+            await ctx.model.failureVariants(
+                [data.product_variant_id],
+                ctx.store,
+                ctx.db,
+                ctx.schema
+            )
+        )[0];
         if (!variant || Number(variant.product_id) !== data.product_id)
             throw new BusinessError('Varian tidak sesuai dengan produk dan toko ini.');
         if (variant.failed_price != null) product.failed_price = variant.failed_price;
@@ -342,14 +361,26 @@ const create = endpoint(async (req, ctx) => {
     data.size = item.size;
     data.finishing_str = item.finishing_str;
     data.failure_reason_ids = JSON.stringify(await ctx.reasons.resolve(data));
-    if (!(await ctx.model.createFailure(data))) throw Error('Insert gagal');
+    if (!(await ctx.model.createFailure(data, ctx.db, ctx.schema))) throw Error('Insert gagal');
     if (tracksStock(product)) {
         if (Number(product.stock) < item.stock)
             throw new BusinessError('Stok produk tidak mencukupi.');
-        await ctx.model.reduceStock('products', data.product_id, ctx.store, item.stock);
+        await ctx.model.reduceStock(
+            'products',
+            data.product_id,
+            ctx.store,
+            item.stock,
+            ctx.db
+        );
     }
     for (const finishing of item.finishing_stocks)
-        await ctx.model.reduceStock('finishings', finishing.id, ctx.store, finishing.quantity);
+        await ctx.model.reduceStock(
+            'finishings',
+            finishing.id,
+            ctx.store,
+            finishing.quantity,
+            ctx.db
+        );
     return {
         message: 'Item berhasil ditambahkan.',
         modules: ['failures', 'products', 'finishings'],
@@ -357,7 +388,7 @@ const create = endpoint(async (req, ctx) => {
 }, true);
 const deleteFailure = endpoint(async (req, ctx) => {
     const value = req.body.failure_id ?? '',
-        success = await ctx.model.deleteFailure(integer(value), ctx.store);
+        success = await ctx.model.deleteFailure(integer(value), ctx.store, ctx.db);
     return {
         success,
         message: success ? 'Berhasil menghapus kegagalan' : 'Gagal menghapus kegagalan',
@@ -366,7 +397,7 @@ const deleteFailure = endpoint(async (req, ctx) => {
     };
 }, true);
 const updateInfo = endpoint(async (req, ctx) => {
-    await ctx.model.updateFailureInfo(FailureRequest.info(req.body, ctx.store));
+    await ctx.model.updateFailureInfo(FailureRequest.info(req.body, ctx.store), ctx.db);
     return {
         message: 'Kegagalan berhasil diperbaharui',
         modules: ['failures'],

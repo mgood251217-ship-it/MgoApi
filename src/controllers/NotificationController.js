@@ -21,7 +21,9 @@ const timestamp = (value) => (value ? String(value).replace(' ', 'T') + '+07:00'
 
 class NotificationController {
     constructor(db, schema) {
-        this.model = new Notification(db, schema);
+        this.db = db;
+        this.schema = schema;
+        this.model = Notification;
     }
 
     async maklunReceived(source, destination, order, item, previous) {
@@ -29,10 +31,10 @@ class NotificationController {
             !destination ||
             destination === source ||
             destination === previous ||
-            !(await this.model.isAvailable())
+            !(await this.model.isAvailable(this.db, this.schema))
         )
             return false;
-        await this.model.create('MAKLUN_IN', destination, source, order, item);
+        await this.model.create('MAKLUN_IN', destination, source, order, item, null, this.db);
         return true;
     }
 
@@ -40,13 +42,21 @@ class NotificationController {
         if (
             !destination ||
             destination === source ||
-            !(await this.model.isAvailable()) ||
-            !(await this.model.getType('MAKLUN_FILE'))
+            !(await this.model.isAvailable(this.db, this.schema)) ||
+            !(await this.model.getType('MAKLUN_FILE', this.db))
         )
             return false;
-        await this.model.create('MAKLUN_FILE', destination, source, order, null, {
-            file_name: String(fileName || 'File Maklun'),
-        });
+        await this.model.create(
+            'MAKLUN_FILE',
+            destination,
+            source,
+            order,
+            null,
+            {
+                file_name: String(fileName || 'File Maklun'),
+            },
+            this.db
+        );
         return true;
     }
 
@@ -54,17 +64,25 @@ class NotificationController {
         if (
             !destination ||
             destination === source ||
-            !(await this.model.isAvailable()) ||
-            !(await this.model.getType('STOCK_TRANSFER_IN'))
+            !(await this.model.isAvailable(this.db, this.schema)) ||
+            !(await this.model.getType('STOCK_TRANSFER_IN', this.db))
         )
             return false;
-        await this.model.create('STOCK_TRANSFER_IN', destination, source, null, null, {
-            category: item.category_name || item.cat_name || '',
-            product: item.name,
-            variant: item.variant || '',
-            quantity,
-            unit: item.unit_type,
-        });
+        await this.model.create(
+            'STOCK_TRANSFER_IN',
+            destination,
+            source,
+            null,
+            null,
+            {
+                category: item.category_name || item.cat_name || '',
+                product: item.name,
+                variant: item.variant || '',
+                quantity,
+                unit: item.unit_type,
+            },
+            this.db
+        );
         return true;
     }
 
@@ -88,11 +106,22 @@ class NotificationController {
                 process.replace(/\s+/gu, ' ').toLowerCase()
         )
             return false;
-        if (!(await this.model.isAvailable()) || !(await this.model.getType('MAKLUN_PROCESS')))
+        if (
+            !(await this.model.isAvailable(this.db, this.schema)) ||
+            !(await this.model.getType('MAKLUN_PROCESS', this.db))
+        )
             return false;
-        await this.model.create('MAKLUN_PROCESS', source, destination, order, item, {
-            process,
-        });
+        await this.model.create(
+            'MAKLUN_PROCESS',
+            source,
+            destination,
+            order,
+            item,
+            {
+                process,
+            },
+            this.db
+        );
         return true;
     }
 
@@ -111,11 +140,23 @@ class NotificationController {
             fail('Jenis notifikasi Center tidak valid.');
         if (!(Number(store) > 0) || !(Number(administrator) > 0))
             fail('Tujuan atau administrator notifikasi tidak valid.');
-        if (!(await this.model.isAvailable()) || !(await this.model.getType(code))) return false;
-        await this.model.create(code, Number(store), null, order, null, {
-            ...data,
-            administrator_id: Number(administrator),
-        });
+        if (
+            !(await this.model.isAvailable(this.db, this.schema)) ||
+            !(await this.model.getType(code, this.db))
+        )
+            return false;
+        await this.model.create(
+            code,
+            Number(store),
+            null,
+            order,
+            null,
+            {
+                ...data,
+                administrator_id: Number(administrator),
+            },
+            this.db
+        );
         return true;
     }
 
@@ -205,7 +246,7 @@ class NotificationController {
 
     async index(store, query) {
         NotificationRequest.store(store, query.expected_store_id ?? store);
-        if (!(await this.model.isAvailable()))
+        if (!(await this.model.isAvailable(this.db, this.schema)))
             return {
                 available: false,
                 items: [],
@@ -214,12 +255,12 @@ class NotificationController {
                 next_cursor: null,
             };
         const before = NotificationRequest.beforeId(query);
-        const rows = await this.model.listing(store, before, 30),
+        const rows = await this.model.listing(store, before, 30, this.db),
             more = rows.length > 30;
         const page = rows.slice(0, 30),
-            context = await this.model.centerContext(page);
+            context = await this.model.centerContext(page, this.db);
         return {
-            ...(await this.model.summary(store)),
+            ...(await this.model.summary(store, this.db)),
             available: true,
             items: page.map((row) => this.describe(row, context)),
             next_cursor: more ? Number(page.at(-1).id) : null,
@@ -228,15 +269,16 @@ class NotificationController {
 
     async read(store, body) {
         const { all, id } = NotificationRequest.read(store, body);
-        if (!(await this.model.isAvailable())) fail('Notifikasi belum tersedia.', 409);
-        if (!(await this.model.markRead(store, id, all)))
+        if (!(await this.model.isAvailable(this.db, this.schema)))
+            fail('Notifikasi belum tersedia.', 409);
+        if (!(await this.model.markRead(store, id, all, this.db)))
             fail('Notifikasi tidak tersedia untuk toko ini.', 404);
         try {
             updateStoreCache(store, 'notifications');
         } catch (error) {
             console.error('Notification cache:', error.code || error.name);
         }
-        return this.model.summary(store);
+        return this.model.summary(store, this.db);
     }
 }
 

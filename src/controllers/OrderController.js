@@ -278,7 +278,9 @@ const orderDetail = endpoint(async (req, res, items) => {
         order: record,
         total: await items.orders.getOneValue(order, 'total', items.db),
         items: described.map((row) => {
-            const unit = String(row.unit_type || '').trim().toLowerCase();
+            const unit = String(row.unit_type || '')
+                .trim()
+                .toLowerCase();
             const size = String(row.size || '').trim();
             const match = size.match(/^(\d+(?:\.\d+)?)(?:\s*(kg|menit|m|cm))?$/i);
             let displaySize = size;
@@ -291,17 +293,19 @@ const orderDetail = endpoint(async (req, res, items) => {
             };
         }),
         diskon_per_produk: Object.keys(discounts).length ? discounts : [],
-        discounts: await new Discount(items.db, items.schema).getByOrder(order, items.store),
+        discounts: await Discount.getByOrder(order, items.store, items.db, items.schema),
         note: note.note ?? '',
     });
 });
 const deleteDiscount = endpoint(async (req, res) => {
     try {
         await transaction(req, (items) =>
-            new Discount(items.db, items.schema).delete(
+            Discount.delete(
                 integer(req.body.order_id),
                 integer(req.body.product_id),
-                items.store
+                items.store,
+                items.db,
+                items.schema
             )
         );
     } catch (e) {

@@ -54,6 +54,10 @@ module.exports = {
         process.env.AUTH_STATE_PATH ||
         path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
     trustProxy: process.env.TRUST_PROXY || false,
+    rateLimit: {
+        windowMinutes: Number(process.env.RATE_LIMIT_WINDOW_MINUTES || 15),
+        maxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 300),
+    },
     ably: {
         key: (process.env.ABLY_API_KEY || '').trim(),
         prefix: process.env.ABLY_CHANNEL_PREFIX || 'mgo:notifications',

@@ -11,6 +11,7 @@ const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const csrfProtection = require('./middleware/csrfProtection');
 const authRequestBody = require('./middleware/authRequestBody');
+const apiRateLimit = require('./middleware/rateLimit');
 
 const app = express();
 app.set('trust proxy', env.trustProxy);
@@ -35,6 +36,7 @@ const corsOptions = {
 
 app.use(helmet());
 app.use(cors(corsOptions));
+app.use('/api', apiRateLimit);
 const skipRequestLog = (req) => /^\/api\/(?:center\/)?drive\/callback\/?$/.test(req.path);
 if (production) {
     app.use((req, res, next) => {
@@ -65,9 +67,7 @@ if (production) {
 }
 
 // Endpoint publik untuk pengecekan host/browser; letakkan sebelum route API.
-app.get('/', (req, res) =>
-    res.status(200).json({ success: true, message: 'MgoApi is running.' })
-);
+app.get('/', (req, res) => res.status(200).json({ success: true, message: 'MgoApi is running.' }));
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 app.use('/api', csrfProtection, authRequestBody);

@@ -91,10 +91,9 @@ const create = endpoint(async (req, res) => {
             [store]
         );
         if (!branch) throw new BusinessError('Order tidak ditemukan');
-        const order = await getOrder(db, id, store, true),
-            payments = Payment.forConnection(db);
+        const order = await getOrder(db, id, store, true);
         totalCents = moneyCents(order.total);
-        paidCents = moneyCents(await payments.getPaidByOrderId(id));
+        paidCents = moneyCents(await Payment.getPaidByOrderId(id, db));
         if (totalCents === null || paidCents === null)
             throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
         const settle = body.lunas_method != null;
@@ -111,7 +110,7 @@ const create = endpoint(async (req, res) => {
             status: complete ? 'LUNAS' : 'DP',
             date: dateTime(),
         };
-        if (!(await payments.createPayment(data)))
+        if (!(await Payment.createPayment(data, db)))
             throw new BusinessError('Pembayaran gagal disimpan.');
         await refreshFinance(Finance.forConnection(db), store, data.date.slice(0, 10));
         const previous = await Project.getLastProjectProcessByOrderId(db, id);
@@ -172,10 +171,9 @@ const orderPayment = endpoint(async (req, res) => {
         await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         await connection.beginTransaction();
         const db = database(connection),
-            order = await getOrder(db, id, store),
-            model = Payment.forConnection(db);
-        const payments = await model.getPaymentByOrderId(id),
-            paid = await model.getPaidByOrderId(id);
+            order = await getOrder(db, id, store);
+        const payments = await Payment.getPaymentByOrderId(id, db),
+            paid = await Payment.getPaidByOrderId(id, db);
         const totalCents = moneyCents(order.total),
             paidCents = moneyCents(paid);
         await connection.commit();

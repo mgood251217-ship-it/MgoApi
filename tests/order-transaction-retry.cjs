@@ -95,13 +95,14 @@ async function work(connection) {
     assert.equal(calls.destroyed, 1);
     assert.equal(calls.releases, 0);
     const queries = [];
-    const Payment = require('../src/models/Payment').forConnection({
+    const Payment = require('../src/models/Payment');
+    const paymentConnection = {
         query: async (sql, values) => {
             queries.push({ sql, values });
             return [{ affectedRows: 1 }];
         },
-    });
-    await Payment.updateLastStatusPayment(101, 'LUNAS');
+    };
+    await Payment.updateLastStatusPayment(101, 'LUNAS', paymentConnection);
     assert.deepEqual(queries[0].values, ['LUNAS', 101]);
     assert(!queries[0].sql.includes('SELECT'));
     assert(queries[0].sql.includes('ORDER BY date DESC,payment_id DESC LIMIT 1'));

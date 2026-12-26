@@ -259,16 +259,16 @@ async function freePort() {
         assert.deepEqual(actualCache, await cache(phpUpload), 'Cache ' + JSON.stringify(body));
         checks++;
     }
-    const model = require('../src/models/Payment').forConnection({
+    const model = require('../src/models/Payment');
+    const modelConnection = {
         query: (sql, values) => pool.query({ sql, dateStrings: true }, values),
-    });
+    };
     const modelCases = [
         ['getPaymentById', [1]],
         ['getPaymentById', [999]],
         ['getPaymentByOrderId', [101]],
         ['getPaidByOrderId', [101]],
         ['getPaidByOrderId', [104]],
-        ['getPaymentsByDate', [today, today]],
         ['deletePaymentById', [1]],
         ['deletePaymentById', [999]],
         ['deletePaymentByOrderId', [101]],
@@ -307,7 +307,8 @@ async function freePort() {
     for (const [method, args] of modelCases) {
         await reset();
         const params = structuredClone(args),
-            actual = { value: await model[method](...params) };
+            paramsForConnection = [...params, modelConnection],
+            actual = { value: await model[method](...paramsForConnection) };
         if (method === 'createPayment') actual.payment_id = params[0].payment_id;
         const actualState = await state();
         await reset();

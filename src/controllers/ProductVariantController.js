@@ -7,18 +7,20 @@ const { json, round } = require('../utils/orderValues');
 
 class ProductVariantController {
     constructor(db, schema) {
-        this.model = new ProductVariant(db, schema);
+        this.db = db;
+        this.schema = schema;
+        this.model = ProductVariant;
         this.components = new ProductionComponent(db, schema);
     }
 
     isAvailable() {
-        return this.model.isAvailable();
+        return this.model.isAvailable(this.db, this.schema);
     }
 
     async getByProducts(store, ids) {
         ids = [...new Set(ids.map(Number))];
         if (!ids.length || !(await this.isAvailable())) return {};
-        const rows = await this.model.getByProducts(store, ids);
+        const rows = await this.model.getByProducts(store, ids, this.db, this.schema);
         const masters = await this.components.isAvailable();
         const names = new Map(
             masters
@@ -26,7 +28,7 @@ class ProductVariantController {
                 : []
         );
         const byVariant = {};
-        for (const row of await this.model.getComponentsByProducts(store, ids, masters)) {
+        for (const row of await this.model.getComponentsByProducts(store, ids, masters, this.db)) {
             const component = {
                 name: names.get(Number(row.component_id)) ?? row.name,
                 quantity: Number(row.quantity),
@@ -142,8 +144,8 @@ class ProductVariantController {
             const old = (
                 await Order.getOrderItemsWithDetails(
                     Number(input.order_id || 0),
-                    this.model.db,
-                    this.model.schema
+                    this.db,
+                    this.schema
                 )
             ).find(
                 (row) =>
@@ -204,7 +206,13 @@ class ProductVariantController {
                     ? null
                     : [unitTypes].flat().map((unit) => String(unit).trim().toUpperCase()),
             totals = new Map();
-        for (const row of await this.model.getProductionRows(store, start, end, units !== null)) {
+        for (const row of await this.model.getProductionRows(
+            store,
+            start,
+            end,
+            units !== null,
+            this.db
+        )) {
             const saved = ProductVariantController.snapshot(row);
             let savedCategory = String(saved.category).trim().toUpperCase();
             if (['JERSEY', 'PAKAIAN'].includes(savedCategory)) savedCategory = 'TEKSTIL';

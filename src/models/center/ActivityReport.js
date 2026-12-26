@@ -59,7 +59,7 @@ class ActivityReport {
         const columns = await this.schema.columns('deleted_order_items'),
             variants =
                 columns.has('product_variant_id') &&
-                (await new Variant(this.db, this.schema).isAvailable()),
+                (await Variant.isAvailable(this.db, this.schema)),
             material = columns.has('laser_product_id'),
             sort = columns.has('deleted_order_item_id')
                 ? 'i.deleted_order_item_id'

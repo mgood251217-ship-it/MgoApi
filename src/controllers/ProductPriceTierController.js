@@ -15,23 +15,23 @@ class ProductPriceTierController {
     constructor(db, schema) {
         this.db = db;
         this.schema = schema;
-        this.model = new ProductPriceTier(db, schema);
+        this.model = ProductPriceTier;
     }
 
     isAvailable() {
-        return this.model.isAvailable();
+        return this.model.isAvailable(this.db, this.schema);
     }
 
     rulesForProducts(store, ids) {
-        return this.model.rulesForProducts(store, ids);
+        return this.model.rulesForProducts(store, ids, this.db, this.schema);
     }
 
     rulesForVariants(store, product) {
-        return this.model.rulesForVariants(store, product);
+        return this.model.rulesForVariants(store, product, this.db, this.schema);
     }
 
     rules(store, product, variant = 0) {
-        return this.model.rules(store, product, variant);
+        return this.model.rules(store, product, variant, this.db, this.schema);
     }
 
     static isWeightMaterial(product) {
@@ -196,7 +196,13 @@ class ProductPriceTierController {
         const measure = ProductPriceTierController.measure(product),
             weight = number(input.kiloan) || ProductPriceTierController.weightFromSize(item.size),
             weightBased = ProductPriceTierController.isWeightMaterial(product) && weight > 0;
-        let rows = await this.model.getItems(store, item.order_id, item.product_id),
+        let rows = await this.model.getItems(
+                store,
+                item.order_id,
+                item.product_id,
+                this.db,
+                this.schema
+            ),
             migrated = null,
             migrationSources = [];
         for (const row of rows)
@@ -224,9 +230,7 @@ class ProductPriceTierController {
             : first
               ? (first.promotion ?? null)
               : (
-                    await new Promotion(this.db, this.schema).rulesForProducts(store, [
-                        item.product_id,
-                    ])
+                    await Promotion.rulesForProducts(store, [item.product_id], this.db, this.schema)
                 )[0] || null;
         if (promotion) {
             const { product_id, ...rule } = promotion;
@@ -349,7 +353,7 @@ class ProductPriceTierController {
     }
 
     async legacyStock(row) {
-        const product = await this.model.getProduct(row.store_id, row.product_id),
+        const product = await this.model.getProduct(row.store_id, row.product_id, this.db),
             products = {},
             finishings = {};
         if (!product)
@@ -372,7 +376,7 @@ class ProductPriceTierController {
             factor = ProductPriceTierController.weightFromSize(row.size);
         if (tracksStock(product)) products[row.product_id] = factor;
         for (const id of Laser.finishingIds(row.finishing)) {
-            const finishing = await this.model.getFinishing(row.store_id, id);
+            const finishing = await this.model.getFinishing(row.store_id, id, this.db);
             if (finishing && tracksStock(finishing))
                 finishings[id] = pack ? 1 : area > 0 ? area : 1;
         }
@@ -420,7 +424,7 @@ class ProductPriceTierController {
 
     async refresh(store, order) {
         const groups = {};
-        for (const row of await this.model.getItems(store, order)) {
+        for (const row of await this.model.getItems(store, order, 0, this.db, this.schema)) {
             const data = ProductPriceTierController.snapshot(row);
             if (
                 data.standalone_finishing ||

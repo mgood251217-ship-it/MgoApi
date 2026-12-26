@@ -62,9 +62,11 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         store && ready
             ? Object.fromEntries(
                   (
-                      await new Promotions(db, schema).rulesForProducts(
+                      await Promotions.rulesForProducts(
                           store,
-                          products.map((p) => p.product_id)
+                          products.map((p) => p.product_id),
+                          db,
+                          schema
                       )
                   ).map((r) => [r.product_id, r])
               )

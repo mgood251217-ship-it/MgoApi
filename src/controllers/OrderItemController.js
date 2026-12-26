@@ -276,7 +276,12 @@ class OrderItemController {
         const finishing = (await this.finishings.model.finishingsByIds(this.store, [id]))[0];
         if (!finishing) throw new BusinessError('Finishing tidak tersedia pada toko ini.');
         const old = integer(input.order_item_id)
-            ? await this.orders.getOrderItem(integer(input.order_item_id), this.store, false, this.db)
+            ? await this.orders.getOrderItem(
+                  integer(input.order_item_id),
+                  this.store,
+                  false,
+                  this.db
+              )
             : null;
         let previous =
             old && Number(old.order_id) === integer(input.order_id)
@@ -363,7 +368,12 @@ class OrderItemController {
     async prepareBundle(product, input) {
         if (!(await this.bundles.model.isAvailable())) return null;
         const old = integer(input.order_item_id)
-            ? await this.orders.getOrderItem(integer(input.order_item_id), this.store, false, this.db)
+            ? await this.orders.getOrderItem(
+                  integer(input.order_item_id),
+                  this.store,
+                  false,
+                  this.db
+              )
             : null;
         const saved =
             old &&
@@ -496,9 +506,10 @@ class OrderItemController {
         return (
             !!(await this.bundles.model.find(this.store, product)) ||
             (await this.tiers.rules(this.store, product)).length > 0 ||
-            (await this.tiers.model.getItems(this.store, order, product)).length > 0 ||
-            (await new Promotion(this.db, this.schema).rulesForProducts(this.store, [product]))
+            (await this.tiers.model.getItems(this.store, order, product, this.db, this.schema))
                 .length > 0 ||
+            (await Promotion.rulesForProducts(this.store, [product], this.db, this.schema)).length >
+                0 ||
             !!Number(input.product_variant_id) ||
             (await this.variants.getByProduct(this.store, product)).length > 0
         );
@@ -578,7 +589,9 @@ class OrderItemController {
                 for (const row of await this.tiers.model.getItems(
                     this.store,
                     order,
-                    integer(item.product_id)
+                    integer(item.product_id),
+                    this.db,
+                    this.schema
                 )) {
                     if (
                         row.judul === item.judul &&
@@ -609,7 +622,9 @@ class OrderItemController {
                     unit: round(item.unit),
                     amount: round(item.amount),
                 },
-                !!old
+                !!old,
+                this.db,
+                this.schema
             );
             await this.tiers.refresh(this.store, order);
             await this.finish(order);
@@ -648,19 +663,26 @@ class OrderItemController {
             this.schema
         );
         if (existing)
-            await this.orders.updateOrderItem({
-                id: existing.order_item_id,
-                quantity: Number(existing.quantity) + item.quantity,
-                unit: round(item.unit),
-                amount: round(item.unit * (Number(existing.quantity) + item.quantity)),
-            }, this.db);
+            await this.orders.updateOrderItem(
+                {
+                    id: existing.order_item_id,
+                    quantity: Number(existing.quantity) + item.quantity,
+                    unit: round(item.unit),
+                    amount: round(item.unit * (Number(existing.quantity) + item.quantity)),
+                },
+                this.db
+            );
         else
-            await this.orders.createOrderItem({
-                ...item,
-                store_id: this.store,
-                unit: round(item.unit),
-                amount: round(item.amount),
-            }, this.db, this.schema);
+            await this.orders.createOrderItem(
+                {
+                    ...item,
+                    store_id: this.store,
+                    unit: round(item.unit),
+                    amount: round(item.amount),
+                },
+                this.db,
+                this.schema
+            );
         await this.tiers.adjustStock(this.store, null, item);
         await this.finish(order);
         return {

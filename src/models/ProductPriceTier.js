@@ -1,44 +1,71 @@
-class ProductPriceTier {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-    }
+const db = require('../config/db');
+const Schema = require('./Schema');
+const ProductVariant = require('./ProductVariant');
 
-    async rules(store, product, variant = 0) {
-        if (!(await this.isAvailable())) return [];
+const schemas = new WeakMap();
+
+const ProductPriceTier = {
+    schemaFor(connection) {
+        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
+        return schemas.get(connection);
+    },
+
+    async rules(
+        store,
+        product,
+        variant = 0,
+        connection = db,
+        schema = ProductPriceTier.schemaFor(connection)
+    ) {
+        if (!(await ProductPriceTier.isAvailable(connection, schema))) return [];
         if (variant)
-            return (await this.rulesForVariants(store, product))
+            return (await ProductPriceTier.rulesForVariants(store, product, connection, schema))
                 .filter((row) => Number(row.product_variant_id) === Number(variant))
                 .map(({ product_variant_id, ...row }) => row);
-        return (await this.rulesForProducts(store, [product])).map(({ product_id, ...row }) => row);
-    }
+        const rows = await ProductPriceTier.rulesForProducts(store, [product], connection, schema);
+        return rows.map(({ product_id, ...row }) => row);
+    },
 
-    async getItems(store, order, product = 0) {
-        if (!(await this.isAvailable())) return [];
-        const [rows] = await this.db.query(
+    async getItems(
+        store,
+        order,
+        product = 0,
+        connection = db,
+        schema = ProductPriceTier.schemaFor(connection)
+    ) {
+        if (!(await ProductPriceTier.isAvailable(connection, schema))) return [];
+        const [rows] = await connection.query(
             'SELECT * FROM order_items WHERE store_id=? AND order_id=? AND (?=0 OR product_id=?) AND tier_price_data IS NOT NULL ORDER BY order_item_id',
             [store, order, product, product]
         );
         return rows;
-    }
+    },
 
-    async getProduct(store, id) {
-        const [[row]] = await this.db.query(
+    async getProduct(store, id, connection = db) {
+        const [[row]] = await connection.query(
             'SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON c.category_id=p.category_id WHERE p.product_id=? AND p.store_id=?',
             [id, store]
         );
         return row || null;
-    }
+    },
 
-    async getFinishing(store, id) {
-        const [[row]] = await this.db.query(
+    async getFinishing(store, id, connection = db) {
+        const [[row]] = await connection.query(
             'SELECT * FROM finishings WHERE finishing_id=? AND store_id=?',
             [id, store]
         );
         return row || null;
-    }
+    },
 
-    async saveItem(store, order, id, item, update) {
+    async saveItem(
+        store,
+        order,
+        id,
+        item,
+        update,
+        connection = db,
+        schema = ProductPriceTier.schemaFor(connection)
+    ) {
         const fields = [
             'product_id',
             'judul',
@@ -59,60 +86,69 @@ class ProductPriceTier {
             item.finishing_str,
             item.tier_price_data ?? null,
         ];
-        if (await new (require('./ProductVariant'))(this.db, this.schema).isAvailable()) {
+        if (await ProductVariant.isAvailable(connection, schema)) {
             fields.push('product_variant_id', 'product_variant_data');
             values.push(item.product_variant_id ?? null, item.product_variant_data ?? null);
         }
-        if (await new (require('./ProductFinishingPrice'))(this.db, this.schema).table()) {
+        if (await new (require('./ProductFinishingPrice'))(connection, schema).table()) {
             fields.push('product_finishing_price_id');
             values.push(item.product_finishing_price_id ?? null);
         }
-        if (await this.schema.has('order_items', 'laser_product_id')) {
+        if (await schema.has('order_items', 'laser_product_id')) {
             fields.push('laser_product_id');
             values.push(item.laser_product_id ?? null);
         }
         if (update)
-            await this.db.query(
+            await connection.query(
                 `UPDATE order_items SET ${fields.map((field) => field + '=?').join(',')} WHERE order_item_id=? AND store_id=?`,
                 [...values, id, store]
             );
         else
-            await this.db.query(
+            await connection.query(
                 `INSERT INTO order_items (${fields.join(',')},store_id,order_id) VALUES (${fields.map(() => '?').join(',')},?,?)`,
                 [...values, store, order]
             );
-    }
+    },
 
-    async isAvailable() {
+    async isAvailable(connection = db, schema = ProductPriceTier.schemaFor(connection)) {
         return (
-            (await this.schema.has('product_price_tiers')) &&
-            (await this.schema.has('order_items', 'tier_price_data'))
+            (await schema.has('product_price_tiers')) &&
+            (await schema.has('order_items', 'tier_price_data'))
         );
-    }
+    },
 
-    async rulesForProducts(store, ids) {
-        if (!ids.length || !(await this.isAvailable())) return [];
-        const [rows] = await this.db.query(
+    async rulesForProducts(
+        store,
+        ids,
+        connection = db,
+        schema = ProductPriceTier.schemaFor(connection)
+    ) {
+        if (!ids.length || !(await ProductPriceTier.isAvailable(connection, schema))) return [];
+        const [rows] = await connection.query(
             'SELECT product_id,quantity_above,price FROM product_price_tiers WHERE store_id=? AND product_id IN (?) ORDER BY product_id,quantity_above',
             [store, ids]
         );
         return rows;
-    }
+    },
 
-    async rulesForVariants(store, product) {
-        const ProductVariant = require('./ProductVariant');
+    async rulesForVariants(
+        store,
+        product,
+        connection = db,
+        schema = ProductPriceTier.schemaFor(connection)
+    ) {
         if (
-            !(await this.isAvailable()) ||
-            !(await this.schema.has('product_variant_price_tiers')) ||
-            !(await new ProductVariant(this.db, this.schema).isAvailable())
+            !(await ProductPriceTier.isAvailable(connection, schema)) ||
+            !(await schema.has('product_variant_price_tiers')) ||
+            !(await ProductVariant.isAvailable(connection, schema))
         )
             return [];
-        const [rows] = await this.db.query(
+        const [rows] = await connection.query(
             'SELECT product_variant_id,quantity_above,price FROM product_variant_price_tiers WHERE store_id=? AND product_id=? ORDER BY product_variant_id,quantity_above',
             [store, product]
         );
         return rows;
-    }
-}
+    },
+};
 
 module.exports = ProductPriceTier;

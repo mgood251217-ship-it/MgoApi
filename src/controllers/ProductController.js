@@ -95,7 +95,7 @@ async function addProductDetails(rows, context) {
         : {};
     const tiers = groupBy(await context.tiers.rulesForProducts(context.store, ids), 'product_id');
     const promotions = new Map(
-        (await new ProductPromotion(db, context.schema).rulesForProducts(context.store, ids)).map(
+        (await ProductPromotion.rulesForProducts(context.store, ids, db, context.schema)).map(
             (row) => [String(row.product_id), row]
         )
     );
@@ -119,10 +119,7 @@ async function addProductDetails(rows, context) {
 const getProductByCategory = endpoint(async (req) =>
     reply(
         await clientProductUnits(
-            await Product.getProductByCategoryId(
-                req.query.category_id || '',
-                req.user.store_id
-            ),
+            await Product.getProductByCategoryId(req.query.category_id || '', req.user.store_id),
             req
         ),
         'Products retrieved successfully.'

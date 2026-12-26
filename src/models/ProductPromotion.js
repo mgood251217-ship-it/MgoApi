@@ -1,10 +1,15 @@
-class ProductPromotion {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-    }
+const db = require('../config/db');
+const Schema = require('./Schema');
 
-    static eligible(product) {
+const schemas = new WeakMap();
+
+const ProductPromotion = {
+    schemaFor(connection) {
+        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
+        return schemas.get(connection);
+    },
+
+    eligible(product) {
         const time =
             String(product.category || '')
                 .trim()
@@ -16,24 +21,27 @@ class ProductPromotion {
             );
         return (
             !time &&
-            ['PCS', '~'].includes(
-                String(product.unit_type || '')
-                    .trim()
-                    .toUpperCase()
-            )
+            String(product.unit_type || '')
+                .trim()
+                .toUpperCase() === 'PCS'
         );
-    }
+    },
 
-    async rulesForProducts(store, ids) {
-        if (!ids.length || !(await this.schema.has('product_promotions'))) return [];
-        const [rows] = await this.db.query(
+    async rulesForProducts(
+        store,
+        ids,
+        connection = db,
+        schema = ProductPromotion.schemaFor(connection)
+    ) {
+        if (!ids.length || !(await schema.has('product_promotions'))) return [];
+        const [rows] = await connection.query(
             'SELECT product_id,buy_quantity,free_quantity FROM product_promotions WHERE store_id=? AND product_id IN (?)',
             [store, ids]
         );
         return rows;
-    }
+    },
 
-    static calculate(rule, quantity) {
+    calculate(rule, quantity) {
         const buy = Number(rule.buy_quantity),
             free = Number(rule.free_quantity),
             qty = Math.trunc(Number(quantity));
@@ -55,7 +63,7 @@ class ProductPromotion {
             paid_quantity: qty - bonus,
             bonus_quantity: bonus,
         };
-    }
-}
+    },
+};
 
 module.exports = ProductPromotion;

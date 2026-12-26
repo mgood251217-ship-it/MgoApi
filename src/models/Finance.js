@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const Schema = require('./Schema');
+const ProductPriceTier = require('./ProductPriceTier');
 
 const Finance = {
     async getPaymentsForFinance(start, end, connection = db) {
@@ -137,7 +138,7 @@ const Finance = {
       WHERE p.store_id=? AND p.track_stock=1 AND DATE(o.date) BETWEEN ? AND ? GROUP BY p.product_id ORDER BY total_omset DESC`,
             [store, store, store, start, end]
         );
-        if (!(await new (require('./ProductPriceTier'))(connection, schema).isAvailable())) return rows;
+        if (!(await ProductPriceTier.isAvailable(connection, schema))) return rows;
         const [finishing] = await connection.query(
             `SELECT oi.judul AS nama_barang,JSON_UNQUOTE(JSON_EXTRACT(oi.tier_price_data,'$.standalone_finishing.unit_type')) AS satuan,
       SUM(oi.quantity*COALESCE(JSON_EXTRACT(oi.tier_price_data,'$.factor'),1)) AS total_terjual,SUM(oi.amount) AS total_omset
@@ -216,29 +217,34 @@ const Finance = {
     },
 
     async updateIncome(data, connection = db) {
-        await connection.query('UPDATE income SET nominal = ?, information = ? WHERE income_id = ?', [
-            data.nominal,
-            data.information,
-            data.income_id,
-        ]);
+        await connection.query(
+            'UPDATE income SET nominal = ?, information = ? WHERE income_id = ?',
+            [data.nominal, data.information, data.income_id]
+        );
         return true;
     },
 
     async deleteExpenditure(id, storeId, connection = db) {
-        await connection.query('DELETE FROM expenditures WHERE expenditure_id = ? AND store_id = ?', [
+        await connection.query(
+            'DELETE FROM expenditures WHERE expenditure_id = ? AND store_id = ?',
+            [id, storeId]
+        );
+        return true;
+    },
+
+    async deleteIncome(id, storeId, connection = db) {
+        await connection.query('DELETE FROM income WHERE income_id = ? AND store_id = ?', [
             id,
             storeId,
         ]);
         return true;
     },
 
-    async deleteIncome(id, storeId, connection = db) {
-        await connection.query('DELETE FROM income WHERE income_id = ? AND store_id = ?', [id, storeId]);
-        return true;
-    },
-
     async getExpenditureById(id, connection = db) {
-        const [rows] = await connection.query('SELECT * FROM expenditures WHERE expenditure_id = ?', [id]);
+        const [rows] = await connection.query(
+            'SELECT * FROM expenditures WHERE expenditure_id = ?',
+            [id]
+        );
         return rows[0] || null;
     },
 };

@@ -1,24 +1,29 @@
-class ProductionComponent {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-    }
+const db = require('../config/db');
+const Schema = require('./Schema');
 
-    async isAvailable() {
+const schemas = new WeakMap();
+
+const ProductionComponent = {
+    schemaFor(connection) {
+        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
+        return schemas.get(connection);
+    },
+
+    async isAvailable(connection = db, schema = ProductionComponent.schemaFor(connection)) {
         return (
-            (await this.schema.has('production_components')) &&
-            (await this.schema.has('product_variant_components', 'component_id'))
+            (await schema.has('production_components')) &&
+            (await schema.has('product_variant_components', 'component_id'))
         );
-    }
+    },
 
-    async getByStore(store) {
-        if (!(await this.isAvailable())) return [];
-        const [rows] = await this.db.query(
+    async getByStore(store, connection = db, schema = ProductionComponent.schemaFor(connection)) {
+        if (!(await ProductionComponent.isAvailable(connection, schema))) return [];
+        const [rows] = await connection.query(
             'SELECT id,name FROM production_components WHERE store_id=? ORDER BY name,id',
             [store]
         );
         return rows;
-    }
-}
+    },
+};
 
 module.exports = ProductionComponent;

@@ -10,7 +10,7 @@ class ProductVariantController {
         this.db = db;
         this.schema = schema;
         this.model = ProductVariant;
-        this.components = new ProductionComponent(db, schema);
+        this.components = ProductionComponent;
     }
 
     isAvailable() {
@@ -21,10 +21,13 @@ class ProductVariantController {
         ids = [...new Set(ids.map(Number))];
         if (!ids.length || !(await this.isAvailable())) return {};
         const rows = await this.model.getByProducts(store, ids, this.db, this.schema);
-        const masters = await this.components.isAvailable();
+        const masters = await this.components.isAvailable(this.db, this.schema);
         const names = new Map(
             masters
-                ? (await this.components.getByStore(store)).map((row) => [Number(row.id), row.name])
+                ? (await this.components.getByStore(store, this.db, this.schema)).map((row) => [
+                      Number(row.id),
+                      row.name,
+                  ])
                 : []
         );
         const byVariant = {};
@@ -193,9 +196,12 @@ class ProductVariantController {
         unitTypes = null
     ) {
         if (!(await this.isAvailable())) return [];
-        const hasMasters = await this.components.isAvailable(),
+        const hasMasters = await this.components.isAvailable(this.db, this.schema),
             masters = new Map(
-                (await this.components.getByStore(store)).map((row) => [Number(row.id), row.name])
+                (await this.components.getByStore(store, this.db, this.schema)).map((row) => [
+                    Number(row.id),
+                    row.name,
+                ])
             );
         const categories =
                 category === null

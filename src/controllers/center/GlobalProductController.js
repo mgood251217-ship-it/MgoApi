@@ -114,7 +114,7 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
     if (variants.length && tab === 'prices')
         for (const row of await model.recipes(
             globalId,
-            await new Components(model.db, schema).isAvailable()
+            await Components.isAvailable(model.db, schema)
         )) {
             const id = Number(row.global_variant_id);
             if (!sources.has(id)) sources.set(id, Number(row.variant_id));

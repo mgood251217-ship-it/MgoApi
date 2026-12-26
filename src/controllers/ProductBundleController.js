@@ -142,9 +142,11 @@ class ProductBundleController {
 
     async quantityRows(store, start, end, categories = null) {
         const ProductionComponent = require('../models/ProductionComponent'),
-            masters = new ProductionComponent(this.model.db, this.model.schema);
+            masters = ProductionComponent;
         const names = new Map(
-                (await masters.getByStore(store)).map((row) => [Number(row.id), row.name])
+                (await masters.getByStore(store, this.variants.db, this.variants.schema)).map(
+                    (row) => [Number(row.id), row.name]
+                )
             ),
             totals = new Map();
         for (const item of await this.orderItems(store, start, end)) {

@@ -58,7 +58,7 @@ const endpoint = (handler) =>
                 variants: new Variant(db, schema),
                 bundles: new Bundle(db, schema),
                 laser: new Laser(db, schema),
-                components: new Components(db, schema),
+                components: Components,
                 order: Order,
             };
             const data = await handler(context);
@@ -138,12 +138,7 @@ const getIndoor = endpoint(async (ctx) => {
     const groups = map(),
         totals = map();
     let total = 0;
-    for (const row of await ctx.model.joinedProducts(
-        ctx.store,
-        ...ctx.dates,
-        'indoor',
-        ctx.db
-    )) {
+    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'indoor', ctx.db)) {
         if (!groups.has(row.name)) {
             groups.set(row.name, {
                 name: row.name,
@@ -255,13 +250,7 @@ const getLaser = endpoint(async (ctx) => {
         rules.get(Number(rule.product_id)).push(rule);
     }
     const totals = map();
-    for (const row of await ctx.model.quantities(
-        ctx.store,
-        ...ctx.dates,
-        'LASER A3',
-        '',
-        ctx.db
-    ))
+    for (const row of await ctx.model.quantities(ctx.store, ...ctx.dates, 'LASER A3', '', ctx.db))
         totals.set(row.name, (totals.get(row.name) || 0) + integer(row.total_qty));
     const material = await ctx.laser.hasOrderMaterials();
     for (const row of await ctx.model.conversionItems(
@@ -293,12 +282,7 @@ const getLaser = endpoint(async (ctx) => {
 const getSublim = endpoint(async (ctx) => {
     const products = map();
     let total = 0;
-    for (const row of await ctx.model.joinedProducts(
-        ctx.store,
-        ...ctx.dates,
-        'sublim',
-        ctx.db
-    )) {
+    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'sublim', ctx.db)) {
         if (!products.has(row.product_id))
             products.set(row.product_id, {
                 name: row.name,
@@ -358,12 +342,7 @@ const getDtf = endpoint(async (ctx) => {
     const groups = map();
     let dtf = 0,
         uv = 0;
-    for (const row of await ctx.model.joinedProducts(
-        ctx.store,
-        ...ctx.dates,
-        'dtf',
-        ctx.db
-    )) {
+    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'dtf', ctx.db)) {
         const isUV = String(row.category_name).trim().toUpperCase() === 'DTF UV',
             pcs = String(row.unit_type).trim().toUpperCase() === 'PCS',
             isA3 = !isUV && pcs,
@@ -411,7 +390,10 @@ const getDtf = endpoint(async (ctx) => {
 const getBahanSublim = endpoint(async (ctx) => {
     const rows = await ctx.model.materials(ctx.store, ...ctx.dates, ctx.db),
         names = new Map(
-            (await ctx.components.getByStore(ctx.store)).map((row) => [Number(row.id), row.name])
+            (await ctx.components.getByStore(ctx.store, ctx.db, ctx.schema)).map((row) => [
+                Number(row.id),
+                row.name,
+            ])
         ),
         meteran = map(),
         kiloan = map();

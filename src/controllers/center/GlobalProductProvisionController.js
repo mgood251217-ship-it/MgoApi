@@ -56,7 +56,7 @@ async function provide(model, global, stores, input, administrator) {
     )
         throw new BusinessError('Pengaturan kelola stok belum tersedia.');
     const variants = await prepare(model, Number(global.id), input),
-        masters = await new Components(model.db, model.schema).isAvailable(),
+        masters = await Components.isAvailable(model.db, model.schema),
         restricted = variants.size ? await model.restricted() : new Set(),
         cache = new Set(),
         issues = [],

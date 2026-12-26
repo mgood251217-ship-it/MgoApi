@@ -4,7 +4,9 @@ const ProductFinishing = require('../models/ProductFinishing');
 
 class ProductLaserConversionController {
     constructor(db, schema) {
-        this.model = new ProductLaserConversion(db, schema);
+        this.db = db;
+        this.schema = schema;
+        this.model = ProductLaserConversion;
         this.finishings = new ProductFinishing(db, schema);
     }
 
@@ -24,7 +26,7 @@ class ProductLaserConversionController {
     }
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids);
+        return this.model.countsForProducts(store, ids, this.db, this.schema);
     }
 
     async resolve(store, product, size, finishing, material = 0) {
@@ -46,7 +48,7 @@ class ProductLaserConversionController {
                 String(ProductLaserConversionController.finishingIds(row.finishing_ids)) ===
                     String(ProductLaserConversionController.finishingIds(finishing))
         );
-        const legacy = !(await this.model.hasVariants())
+        const legacy = !(await this.model.hasVariants(this.db, this.schema))
             ? valid.filter(
                   (row) => row.price === null && row.size === '' && row.finishing_ids === ''
               )
@@ -66,16 +68,19 @@ class ProductLaserConversionController {
     }
 
     async getByStore(store, validOnly = false) {
-        const rows = await this.model.getByStore(store);
+        const rows = await this.model.getByStore(store, this.db, this.schema);
         if (!rows.length) return rows;
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
             rows.map((row) => row.product_id)
         );
         const names = new Map(
-            (await this.model.getFinishings(store)).map((row) => [Number(row.finishing_id), row])
+            (await this.model.getFinishings(store, this.db)).map((row) => [
+                Number(row.finishing_id),
+                row,
+            ])
         );
-        const legacy = !(await this.model.hasVariants());
+        const legacy = !(await this.model.hasVariants(this.db, this.schema));
         for (const row of rows) {
             row.legacy_fallback = legacy;
             row.finishing_names = ProductLaserConversionController.finishingIds(row.finishing_ids)
@@ -90,7 +95,7 @@ class ProductLaserConversionController {
     }
 
     hasOrderMaterials() {
-        return this.model.hasOrderMaterials();
+        return this.model.hasOrderMaterials(this.db, this.schema);
     }
 
     static matchRule(rules, size, finishing, allowLegacyFallback = true, material = 0) {

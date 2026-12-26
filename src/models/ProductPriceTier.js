@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const Schema = require('./Schema');
+const ProductFinishingPrice = require('./ProductFinishingPrice');
 const ProductVariant = require('./ProductVariant');
 
 const schemas = new WeakMap();
@@ -90,7 +91,7 @@ const ProductPriceTier = {
             fields.push('product_variant_id', 'product_variant_data');
             values.push(item.product_variant_id ?? null, item.product_variant_data ?? null);
         }
-        if (await new (require('./ProductFinishingPrice'))(connection, schema).table()) {
+        if (await ProductFinishingPrice.table(connection, schema)) {
             fields.push('product_finishing_price_id');
             values.push(item.product_finishing_price_id ?? null);
         }

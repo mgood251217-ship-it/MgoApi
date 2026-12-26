@@ -4,12 +4,14 @@ const { productUnitType } = require('../utils/productStock');
 
 class ProductFinishingPriceController {
     constructor(db, schema) {
-        this.model = new ProductFinishingPrice(db, schema);
+        this.db = db;
+        this.schema = schema;
+        this.model = ProductFinishingPrice;
         this.finishings = new ProductFinishing(db, schema);
     }
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids);
+        return this.model.countsForProducts(store, ids, this.db, this.schema);
     }
 
     static requiresDimensions(product) {
@@ -33,7 +35,7 @@ class ProductFinishingPriceController {
     }
 
     async getByStore(store, category = 0, validOnly = true) {
-        const rows = await this.model.getByStore(store, category);
+        const rows = await this.model.getByStore(store, category, this.db, this.schema);
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
             rows.map((row) => row.product_id)
@@ -75,7 +77,7 @@ class ProductFinishingPriceController {
             ids.includes(Number(row.finishing_id))
         );
         if (!rules.length) {
-            const [unmapped] = await this.model.db.query(
+            const [unmapped] = await this.db.query(
                 "SELECT finishing_id FROM finishings WHERE store_id=? AND UPPER(TRIM(name)) IN ('XBANNER','ROLLUP') AND price=0",
                 [store]
             );

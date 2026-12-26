@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const Schema = require('./Schema');
+const ProductFinishingPrice = require('./ProductFinishingPrice');
 const ProductPriceTier = require('./ProductPriceTier');
 const ProductVariant = require('./ProductVariant');
 
@@ -72,9 +73,7 @@ const Order = {
     },
 
     async archiveOrderItems(orderId, connection = db) {
-        const [items] = await connection.query('SELECT * FROM order_items WHERE order_id = ?', [
-            orderId,
-        ]);
+        const [items] = await connection.query('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
         for (const item of items) {
             await connection.query(
                 'INSERT INTO deleted_order_items (order_item_id, store_id, order_id, product_id, judul, finishing, size, quantity, unit, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -125,10 +124,7 @@ const Order = {
         if (!allowedColumns.includes(column)) {
             return '';
         }
-        const [rows] = await connection.query(
-            `SELECT \`${column}\` FROM orders WHERE order_id = ?`,
-            [id]
-        );
+        const [rows] = await connection.query(`SELECT \`${column}\` FROM orders WHERE order_id = ?`, [id]);
         return rows[0] ? rows[0][column] : '';
     },
 
@@ -191,10 +187,10 @@ const Order = {
     },
 
     async deleteOrderItem(orderItemId, storeId, connection = db) {
-        await connection.query('DELETE FROM order_items WHERE order_item_id = ? AND store_id = ?', [
-            orderItemId,
-            storeId,
-        ]);
+        await connection.query(
+            'DELETE FROM order_items WHERE order_item_id = ? AND store_id = ?',
+            [orderItemId, storeId]
+        );
         return true;
     },
 
@@ -259,7 +255,7 @@ const Order = {
             sql += ' AND product_finishing_price_id=? AND product_id=? AND unit=?';
             values.push(packageId, product, unit);
         } else {
-            if (await new (require('./ProductFinishingPrice'))(connection, schema).table())
+            if (await ProductFinishingPrice.table(connection, schema))
                 sql += ' AND product_finishing_price_id IS NULL';
             if (matchPrice) {
                 sql += ' AND product_id=? AND unit=?';
@@ -320,7 +316,10 @@ const Order = {
     },
 
     async updateOrderTotal(id, value, connection = db) {
-        await connection.query('UPDATE orders SET total = ? WHERE order_id = ?', [value, id]);
+        await connection.query('UPDATE orders SET total = ? WHERE order_id = ?', [
+            value,
+            id,
+        ]);
         return true;
     },
 
@@ -378,13 +377,13 @@ const Order = {
                 searchableItems.push('oi.product_variant_data LIKE ?');
             if (
                 (await schema.has('order_items', 'product_variant_id')) &&
-                (await schema.has(
+                await schema.has(
                     'product_variants',
                     'id',
                     'product_id',
                     'store_id',
                     'options_json'
-                ))
+                )
             )
                 searchableItems.push(
                     'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.id=oi.product_variant_id AND pv.product_id=oi.product_id AND pv.store_id=oi.store_id AND pv.options_json LIKE ?)'

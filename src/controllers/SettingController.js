@@ -4,7 +4,7 @@ const fs = require('fs/promises');
 const asyncHandler = require('../middleware/asyncHandler');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const env = require('../config/env');
-const settingModel = require('../models/Setting');
+const Setting = require('../models/Setting');
 
 function respond(req, res, ok, message, data = [], status = 200) {
     if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
@@ -33,9 +33,9 @@ const changeTheme = asyncHandler(async (req, res) => {
     if (req.body.mode == null) return respond(req, res, false, 'Gagal menyimpan data ke database');
     const userId = req.user.user_id,
         mode = SettingRequest.themeMode(req.body.mode);
-    const result = (await settingModel.cekUserSetting(userId))
-        ? await settingModel.updateOneValue(userId, 'mode', mode)
-        : await settingModel.create({ user_id: userId, mode, preview_print: 0, customer_limit: 0 });
+    const result = (await Setting.cekUserSetting(userId))
+        ? await Setting.updateOneValue(userId, 'mode', mode)
+        : await Setting.create({ user_id: userId, mode, preview_print: 0, customer_limit: 0 });
     return respond(
         req,
         res,
@@ -48,17 +48,17 @@ const changeTheme = asyncHandler(async (req, res) => {
 const limit = asyncHandler(async (req, res) => {
     const userId = req.user.user_id,
         customerLimit = req.body.limit ?? 0;
-    if (await settingModel.cekUserSetting(userId))
-        await settingModel.updateOneValue(userId, 'customer_limit', customerLimit);
-    else await settingModel.create({ user_id: userId, customer_limit: customerLimit });
+    if (await Setting.cekUserSetting(userId))
+        await Setting.updateOneValue(userId, 'customer_limit', customerLimit);
+    else await Setting.create({ user_id: userId, customer_limit: customerLimit });
     return respond(req, res, true, 'Berhasil diperbarui.');
 });
 const updatePreviewPrint = asyncHandler(async (req, res) => {
     const userId = req.user.user_id;
-    if (await settingModel.cekUserSetting(userId)) {
-        const previous = Number(await settingModel.getOneValue(userId, 'preview_print'));
-        await settingModel.updateOneValue(userId, 'preview_print', previous === 1 ? 0 : 1);
-    } else await settingModel.create({ user_id: userId, preview_print: 1 });
+    if (await Setting.cekUserSetting(userId)) {
+        const previous = Number(await Setting.getOneValue(userId, 'preview_print'));
+        await Setting.updateOneValue(userId, 'preview_print', previous === 1 ? 0 : 1);
+    } else await Setting.create({ user_id: userId, preview_print: 1 });
     return respond(req, res, true, 'Berhasil diperbarui.');
 });
 module.exports = { appVersion, changeTheme, limit, updatePreviewPrint };

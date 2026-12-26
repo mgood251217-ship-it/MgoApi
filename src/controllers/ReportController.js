@@ -36,7 +36,7 @@ const endpoint = (handler) =>
                     ),
             };
             req.report = db;
-            req.order = Order.forConnection(db);
+            req.order = Order;
             req.finance = Finance.forConnection(db);
             const data = await handler(req, db);
             await connection.commit();
@@ -114,7 +114,8 @@ const allDetailOrderByIntervalDate = endpoint(async (req) => {
         items = await req.order.getDetailedOrderByIntervalDate(
             req.user.store_id,
             startDate,
-            endDate
+            endDate,
+            req.report
         );
     const customers = Object.create(null),
         titles = Object.create(null);
@@ -393,7 +394,12 @@ const statistics = endpoint(async (req, db) => {
 });
 const orderArchive = endpoint(async (req) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
-        archive = await req.order.getOrderArchive(req.user.store_id, startDate, endDate),
+        archive = await req.order.getOrderArchive(
+            req.user.store_id,
+            startDate,
+            endDate,
+            req.report
+        ),
         result = Object.create(null);
     const fields = [
         'deleted_order_item_id',

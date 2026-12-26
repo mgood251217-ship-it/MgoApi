@@ -274,12 +274,14 @@ async function freePort() {
         ['getOrderArchive', [8, interval.start_date + ' 00:00:00', today + ' 23:59:59']],
     ]) {
         const expected = await phpCase({ mode: 'model', class: 'Order', method, args });
-        const actual = await require('../src/models/Order')
-            .forConnection({
+        const orderConnection = {
                 query: (sql, values) =>
                     pool.query(typeof sql === 'string' ? { sql, dateStrings: true } : sql, values),
-            })
-            [method](...args);
+            };
+        const actual = await require('../src/models/Order')[method](
+            ...args,
+            orderConnection
+        );
         assert.deepEqual({ value: actual }, expected, method);
         checks++;
     }

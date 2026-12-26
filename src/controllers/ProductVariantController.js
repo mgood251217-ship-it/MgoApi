@@ -1,5 +1,6 @@
 const ProductVariantRequest = require('../requests/ProductVariantRequest');
 const ProductVariant = require('../models/ProductVariant');
+const Order = require('../models/Order');
 const ProductionComponent = require('../models/ProductionComponent');
 const BusinessError = require('../utils/BusinessError');
 const { json, round } = require('../utils/orderValues');
@@ -138,8 +139,13 @@ class ProductVariantController {
             return null;
         }
         if (Number(input.order_item_id)) {
-            const model = require('../models/Order').forConnection(this.model.db);
-            const old = (await model.getOrderItemsWithDetails(Number(input.order_id || 0))).find(
+            const old = (
+                await Order.getOrderItemsWithDetails(
+                    Number(input.order_id || 0),
+                    this.model.db,
+                    this.model.schema
+                )
+            ).find(
                 (row) =>
                     Number(row.order_item_id) === Number(input.order_item_id) &&
                     Number(row.store_id) === Number(store) &&

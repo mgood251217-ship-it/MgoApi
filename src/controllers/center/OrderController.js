@@ -72,7 +72,7 @@ const overview = asyncHandler(async (req, res) => {
         await items.ownedOrder(order);
         const payments = await new Payments(db).rows(order, req.centerStore);
         return {
-            order: await items.orders.getOrderById(order),
+            order: await items.orders.getOrderById(order, db),
             payments,
             totalPaid: moneyDecimal(
                 payments.reduce((sum, row) => sum + moneyCents(row.nominal), 0n)
@@ -108,7 +108,7 @@ const note = asyncHandler(async (req, res) => {
         const items = new Items(db, req.centerStore),
             order = Request.order(req);
         await items.ownedOrder(order);
-        return await items.orders.getLatestCustomerNote(order);
+        return await items.orders.getLatestCustomerNote(order, db);
     }, true);
     return success(res, data, 'Note');
 });
@@ -131,9 +131,14 @@ const deleteOrder = asyncHandler(async (req, res) => {
             order,
             req.administrator.administrator_id
         );
-        await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime());
+        await items.orders.archiveOrder(
+            row,
+            req.administrator.administrator_id,
+            dateTime(),
+            db
+        );
         await model.archiveItems(order, store);
-        await items.orders.deleteOrderAndItems(order);
+        await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
             for (const date of new Set([...dates, dateTime().slice(0, 10)]))
                 await refreshFinance(Finance.forConnection(db), store, date);

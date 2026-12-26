@@ -183,9 +183,7 @@ let pool, server, connection;
                 query: intervals[0],
             });
         compare(
-            await require('../src/models/Order')
-                .forConnection(db)
-                .getOrderIdsByIntervalDate(...args),
+            await require('../src/models/Order').getOrderIdsByIntervalDate(...args, db),
             expected,
             'getOrderIds'
         );

@@ -51,6 +51,7 @@ const endpoint = (handler) =>
                 },
                 schema = new Schema(db);
             const context = {
+                db,
                 store: Number(req.user.store_id),
                 dates: MeterRequest.range(req),
                 model: new Meter(db, schema),
@@ -58,7 +59,7 @@ const endpoint = (handler) =>
                 bundles: new Bundle(db, schema),
                 laser: new Laser(db, schema),
                 components: new Components(db, schema),
-                order: Order.forConnection(db),
+                order: Order,
             };
             const data = await handler(context);
             await connection.commit();
@@ -76,7 +77,9 @@ const endpoint = (handler) =>
         }
     });
 
-const getOrderIds = endpoint((ctx) => ctx.order.getOrderIdsByIntervalDate(ctx.store, ...ctx.dates));
+const getOrderIds = endpoint((ctx) =>
+    ctx.order.getOrderIdsByIntervalDate(ctx.store, ...ctx.dates, ctx.db)
+);
 
 async function areaData(ctx, category) {
     const acrylic = category === 'AKRILIK',

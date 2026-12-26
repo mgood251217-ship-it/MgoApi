@@ -367,7 +367,7 @@ const statistics = endpoint(async (req, db) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
         store = req.user.store_id,
         model = req.report,
-        users = await User.getUsersInitial(store, db);
+        users = await new User(db).getUsersInitial(store);
     const receiverCounts = Object.create(null),
         pickupCounts = Object.create(null),
         settingCounts = Object.create(null),

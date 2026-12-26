@@ -1,18 +1,14 @@
 const { read } = require('./CatalogContext');
 const Input = require('../../requests/center/StockRequest');
 const Stores = require('../../models/center/Store');
-const Report = require('../../models/Report');
 const Maklun = require('../MaklunReportController');
 const BusinessError = require('../../utils/BusinessError');
 const index = read(async ({ req, db, stores, store }) => {
     const input = Input.interval(req.query),
         tab = req.query.tab ?? 'masuk';
     if (!['masuk', 'keluar'].includes(tab)) throw new BusinessError('Jenis maklun tidak valid.');
-    const model = Report.forConnection({
-            query: (sql, values) => db.query(typeof sql === 'string' ? sql : sql.sql, values),
-        }),
-        report = store
-            ? await new Maklun(model).getData(store, input.from, input.until)
+    const report = store
+            ? await new Maklun(db).getData(store, input.from, input.until)
             : { maklunIn: [], maklunOut: [] },
         all = report[tab === 'masuk' ? 'maklunIn' : 'maklunOut'],
         totalPages = Math.max(1, Math.ceil(all.length / 50)),

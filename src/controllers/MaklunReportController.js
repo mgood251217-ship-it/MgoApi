@@ -1,14 +1,15 @@
 const Tier = require('./ProductPriceTierController');
+const Report = require('../models/Report');
 const { productUnitType, finishingUsesLegacyLength } = require('../utils/productStock');
 
 class MaklunReportController {
-    constructor(model) {
-        this.model = model;
+    constructor(db) {
+        this.db = db;
     }
 
     async getData(store, start, end) {
-        const maklunIn = await this.model.getMaklunIn(store, start, end),
-            maklunOut = await this.model.getMaklunOut(store, start, end);
+        const maklunIn = await Report.getMaklunIn(this.db, store, start, end),
+            maklunOut = await Report.getMaklunOut(this.db, store, start, end);
         const ids = [
             ...new Set(
                 [...maklunIn, ...maklunOut].flatMap((row) =>
@@ -20,13 +21,13 @@ class MaklunReportController {
             ),
         ];
         const names = new Map(
-            (await this.model.getMaklunFinishingNames(ids)).map((row) => [
+            (await Report.getMaklunFinishingNames(this.db, ids)).map((row) => [
                 String(row.finishing_id),
                 row.name,
             ])
         );
         const prices = new Map(
-            (await this.model.getMaklunFinishingPrices(ids)).map((row) => [
+            (await Report.getMaklunFinishingPrices(this.db, ids)).map((row) => [
                 String(row.finishing_id),
                 row,
             ])
@@ -34,7 +35,7 @@ class MaklunReportController {
         const orderIds = [
             ...new Set([...maklunIn, ...maklunOut].map((row) => Number(row.order_id))),
         ];
-        const fileCounts = await this.model.getMaklunFileCounts?.(orderIds);
+        const fileCounts = await Report.getMaklunFileCounts(this.db, orderIds);
         const counts = new Map((fileCounts || []).map((row) => [Number(row.order_id), row]));
         for (const [list, outgoing] of [
             [maklunIn, false],

@@ -35,7 +35,7 @@ const endpoint = (handler) =>
                         values
                     ),
             };
-            req.report = Report.forConnection(db);
+            req.report = db;
             req.order = Order.forConnection(db);
             req.finance = Finance.forConnection(db);
             const data = await handler(req, db);
@@ -55,16 +55,15 @@ const endpoint = (handler) =>
     });
 
 const index = endpoint(async (req) => {
-    const model = req.report,
-        store = req.user.store_id,
+    const store = req.user.store_id,
         today = todayDate(),
         start = today.slice(0, 7) + '-01 00:00:00';
     const last = new Date(
         Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)
     ).getUTCDate();
     const end = today.slice(0, 7) + '-' + last + ' 23:59:59';
-    const summary = (await model.getPaymentSummary(store, today, start, end)) || {};
-    const products = await model.getProductSales(store, start, end);
+    const summary = (await Report.getPaymentSummary(req.report, store, today, start, end)) || {};
+    const products = await Report.getProductSales(req.report, store, start, end);
     let total = 0,
         max = 0,
         top = '-',
@@ -82,12 +81,12 @@ const index = endpoint(async (req) => {
             salesName = row.name;
         }
     }
-    const unused = await model.getUnusedProducts(
+    const unused = await Report.getUnusedProducts(req.report,
         store,
         products.map((row) => row.product_id)
     );
-    const debt = await model.getDebtSummary(store),
-        finance = (await model.getLatestFinance(store)) || {};
+    const debt = await Report.getDebtSummary(req.report, store),
+        finance = (await Report.getLatestFinance(req.report, store)) || {};
     return {
         cashTotal: Number(summary.cash_total || 0),
         tfTotal: Number(summary.tf_total || 0),
@@ -104,8 +103,8 @@ const index = endpoint(async (req) => {
         topProductQty: max,
         topSalesName: salesName,
         topSalesOmset: sales,
-        topUserName: (await model.getTopPickupUser(store, start, end))?.name ?? '-',
-        topCustomerName: (await model.getTopOrderUser(store, start, end))?.name ?? '-',
+        topUserName: (await Report.getTopPickupUser(req.report, store, start, end))?.name ?? '-',
+        topCustomerName: (await Report.getTopOrderUser(req.report, store, start, end))?.name ?? '-',
         usedItem: products.slice(0, 3).map((row) => row.name),
         unusedItem: unused.map((row) => row.name),
     };
@@ -139,7 +138,7 @@ function phpMap(value) {
 }
 
 const piutang = endpoint(async (req) => {
-    const data = await req.report.getReceivables(req.user.store_id);
+    const data = await Report.getReceivables(req.report, req.user.store_id);
     return {
         data,
         total: data.reduce((sum, row) => sum + Number(row.hutang), 0),
@@ -147,12 +146,12 @@ const piutang = endpoint(async (req) => {
 });
 const transactionsCapture = endpoint(async (req) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
-        rawPayments = await req.report.getPaymentsByIntervalDate(
+        rawPayments = await Report.getPaymentsByIntervalDate(req.report,
             req.user.store_id,
             startDate,
             endDate
         );
-    const dpResult = await req.report.getFirstPayments([
+    const dpResult = await Report.getFirstPayments(req.report, [
         ...new Set(rawPayments.map((row) => row.order_id)),
     ]);
     return captureData(rawPayments, dpResult);
@@ -275,12 +274,11 @@ function captureData(rawPayments, dpResult) {
 }
 
 const orderAnalysis = endpoint(async (req) => {
-    const model = req.report,
-        store = req.user.store_id;
-    const rows30 = await model.getOrderChart30(store),
-        rows365 = await model.getPaymentChart365(store),
-        summary = (await model.getPaymentTotals(store)) || {},
-        top = (await model.getTopCustomer(store)) || {};
+    const store = req.user.store_id;
+    const rows30 = await Report.getOrderChart30(req.report, store),
+        rows365 = await Report.getPaymentChart365(req.report, store),
+        summary = (await Report.getPaymentTotals(req.report, store)) || {},
+        top = (await Report.getTopCustomer(req.report, store)) || {};
     return {
         chart_30: {
             tanggal: rows30.map((row) => row.tanggal),
@@ -301,29 +299,28 @@ const orderAnalysis = endpoint(async (req) => {
     };
 });
 const transactionsDetail = endpoint(async (req, db) => {
-    const { startDate, endDate, search } = ReportRequest.dateRange(req),
-        model = req.report;
-    const orders = await model.getTransactionOrders(req.user.store_id, startDate, endDate, search),
+    const { startDate, endDate, search } = ReportRequest.dateRange(req);
+    const orders = await Report.getTransactionOrders(req.report, req.user.store_id, startDate, endDate, search),
         ids = orders.map((row) => row.order_id);
     const itemsByOrder = Object.create(null),
         paymentsByOrder = Object.create(null),
         transfersByOrder = Object.create(null),
         notesByOrder = Object.create(null);
-    for (const item of await model.getTransactionItems(ids))
+    for (const item of await Report.getTransactionItems(req.report, ids))
         (itemsByOrder[item.order_id] ??= []).push(item);
-    for (const payment of await model.getOrderPayments(ids))
+    for (const payment of await Report.getOrderPayments(req.report, ids))
         (paymentsByOrder[payment.order_id] ??= []).push(payment);
     if (ids.length) {
         const [[store]] = await db.query('SELECT name FROM stores WHERE store_id=?', [
             req.user.store_id,
         ]);
         const name = req.user.store_name ?? store?.name ?? 'Toko';
-        for (const transfer of await model.getOrderTransfers(ids)) {
+        for (const transfer of await Report.getOrderTransfers(req.report, ids)) {
             transfer.img_link = await transferLink(name, transfer);
             (transfersByOrder[transfer.order_id] ??= []).push(transfer);
         }
     }
-    for (const note of await model.getOrderNotes(ids)) notesByOrder[note.order_id] = note.note;
+    for (const note of await Report.getOrderNotes(req.report, ids)) notesByOrder[note.order_id] = note.note;
     return {
         orders,
         itemsByOrder: phpMap(itemsByOrder),
@@ -366,7 +363,6 @@ const productUsed = endpoint(async (req, db) => {
 const statistics = endpoint(async (req, db) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
         store = req.user.store_id,
-        model = req.report,
         users = await User.getUsersInitial(store, db);
     const receiverCounts = Object.create(null),
         pickupCounts = Object.create(null),
@@ -377,13 +373,13 @@ const statistics = endpoint(async (req, db) => {
         pickup: pickupCounts,
         setting: settingCounts,
     };
-    for (const row of await model.getEmployeeActivityCounts(store, startDate, endDate)) {
+    for (const row of await Report.getEmployeeActivityCounts(req.report, store, startDate, endDate)) {
         const target = counters[row.activity];
         if (target && users?.[row.user_id] != null) {
             target[row.user_id] = Number(row.total);
         }
     }
-    for (const row of await model.getUserPaymentsFast(store, startDate, endDate))
+    for (const row of await Report.getUserPaymentsFast(req.report, store, startDate, endDate))
         omsetPerUser[row.user_id] =
             (omsetPerUser[row.user_id] || 0) +
             Number(row.nominal) / String(row.order_id).split(',').length;

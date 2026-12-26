@@ -54,7 +54,7 @@ const endpoint = (handler) =>
                 db,
                 store: Number(req.user.store_id),
                 dates: MeterRequest.range(req),
-                model: new Meter(db, schema),
+                model: Meter,
                 variants: new Variant(db, schema),
                 bundles: new Bundle(db, schema),
                 laser: new Laser(db, schema),
@@ -83,7 +83,7 @@ const getOrderIds = endpoint((ctx) =>
 
 async function areaData(ctx, category) {
     const acrylic = category === 'AKRILIK',
-        products = await ctx.model.products(ctx.store, category, acrylic),
+        products = await ctx.model.products(ctx.store, category, acrylic, ctx.db),
         byId = map(),
         groups = map(),
         totals = map();
@@ -96,7 +96,13 @@ async function areaData(ctx, category) {
         });
         totals.set(product.name, 0);
     }
-    for (const row of await ctx.model.items(ctx.store, ...ctx.dates, [...byId.keys()], acrylic)) {
+    for (const row of await ctx.model.items(
+        ctx.store,
+        ...ctx.dates,
+        [...byId.keys()],
+        acrylic,
+        ctx.db
+    )) {
         const match = dimensions(row.size);
         if (!match) continue;
         const product = byId.get(row.product_id),
@@ -132,7 +138,12 @@ const getIndoor = endpoint(async (ctx) => {
     const groups = map(),
         totals = map();
     let total = 0;
-    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'indoor')) {
+    for (const row of await ctx.model.joinedProducts(
+        ctx.store,
+        ...ctx.dates,
+        'indoor',
+        ctx.db
+    )) {
         if (!groups.has(row.name)) {
             groups.set(row.name, {
                 name: row.name,
@@ -179,8 +190,8 @@ async function quantities(ctx, category) {
     const legacy = await legacyOnly(ctx, ['TEKSTIL', 'PELENGKAP'].includes(category));
     const raw =
             category === 'PELENGKAP'
-                ? await ctx.model.accessories(ctx.store, ...ctx.dates, legacy)
-                : await ctx.model.quantities(ctx.store, ...ctx.dates, category, legacy),
+                ? await ctx.model.accessories(ctx.store, ...ctx.dates, legacy, ctx.db)
+                : await ctx.model.quantities(ctx.store, ...ctx.dates, category, legacy, ctx.db),
         totals = map();
     for (const row of raw) {
         const qty = category === 'TEKSTIL' ? integer(row.total_qty) : Number(row.total_qty);
@@ -244,14 +255,21 @@ const getLaser = endpoint(async (ctx) => {
         rules.get(Number(rule.product_id)).push(rule);
     }
     const totals = map();
-    for (const row of await ctx.model.quantities(ctx.store, ...ctx.dates, 'LASER A3'))
+    for (const row of await ctx.model.quantities(
+        ctx.store,
+        ...ctx.dates,
+        'LASER A3',
+        '',
+        ctx.db
+    ))
         totals.set(row.name, (totals.get(row.name) || 0) + integer(row.total_qty));
     const material = await ctx.laser.hasOrderMaterials();
     for (const row of await ctx.model.conversionItems(
         ctx.store,
         ...ctx.dates,
         [...rules.keys()],
-        material
+        material,
+        ctx.db
     )) {
         const rule = Laser.matchRule(
             rules.get(row.product_id),
@@ -275,7 +293,12 @@ const getLaser = endpoint(async (ctx) => {
 const getSublim = endpoint(async (ctx) => {
     const products = map();
     let total = 0;
-    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'sublim')) {
+    for (const row of await ctx.model.joinedProducts(
+        ctx.store,
+        ...ctx.dates,
+        'sublim',
+        ctx.db
+    )) {
         if (!products.has(row.product_id))
             products.set(row.product_id, {
                 name: row.name,
@@ -324,7 +347,7 @@ const getSublim = endpoint(async (ctx) => {
     };
 });
 const getMercendiseAkrilik = endpoint(async (ctx) =>
-    (await ctx.model.quantities(ctx.store, ...ctx.dates, 'AKRILIK'))
+    (await ctx.model.quantities(ctx.store, ...ctx.dates, 'AKRILIK', '', ctx.db))
         .filter((row) => integer(row.total_qty) !== 0)
         .map((row) => ({
             name: row.name,
@@ -335,7 +358,12 @@ const getDtf = endpoint(async (ctx) => {
     const groups = map();
     let dtf = 0,
         uv = 0;
-    for (const row of await ctx.model.joinedProducts(ctx.store, ...ctx.dates, 'dtf')) {
+    for (const row of await ctx.model.joinedProducts(
+        ctx.store,
+        ...ctx.dates,
+        'dtf',
+        ctx.db
+    )) {
         const isUV = String(row.category_name).trim().toUpperCase() === 'DTF UV',
             pcs = String(row.unit_type).trim().toUpperCase() === 'PCS',
             isA3 = !isUV && pcs,
@@ -381,7 +409,7 @@ const getDtf = endpoint(async (ctx) => {
     };
 });
 const getBahanSublim = endpoint(async (ctx) => {
-    const rows = await ctx.model.materials(ctx.store, ...ctx.dates),
+    const rows = await ctx.model.materials(ctx.store, ...ctx.dates, ctx.db),
         names = new Map(
             (await ctx.components.getByStore(ctx.store)).map((row) => [Number(row.id), row.name])
         ),
@@ -469,9 +497,9 @@ const getBahanSublim = endpoint(async (ctx) => {
     };
 });
 const getFinishingPakaian = endpoint(async (ctx) => {
-    const finishings = await ctx.model.finishings(ctx.store),
+    const finishings = await ctx.model.finishings(ctx.store, ctx.db),
         totals = new Map(finishings.map((row) => [String(row.finishing_id), 0]));
-    for (const row of await ctx.model.finishingItems(ctx.store, ...ctx.dates)) {
+    for (const row of await ctx.model.finishingItems(ctx.store, ...ctx.dates, ctx.db)) {
         const qty = integer(Number(row.quantity) > 0 ? row.quantity : 1);
         for (const id of String(row.finishing)
             .split(',')

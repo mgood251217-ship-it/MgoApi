@@ -6,7 +6,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const env = require('../config/env');
 const BusinessError = require('../utils/BusinessError');
-const storeModel = require('../models/Store');
+const Store = require('../models/Store');
 
 function respond(req, res, ok, message, data = [], status = 200) {
     if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
@@ -29,7 +29,7 @@ const store = endpoint(async (req, res) =>
         res,
         true,
         'Berhasil mengambil data Store',
-        await storeModel.getStoreById(req.user.store_id)
+        await Store.getStoreById(req.user.store_id)
     )
 );
 const machines = endpoint(async (req, res) =>
@@ -38,7 +38,7 @@ const machines = endpoint(async (req, res) =>
         res,
         true,
         'Berhasil mengambil data mesin',
-        await storeModel.getMachineByStoreId(req.user.store_id)
+        await Store.getMachineByStoreId(req.user.store_id)
     )
 );
 const storeName = endpoint(async (req, res) =>
@@ -47,27 +47,27 @@ const storeName = endpoint(async (req, res) =>
         res,
         true,
         'Berhasil mengambil data mesin',
-        await storeModel.getStoreForMaklun(req.user.store_id)
+        await Store.getStoreForMaklun(req.user.store_id)
     )
 );
 const createMachine = endpoint(async (req, res) => {
-    if (!(await storeModel.createMachine(StoreRequest.machine(req))))
+    if (!(await Store.createMachine(StoreRequest.machine(req))))
         return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
     return respond(req, res, true, 'Mesin baru berhasil ditambahkan.');
 });
 const updateMachine = endpoint(async (req, res) => {
     const data = StoreRequest.updateMachine(req);
-    if (!(await storeModel.updateMachine(data)))
+    if (!(await Store.updateMachine(data)))
         return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
     return respond(req, res, true, 'Mesin berhasil diperbaharui.');
 });
 const deleteMachine = endpoint(async (req, res) => {
     const id = StoreRequest.deleteMachine(req);
-    if (await storeModel.machineHasTroubles(id, req.user.store_id))
+    if (await Store.machineHasTroubles(id, req.user.store_id))
         throw new BusinessError('Mesin tidak bisa dihapus karena masih memiliki riwayat trouble.');
-    if (!(await storeModel.deleteMachine(id, req.user.store_id)))
+    if (!(await Store.deleteMachine(id, req.user.store_id)))
         return respond(req, res, false, 'Gagal menghapus mesin', [], 500);
     updateStoreCache(req.user.store_id, 'machines');
     return respond(req, res, true, 'Mesin berhasil dihapus.');

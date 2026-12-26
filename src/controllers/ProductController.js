@@ -69,9 +69,11 @@ async function clientProductUnits(products, req) {
 }
 
 async function clientFinishingUnits(rows, req, context) {
-    const prices = await new GlobalFinishing(db, context.schema).pricesForFinishings(
+    const prices = await GlobalFinishing.pricesForFinishings(
         rows.map((row) => row.finishing_id),
-        context.store
+        context.store,
+        db,
+        context.schema
     );
     const byId = new Map(prices.map((row) => [String(row.finishing_id), row]));
     return rows.map((row) => ({

@@ -76,9 +76,11 @@ const index = read(async ({ req, db, schema, stores, store }) => {
             )
             .sort((a, b) => Number(b.finishing_id) - Number(a.finishing_id));
     const prices = store
-        ? await new GlobalFinishing(db, schema).pricesForFinishings(
+        ? await GlobalFinishing.pricesForFinishings(
               finishings.map((f) => f.finishing_id),
-              store
+              store,
+              db,
+              schema
           )
         : [];
     for (const f of finishings) {

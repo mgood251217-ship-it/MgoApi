@@ -3,7 +3,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const db = require('../config/db');
 const env = require('../config/env');
-const model = require('../models/Auth');
+const Auth = require('../models/Auth');
 const LoginRequest = require('../requests/LoginRequest');
 const DesktopLoginRequest = require('../requests/DesktopLoginRequest');
 const LoginActivity = require('../models/LoginActivity');
@@ -89,7 +89,7 @@ async function issue(person, administrator = null, activity = null) {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
-        const auth = model.forConnection(connection);
+        const auth = Auth.forConnection(connection);
         await auth.createSession(sid, person, expires, administrator);
         if (activity)
             await LoginActivity.forConnection(connection).logLogin(
@@ -142,11 +142,11 @@ const login = endpoint(async (req, res) => {
     if (limited(req, res, username)) return;
     configuration();
     await LoginRequest.validate(req);
-    const auth = await model.credentials(username);
+    const auth = await Auth.credentials(username);
     if (!auth || !(await comparePassword(password, auth.password)))
         return reply(req, res, false, 'Username atau password salah!');
-    const person = await model.user(auth.user_id),
-        store = person && (await model.store(person.store_id));
+    const person = await Auth.user(auth.user_id),
+        store = person && (await Auth.store(person.store_id));
     if (!store) throw new BusinessError('Toko tidak tersedia.');
     const native = await issue(person, null, {
         address: address(req),
@@ -175,8 +175,8 @@ const login = endpoint(async (req, res) => {
     return reply(req, res, true, 'Login Berhasil', data);
 });
 const session = endpoint(async (req, res) => {
-    const person = await model.user(req.user.user_id),
-        store = person && (await model.store(person.store_id));
+    const person = await Auth.user(req.user.user_id),
+        store = person && (await Auth.store(person.store_id));
     if (!person || !store) return reply(req, res, false, 'Belum login.', [], 401);
     return reply(req, res, true, 'Session aktif.', payload(person, store, req.authToken));
 });
@@ -197,13 +197,13 @@ const desktopLogin = endpoint(async (req, res) => {
         return;
     configuration();
     DesktopLoginRequest.validate(req);
-    const entry = await model.consumeTicket(ticket);
+    const entry = await Auth.consumeTicket(ticket);
     if (!entry)
         throw new BusinessError(
             'Tautan sudah digunakan, kedaluwarsa, atau berasal dari server berbeda. Klik Kelola kembali dari Center.'
         );
-    const person = await model.ticketUser(entry),
-        store = await model.store(person.store_id);
+    const person = await Auth.ticketUser(entry),
+        store = await Auth.store(person.store_id);
     if (!store) throw new BusinessError('Toko tidak tersedia.');
     const native = await issue(person, entry.administrator_id, {
         address: address(req),
@@ -213,7 +213,7 @@ const desktopLogin = endpoint(async (req, res) => {
     return reply(req, res, true, 'Session aktif.', payload(person, store, native.token));
 });
 const logout = endpoint(async (req, res) => {
-    await model.deleteSession(req.authSid);
+    await Auth.deleteSession(req.authSid);
     cookies.clear(req, res);
     return reply(req, res, true, 'Berhasil logout');
 });

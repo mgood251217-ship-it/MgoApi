@@ -179,7 +179,7 @@ const create = endpoint(async (req, res) => {
         );
         if (!operator) throw new BusinessError('Operator tidak valid');
         const id = await items.orders.createOrder(data);
-        await Project.forConnection(items.db).createProject({
+        await Project.createProject(items.db, {
             ...data,
             order_id: id,
         });
@@ -376,11 +376,10 @@ const createNoteDetail = endpoint(async (req, res) => {
 const updateProject = endpoint(async (req, res) => {
     const ids = OrderRequest.projectIds(req.body);
     await transaction(req, async (items) => {
-        const project = Project.forConnection(items.db);
         for (const id of ids) {
             await items.ownedOrder(integer(id), true);
-            await project.updateProject({
-                status: await project.getLastProjectStatusByOrderId(id),
+            await Project.updateProject(items.db, {
+                status: await Project.getLastProjectStatusByOrderId(items.db, id),
                 process: req.body.status ?? '',
                 user_id: integer(req.body.user_id),
                 order_id: integer(id),

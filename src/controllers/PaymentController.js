@@ -92,8 +92,7 @@ const create = endpoint(async (req, res) => {
         );
         if (!branch) throw new BusinessError('Order tidak ditemukan');
         const order = await getOrder(db, id, store, true),
-            payments = Payment.forConnection(db),
-            project = Project.forConnection(db);
+            payments = Payment.forConnection(db);
         totalCents = moneyCents(order.total);
         paidCents = moneyCents(await payments.getPaidByOrderId(id));
         if (totalCents === null || paidCents === null)
@@ -115,15 +114,15 @@ const create = endpoint(async (req, res) => {
         if (!(await payments.createPayment(data)))
             throw new BusinessError('Pembayaran gagal disimpan.');
         await refreshFinance(Finance.forConnection(db), store, data.date.slice(0, 10));
-        const previous = await project.getLastProjectProcessByOrderId(id);
+        const previous = await Project.getLastProjectProcessByOrderId(db, id);
         const process =
             truthy(previous) && previous !== 'BELUM BAYAR' ? previous : 'BELUM DIPROSES';
-        await project.updateProject({
+        await Project.updateProject(db, {
             ...data,
             process,
             user_id: null,
         });
-        const status = await project.getLastProjectStatusByOrderId(id);
+        const status = await Project.getLastProjectStatusByOrderId(db, id);
         description = titleCase(truthy(previous) ? previous : truthy(status) ? status : '-');
         await connection.commit();
     } catch (error) {

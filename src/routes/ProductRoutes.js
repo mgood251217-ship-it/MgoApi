@@ -1,7 +1,7 @@
 const multer = require('multer');
 const { isAdminOrManager } = require('../middleware/AuthMiddleware');
 const { protect } = require('../middleware/ApiAuthMiddleware');
-const productController = require('../controllers/ProductController');
+const ProductController = require('../controllers/ProductController');
 
 const upload = multer();
 
@@ -9,86 +9,90 @@ module.exports = {
     search_order_products: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.searchOrderProducts,
+        handler: ProductController.searchOrderProducts,
     },
     product_finishing_prices: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductFinishingPrices,
+        handler: ProductController.getProductFinishingPrices,
     },
     product_laser_conversions: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductLaserConversions,
+        handler: ProductController.getProductLaserConversions,
     },
     product_variants: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductVariants,
+        handler: ProductController.getProductVariants,
     },
     product_bundles: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductBundles,
+        handler: ProductController.getProductBundles,
     },
-    products: { method: 'GET', middlewares: [protect], handler: productController.index },
     products_by_category: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductByCategory,
+        handler: ProductController.getProductByCategory,
+    },
+    product_by_id: {
+        method: 'GET',
+        middlewares: [protect],
+        handler: ProductController.getProductById,
     },
     create_product: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.createProduct,
+        handler: ProductController.createProduct,
     },
     update_product: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.updateProduct,
+        handler: ProductController.updateProduct,
     },
     delete_product: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.deleteProduct,
+        handler: ProductController.deleteProduct,
     },
     update_stock_product: {
         method: 'POST',
         middlewares: [protect, upload.none()],
-        handler: productController.updateStock,
+        handler: ProductController.updateStock,
     },
     pagination_products: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getProductByPagination,
+        handler: ProductController.getProductByPagination,
     },
 
-    finishings: { method: 'GET', middlewares: [protect], handler: productController.getFinishing },
+    finishings: { method: 'GET', middlewares: [protect], handler: ProductController.getFinishing },
     finishing_by_category: {
         method: 'GET',
         middlewares: [protect],
-        handler: productController.getFinishingByCategory,
+        handler: ProductController.getFinishingByCategory,
     },
     create_finishing: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.createFinishing,
+        handler: ProductController.createFinishing,
     },
     update_finishing: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.updateFinishing,
+        handler: ProductController.updateFinishing,
     },
     delete_finishing: {
         method: 'POST',
         middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: productController.deleteFinishing,
+        handler: ProductController.deleteFinishing,
     },
     update_stock_finishing: {
         method: 'POST',
         middlewares: [protect, upload.none()],
-        handler: productController.updateStockFinishing,
+        handler: ProductController.updateStockFinishing,
     },
 
-    categories: { method: 'GET', middlewares: [protect], handler: productController.getCategory },
+    categories: { method: 'GET', middlewares: [protect], handler: ProductController.getCategory },
 };

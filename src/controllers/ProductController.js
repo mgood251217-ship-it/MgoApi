@@ -3,7 +3,7 @@ const { integer, positive } = ProductRequest;
 const asyncHandler = require('../middleware/asyncHandler');
 const db = require('../config/db');
 const Schema = require('../models/Schema');
-const productModel = require('../models/Product');
+const Product = require('../models/Product');
 const globalProducts = require('../models/GlobalProduct');
 const GlobalFinishing = require('../models/GlobalFinishing');
 const ProductPromotion = require('../models/ProductPromotion');
@@ -116,13 +116,10 @@ async function addProductDetails(rows, context) {
     }));
 }
 
-const index = endpoint(async (req) =>
-    reply(await clientProductUnits(await productModel.getProductByStoreId(req.user.store_id), req))
-);
 const getProductByCategory = endpoint(async (req) =>
     reply(
         await clientProductUnits(
-            await productModel.getProductByCategoryId(
+            await Product.getProductByCategoryId(
                 req.query.category_id || '',
                 req.user.store_id
             ),
@@ -131,16 +128,24 @@ const getProductByCategory = endpoint(async (req) =>
         'Products retrieved successfully.'
     )
 );
+const getProductById = endpoint(async (req) => {
+    const id = positive(req.query.product_id);
+    if (!id) throw new BusinessError('ID produk tidak ditemukan.');
+    const product = await Product.getProductById(id, req.user.store_id);
+    if (!product) throw new BusinessError('Produk tidak ditemukan.');
+    const [item] = await clientProductUnits([product], req);
+    return reply(item, 'Produk berhasil diambil.');
+});
 const getCategory = endpoint(async (req) =>
     reply(
-        await productModel.getCategoryByStoreId(req.user.store_id),
+        await Product.getCategoryByStoreId(req.user.store_id),
         'Categories retrieved successfully.'
     )
 );
 const getFinishing = endpoint(async (req, context) =>
     reply(
         await clientFinishingUnits(
-            await productModel.getFinishingByStoreId(context.store),
+            await Product.getFinishingByStoreId(context.store),
             req,
             context
         ),
@@ -155,7 +160,7 @@ const getFinishingByCategory = endpoint(async (req, context) => {
               product,
               positive(req.query.order_item_id)
           )
-        : await productModel.getFinishingByCategoryId(req.query.category_id || '', context.store);
+        : await Product.getFinishingByCategoryId(req.query.category_id || '', context.store);
     return reply(
         await clientFinishingUnits(rows, req, context),
         product ? 'Finishings retrieved successfully.' : 'Products retrieved successfully.'
@@ -195,7 +200,7 @@ const getProductVariants = endpoint(async (req, context) => {
 const getProductByPagination = endpoint(async (req, context) => {
     const { page, limit, category, search } = ProductRequest.pagination(req);
     const withVariants = await context.variants.isAvailable();
-    const rows = await productModel.getProductByPagination(
+    const rows = await Product.getProductByPagination(
         context.store,
         page,
         search,
@@ -203,7 +208,7 @@ const getProductByPagination = endpoint(async (req, context) => {
         category,
         withVariants
     );
-    const total = await productModel.countProducts(context.store, search, category, withVariants);
+    const total = await Product.countProducts(context.store, search, category, withVariants);
     return reply({
         data: await clientProductUnits(await addProductDetails(rows, context), req),
         total_pages: Math.ceil(total / limit),
@@ -214,7 +219,7 @@ const searchOrderProducts = endpoint(async (req, context) => {
     const search = ProductRequest.search(req);
     if (Buffer.byteLength(search) < 2) return reply([], 'Hasil pencarian produk');
     const rows = await clientProductUnits(
-        await productModel.getProductByPagination(
+        await Product.getProductByPagination(
             context.store,
             1,
             search,
@@ -258,7 +263,7 @@ const searchOrderProducts = endpoint(async (req, context) => {
 function write(modelMethod, module, message, failed) {
     return endpoint(async (req) => {
         const data = ProductRequest.validate(req);
-        if (!(await productModel[modelMethod](data))) throw new BusinessError(failed);
+        if (!(await Product[modelMethod](data))) throw new BusinessError(failed);
         updateStoreCache(data.store_id, module);
         return reply([], message);
     });
@@ -290,7 +295,7 @@ const updateFinishing = write(
 );
 const deleteProduct = endpoint(async (req) => {
     const id = ProductRequest.productId(req);
-    if (!(await productModel.deleteProductById({ id, store_id: req.user.store_id })))
+    if (!(await Product.deleteProductById({ id, store_id: req.user.store_id })))
         throw new BusinessError('Gagal menghapus produk.');
     updateStoreCache(req.user.store_id, 'products');
     return reply([], 'Produk berhasil dihapus.');
@@ -314,7 +319,7 @@ function stock(finishing) {
     return endpoint(async (req) => {
         const { id, quantity } = ProductRequest.stock(req, finishing);
         if (
-            !(await productModel[finishing ? 'updateStockFinishing' : 'updateStock'](
+            !(await Product[finishing ? 'updateStockFinishing' : 'updateStock'](
                 id,
                 quantity,
                 req.user.store_id
@@ -329,8 +334,8 @@ function stock(finishing) {
 const updateStock = stock(false),
     updateStockFinishing = stock(true);
 module.exports = {
-    index,
     getProductByCategory,
+    getProductById,
     getCategory,
     getFinishing,
     getFinishingByCategory,

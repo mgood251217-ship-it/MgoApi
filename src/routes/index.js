@@ -50,8 +50,6 @@ const handlers = new Map(
 );
 
 const router = express.Router();
-router.get('/products', ...productActions.products.middlewares, productActions.products.handler);
-
 router.all('/', (req, res, next) => {
     const action = req.query.action;
     const route =

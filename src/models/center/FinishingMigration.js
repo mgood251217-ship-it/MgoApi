@@ -1,5 +1,15 @@
 const Base = require('../FinishingMigration');
-class FinishingMigration extends Base {
+class FinishingMigration {
+    constructor(db, schema) {
+        this.db = db;
+        this.schema = schema;
+    }
+    async rows(...args) {
+        return Base.rows(...args, this.db, this.schema);
+    }
+    async linkedProducts(...args) {
+        return Base.linkedProducts(...args, this.db, this.schema);
+    }
     async updateRow(table, row, data) {
         if (
             ![

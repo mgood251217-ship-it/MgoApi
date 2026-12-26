@@ -39,7 +39,7 @@ function snapshotReferences(node, source, parent = '') {
 async function deleteFinishing(store, source) {
     const db = await pool.getConnection(),
         schema = new Schema(db),
-        model = new FinishingMigration(db, schema);
+        model = FinishingMigration;
     try {
         await db.beginTransaction();
         await db.query('SELECT administrator FROM stores WHERE store_id=? FOR UPDATE', [store]);
@@ -51,7 +51,7 @@ async function deleteFinishing(store, source) {
         const usage = [];
         for (const [table, csv, snapshot, label] of references) {
             let count = 0;
-            for (const row of await model.rows(table, store, source, csv, snapshot)) {
+            for (const row of await model.rows(table, store, source, csv, snapshot, db, schema)) {
                 const direct = finishingIds(row[csv]).includes(source);
                 let referenced = false;
                 if (snapshot && row[snapshot]) {
@@ -80,7 +80,7 @@ async function deleteFinishing(store, source) {
                     usage.join(', ') +
                     '. Migrasikan referensinya ke finishing pengganti sebelum dihapus. Jumlah Item Order hanya menghitung order aktif.'
             );
-        for (const product of await model.linkedProducts(store, source)) {
+        for (const product of await model.linkedProducts(store, source, db, schema)) {
             const ids = ProductFinishing.ids(product.finishing_ids).filter((id) => id !== source);
             await db.query(
                 'UPDATE products SET finishing_ids=? WHERE store_id=? AND product_id=?',

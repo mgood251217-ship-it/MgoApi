@@ -66,10 +66,10 @@ async function copy(db, source, target, administrator) {
             maps[table].set(old, id);
         }
     }
-    const finishing = new Finishings(db, schema);
+    const finishing = Finishings;
     if (await schema.has('products', 'finishing_ids'))
         for (const [old, id] of maps.products) {
-            const rows = await finishing.getByProduct(source, old);
+            const rows = await finishing.getByProduct(source, old, db, schema);
             await model.productFinishings(
                 id,
                 rows.map((row) => mapped(maps.finishings, row.finishing_id, 'finishing produk'))

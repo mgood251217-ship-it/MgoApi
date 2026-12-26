@@ -6,13 +6,15 @@ const BusinessError = require('../utils/BusinessError');
 
 class ProductBundleController {
     constructor(db, schema) {
-        this.model = new ProductBundle(db, schema);
+        this.db = db;
+        this.schema = schema;
+        this.model = ProductBundle;
         this.variants = new ProductVariantController(db, schema);
         this.laser = new ProductLaserConversionController(db, schema);
     }
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids);
+        return this.model.countsForProducts(store, ids, this.db, this.schema);
     }
 
     compile(bundle, context) {
@@ -80,7 +82,7 @@ class ProductBundleController {
     }
 
     async getCatalog(store) {
-        const bundles = await this.model.getByStore(store);
+        const bundles = await this.model.getByStore(store, this.db, this.schema);
         if (!bundles.length) return [];
         const ids = [
             ...new Set(
@@ -89,7 +91,7 @@ class ProductBundleController {
         ];
         const context = {
             products: new Map(
-                (await this.model.productsByIds(store, ids)).map((row) => [
+                (await this.model.productsByIds(store, ids, this.db)).map((row) => [
                     Number(row.product_id),
                     row,
                 ])
@@ -123,13 +125,13 @@ class ProductBundleController {
     }
 
     isAvailable() {
-        return this.model.isAvailable();
+        return this.model.isAvailable(this.db, this.schema);
     }
 
     async orderItems(store, start, end) {
         if (!(await this.isAvailable())) return [];
         const items = [];
-        for (const row of await this.model.orderItems(store, start, end)) {
+        for (const row of await this.model.orderItems(store, start, end, this.db)) {
             const bundle = JSON.parse(row.tier_price_data).bundle;
             for (const item of bundle?.items || [])
                 items.push({

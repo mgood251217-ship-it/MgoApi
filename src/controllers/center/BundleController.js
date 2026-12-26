@@ -62,7 +62,7 @@ const save = write(['product_bundles', 'products'], async ({ db, model, schema, 
         throw new BusinessError('Pilih produk induk PELENGKAP PCS dengan Kelola stok dimatikan.');
     if ((await new Variants(db, schema).getByProduct(store, id)).length)
         throw new BusinessError('Produk induk paket tidak memakai varian sendiri.');
-    const bundles = await core.model.getByStore(store),
+    const bundles = await core.model.getByStore(store, db, schema),
         bundle = { product_id: id, items: input.items };
     core.compile(bundle, await context(db, schema, store, products, bundles));
     const old = bundles.find((b) => Number(b.product_id) === id);

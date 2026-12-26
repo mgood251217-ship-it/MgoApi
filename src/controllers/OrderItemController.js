@@ -43,7 +43,9 @@ class OrderItemController {
 
     async finishingData(value, length, width) {
         const ids = OrderItemRequest.finishingIds(value);
-        const rows = ids.length ? await this.finishings.model.finishingsByIds(this.store, ids) : [];
+        const rows = ids.length
+            ? await this.finishings.model.finishingsByIds(this.store, ids, this.db)
+            : [];
         return {
             ids,
             price: rows.reduce((sum, row) => sum + Number(row.price), 0),
@@ -273,7 +275,9 @@ class OrderItemController {
         if (column?.IS_NULLABLE !== 'YES')
             throw new BusinessError('Jalankan SQL standalone_finishing_sales.sql terlebih dahulu.');
         const { id, qty } = OrderItemRequest.finishing(input);
-        const finishing = (await this.finishings.model.finishingsByIds(this.store, [id]))[0];
+        const finishing = (
+            await this.finishings.model.finishingsByIds(this.store, [id], this.db)
+        )[0];
         if (!finishing) throw new BusinessError('Finishing tidak tersedia pada toko ini.');
         const old = integer(input.order_item_id)
             ? await this.orders.getOrderItem(
@@ -366,7 +370,7 @@ class OrderItemController {
     }
 
     async prepareBundle(product, input) {
-        if (!(await this.bundles.model.isAvailable())) return null;
+        if (!(await this.bundles.model.isAvailable(this.db, this.schema))) return null;
         const old = integer(input.order_item_id)
             ? await this.orders.getOrderItem(
                   integer(input.order_item_id),
@@ -381,7 +385,12 @@ class OrderItemController {
             Number(old.product_id) === Number(product.product_id)
                 ? json(old.tier_price_data || '{}').bundle
                 : null;
-        const definition = await this.bundles.model.find(this.store, product.product_id);
+        const definition = await this.bundles.model.find(
+            this.store,
+            product.product_id,
+            this.db,
+            this.schema
+        );
         if (!saved && !definition) return null;
         const quantity = OrderItemRequest.bundle(input);
         let snapshot = saved;
@@ -402,7 +411,9 @@ class OrderItemController {
                             row,
                         ])
                     ),
-                    parents: new Set(await this.bundles.model.parentIds(this.store, ids)),
+                    parents: new Set(
+                        await this.bundles.model.parentIds(this.store, ids, this.db, this.schema)
+                    ),
                     variants: await this.variants.getByProducts(this.store, ids),
                     laser: await this.laser.getByStore(this.store, true),
                 };
@@ -504,7 +515,7 @@ class OrderItemController {
         const product = integer(input.product_id),
             order = integer(input.order_id);
         return (
-            !!(await this.bundles.model.find(this.store, product)) ||
+            !!(await this.bundles.model.find(this.store, product, this.db, this.schema)) ||
             (await this.tiers.rules(this.store, product)).length > 0 ||
             (await this.tiers.model.getItems(this.store, order, product, this.db, this.schema))
                 .length > 0 ||

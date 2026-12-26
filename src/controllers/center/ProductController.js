@@ -191,7 +191,7 @@ const saveFinishings = write(modules, async ({ db, model, schema, store, input, 
     if (!(await schema.has('products', 'finishing_ids')))
         throw new BusinessError('Pengaturan finishing produk belum tersedia.');
     await model.find('products', store, product);
-    if ((await new Finishings(db, schema).finishingsByIds(store, ids)).length !== ids.length)
+    if ((await Finishings.finishingsByIds(store, ids, db)).length !== ids.length)
         throw new BusinessError('Pilih finishing dari toko yang sama.');
     await model.productFinishings(product, ids);
 });

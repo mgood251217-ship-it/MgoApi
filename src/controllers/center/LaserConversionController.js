@@ -18,18 +18,20 @@ const index = read(async ({ db, model, schema, stores, store }) => {
         finishings: store ? await model.finishings(store) : [],
         rules: store ? await laser.getByStore(store) : [],
         productFinishings: store
-            ? await new FinishingModel(db, schema).allowedIdsByProducts(
+            ? await FinishingModel.allowedIdsByProducts(
                   store,
-                  products.map((p) => p.product_id)
+                  products.map((p) => p.product_id),
+                  db,
+                  schema
               )
             : [],
-        ready: await laser.model.hasVariants(),
-        materialsReady: await laser.model.hasOrderMaterials(),
+        ready: await laser.model.hasVariants(db, schema),
+        materialsReady: await laser.model.hasOrderMaterials(db, schema),
     };
 });
 const save = write(['product_laser_conversion'], async ({ db, model, schema, store, input }) => {
     const laser = new Laser(db, schema);
-    if (!(await laser.model.hasVariants()))
+    if (!(await laser.model.hasVariants(db, schema)))
         throw new BusinessError('Pengaturan konversi print laser belum tersedia.');
     const command = Input.text(input.command || 'save');
     if (!['save', 'delete'].includes(command)) throw new BusinessError('Aksi tidak valid.');
@@ -64,7 +66,7 @@ const save = write(['product_laser_conversion'], async ({ db, model, schema, sto
     if (finishing.length > 255) throw new BusinessError('Daftar finishing terlalu panjang.');
     await new Finishing(db, schema).validate(store, productId, finishing);
     const unique = { product_id: productId, size, finishing_ids: finishing };
-    if (await laser.model.hasOrderMaterials()) unique.laser_product_id = materialId;
+    if (await laser.model.hasOrderMaterials(db, schema)) unique.laser_product_id = materialId;
     await model.duplicate('product_laser_conversion', store, unique, old?.id || 0);
     const data = {
         ...unique,

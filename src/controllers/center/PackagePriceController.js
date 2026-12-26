@@ -39,7 +39,7 @@ async function assign(model, store, product, id) {
     await model.find('finishings', store, id);
     await model.find('products', store, product);
     const allowed =
-        (await new Finishings(model.db, model.schema).allowedIdsByProducts(store, [product]))[
+        (await Finishings.allowedIdsByProducts(store, [product], model.db, model.schema))[
             product
         ] || [];
     if (!allowed.includes(id)) {

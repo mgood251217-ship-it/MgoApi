@@ -7,7 +7,7 @@ class ProductLaserConversionController {
         this.db = db;
         this.schema = schema;
         this.model = ProductLaserConversion;
-        this.finishings = new ProductFinishing(db, schema);
+        this.finishings = ProductFinishing;
     }
 
     static finishingIds(value) {
@@ -72,7 +72,9 @@ class ProductLaserConversionController {
         if (!rows.length) return rows;
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
-            rows.map((row) => row.product_id)
+            rows.map((row) => row.product_id),
+            this.db,
+            this.schema
         );
         const names = new Map(
             (await this.model.getFinishings(store, this.db)).map((row) => [

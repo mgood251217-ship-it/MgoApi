@@ -136,7 +136,7 @@ function copy(onlyFinishings) {
                 bundles = new Bundles(db, schema),
                 laser = new Laser(db, schema),
                 packages = new Packages(db, schema),
-                allowed = new Finishings(db, schema);
+                allowed = Finishings;
             for (const store of [source, ...targets].sort((a, b) => a - b))
                 await stores.authorize(store, req.administrator.administrator_id, true);
             const result = { products: 0, finishings: 0, skipped: 0, bundles: 0 };
@@ -158,12 +158,12 @@ function copy(onlyFinishings) {
             for (const id of ids) {
                 if (!all.some((p) => Number(p.product_id) === id))
                     throw new BusinessError('Produk sumber tidak tersedia.');
-                const bundle = await bundles.model.find(source, id);
+                const bundle = await bundles.model.find(source, id, db, schema);
                 if (bundle) {
                     const context = {
                         products: new Map(all.map((p) => [Number(p.product_id), p])),
                         parents: new Set(
-                            (await bundles.model.getByStore(source)).map((b) =>
+                            (await bundles.model.getByStore(source, db, schema)).map((b) =>
                                 Number(b.product_id)
                             )
                         ),
@@ -234,12 +234,17 @@ function copy(onlyFinishings) {
                         Number(row.product_id),
                         id,
                         variantMap,
-                        configured.has(id) || !!(await bundles.model.find(target, id))
+                        configured.has(id) || !!(await bundles.model.find(target, id, db, schema))
                     );
                     await model.copyGlobal('products', row.product_id, id);
                     if (!old && (await schema.has('products', 'finishing_ids'))) {
                         const mapped = [];
-                        for (const f of await allowed.getByProduct(source, row.product_id))
+                        for (const f of await allowed.getByProduct(
+                            source,
+                            row.product_id,
+                            db,
+                            schema
+                        ))
                             mapped.push(
                                 await finishing(
                                     model,
@@ -259,7 +264,7 @@ function copy(onlyFinishings) {
                             (r) => Number(r.product_id) === product
                         ) ||
                         (await core.getByProduct(target, product)).length ||
-                        (await bundles.model.find(target, product))
+                        (await bundles.model.find(target, product, db, schema))
                     )
                         throw new BusinessError(
                             'Produk tujuan memakai varian atau paket; konversi laser tidak dapat ditambahkan.'
@@ -308,7 +313,7 @@ function copy(onlyFinishings) {
                 }
                 for (const [oldId, bundle] of definitions) {
                     const product = productMap.get(oldId);
-                    if (await bundles.model.find(target, product)) continue;
+                    if (await bundles.model.find(target, product, db, schema)) continue;
                     if (configured.has(product))
                         throw new BusinessError(
                             'Produk induk tujuan memakai paket atau konversi laser.'
@@ -340,7 +345,7 @@ function copy(onlyFinishings) {
                         {
                             products: new Map(destination.map((p) => [Number(p.product_id), p])),
                             parents: new Set(
-                                (await bundles.model.getByStore(target)).map((b) =>
+                                (await bundles.model.getByStore(target, db, schema)).map((b) =>
                                     Number(b.product_id)
                                 )
                             ),

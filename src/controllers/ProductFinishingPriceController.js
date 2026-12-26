@@ -7,7 +7,7 @@ class ProductFinishingPriceController {
         this.db = db;
         this.schema = schema;
         this.model = ProductFinishingPrice;
-        this.finishings = new ProductFinishing(db, schema);
+        this.finishings = ProductFinishing;
     }
 
     countsForProducts(store, ids) {
@@ -38,7 +38,9 @@ class ProductFinishingPriceController {
         const rows = await this.model.getByStore(store, category, this.db, this.schema);
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
-            rows.map((row) => row.product_id)
+            rows.map((row) => row.product_id),
+            this.db,
+            this.schema
         );
         for (const row of rows)
             row.valid = Number(
@@ -71,7 +73,7 @@ class ProductFinishingPriceController {
             ),
         ];
         if (!ids.length) return null;
-        if ((await this.finishings.finishingsByIds(store, ids)).length !== ids.length)
+        if ((await this.finishings.finishingsByIds(store, ids, this.db)).length !== ids.length)
             throw new BusinessError('Finishing tidak ditemukan pada toko ini.');
         const rules = (await this.getByStore(store, 0, false)).filter((row) =>
             ids.includes(Number(row.finishing_id))

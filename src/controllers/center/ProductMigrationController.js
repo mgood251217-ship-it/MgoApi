@@ -37,7 +37,7 @@ const migrate = write(
         const core = new Variant(db, schema),
             tiers = new Tier(db, schema),
             bundles = new Bundles(db, schema);
-        if ((await bundles.model.parentIds(store, [...sources, target])).length)
+        if ((await bundles.model.parentIds(store, [...sources, target], db, schema)).length)
             throw new BusinessError('Paket gabungan dikelola melalui Harga Paket.');
         if (
             sourceVariant &&

@@ -59,7 +59,10 @@ async function withPhotos(row) {
     return {
         ...row,
         photos: (row.photos || []).map((photo) => {
-            const folder = Media.troubleFolder(row.store_name, String(photo.file_date).slice(0, 10));
+            const folder = Media.troubleFolder(
+                row.store_name,
+                String(photo.file_date).slice(0, 10)
+            );
             return { photo_id: Number(photo.photo_id), url: Media.url(folder, photo.file_name) };
         }),
     };
@@ -86,21 +89,27 @@ async function addPhotos(files, row, storeName, date) {
 const index = asyncHandler(async (req, res) => {
     const storeId = id(req.user.store_id, 'Cabang');
     const machineId = req.query.machine_id ? id(req.query.machine_id, 'Mesin') : null;
-    const rows = await Model.list(storeId, machineId);
-    return success(res, await Promise.all(rows.map(withPhotos)), 'Riwayat trouble mesin berhasil diambil.');
+    const rows = await Model.list(storeId, machineId, pool);
+    return success(
+        res,
+        await Promise.all(rows.map(withPhotos)),
+        'Riwayat trouble mesin berhasil diambil.'
+    );
 });
 
 const create = asyncHandler(async (req, res) => {
     const storeId = id(req.user.store_id, 'Cabang'),
         data = fields(req.body, storeId),
         files = req.files || [];
-    await Model.machine(data.machine_id, storeId).then((row) => {
+    await Model.machine(data.machine_id, storeId, pool).then((row) => {
         if (!row) throw new BusinessError('Mesin tidak ditemukan di cabang ini.');
     });
-    const [[store]] = await pool.query('SELECT name FROM stores WHERE store_id=? LIMIT 1', [storeId]);
+    const [[store]] = await pool.query('SELECT name FROM stores WHERE store_id=? LIMIT 1', [
+        storeId,
+    ]);
     if (!store) throw new BusinessError('Cabang tidak ditemukan.');
     data.created_by = Number(req.user.user_id);
-    const troubleId = await Model.create(data);
+    const troubleId = await Model.create(data, pool);
     const photos = await addPhotos(files, troubleId, store.name, data.occurred_date);
     return success(res, { trouble_id: troubleId, photos }, 'Riwayat trouble berhasil ditambahkan.');
 });
@@ -109,12 +118,12 @@ const update = asyncHandler(async (req, res) => {
     const storeId = id(req.user.store_id, 'Cabang'),
         troubleId = id(req.body.trouble_id, 'Riwayat trouble'),
         data = fields(req.body, storeId, troubleId),
-        existing = await Model.find(troubleId, storeId);
+        existing = await Model.find(troubleId, storeId, pool);
     if (!existing) throw new BusinessError('Riwayat trouble tidak ditemukan.');
-    await Model.machine(data.machine_id, storeId).then((row) => {
+    await Model.machine(data.machine_id, storeId, pool).then((row) => {
         if (!row) throw new BusinessError('Mesin tidak ditemukan di cabang ini.');
     });
-    await Model.update(data);
+    await Model.update(data, pool);
     const files = req.files || [];
     if (files.length) await addPhotos(files, troubleId, existing.store_name, data.occurred_date);
     return success(res, { trouble_id: troubleId }, 'Riwayat trouble berhasil diperbarui.');
@@ -123,9 +132,9 @@ const update = asyncHandler(async (req, res) => {
 const remove = asyncHandler(async (req, res) => {
     const storeId = id(req.user.store_id, 'Cabang'),
         troubleId = id(req.body.trouble_id, 'Riwayat trouble'),
-        row = await Model.find(troubleId, storeId);
+        row = await Model.find(troubleId, storeId, pool);
     if (!row) throw new BusinessError('Riwayat trouble tidak ditemukan.');
-    await Model.deleteTrouble(troubleId, storeId);
+    await Model.deleteTrouble(troubleId, storeId, pool);
     for (const photo of row.photos) {
         const folder = Media.troubleFolder(row.store_name, String(photo.file_date).slice(0, 10));
         await Media.remove(folder, photo.file_name);
@@ -137,12 +146,12 @@ const removePhoto = asyncHandler(async (req, res) => {
     const storeId = id(req.user.store_id, 'Cabang'),
         troubleId = id(req.body.trouble_id, 'Riwayat trouble'),
         photoId = id(req.body.photo_id, 'Foto'),
-        row = await Model.find(troubleId, storeId);
+        row = await Model.find(troubleId, storeId, pool);
     if (!row) throw new BusinessError('Riwayat trouble tidak ditemukan.');
 
     const photo = row.photos.find((item) => Number(item.photo_id) === photoId);
     if (!photo) throw new BusinessError('Foto trouble tidak ditemukan.');
-    if (!(await Model.deletePhoto(photoId, troubleId, storeId)))
+    if (!(await Model.deletePhoto(photoId, troubleId, storeId, pool)))
         throw new BusinessError('Foto trouble gagal dihapus.');
 
     const folder = Media.troubleFolder(row.store_name, String(photo.file_date).slice(0, 10));

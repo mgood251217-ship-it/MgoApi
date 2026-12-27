@@ -1,9 +1,13 @@
+const express = require('express');
+const asyncRouter = require('./asyncRouter');
+const bindParams = require('./bindParams');
+
 const { protect } = require('../middleware/ApiAuthMiddleware');
 const { isAdminOrManager } = require('../middleware/AuthMiddleware');
 const reportController = require('../controllers/ReportController');
 
 const mw = [protect, isAdminOrManager];
-module.exports = {
+const legacyActions = {
     report: {
         method: 'GET',
         middlewares: mw,
@@ -60,3 +64,54 @@ module.exports = {
         handler: reportController.maklun,
     },
 };
+
+const router = asyncRouter(express.Router());
+router.get('/reports', ...legacyActions.report.middlewares, legacyActions.report.handler);
+router.get(
+    '/reports/transactions',
+    ...legacyActions.transactions_detail.middlewares,
+    legacyActions.transactions_detail.handler
+);
+router.get(
+    '/reports/orders/detail',
+    ...legacyActions.all_detail_order.middlewares,
+    legacyActions.all_detail_order.handler
+);
+router.get(
+    '/reports/receivables',
+    ...legacyActions.piutang.middlewares,
+    legacyActions.piutang.handler
+);
+router.get(
+    '/reports/transactions/capture',
+    ...legacyActions.transactions_capture.middlewares,
+    legacyActions.transactions_capture.handler
+);
+router.get(
+    '/reports/orders/analysis',
+    ...legacyActions.order_analysis.middlewares,
+    legacyActions.order_analysis.handler
+);
+router.get(
+    '/reports/orders/revenue',
+    ...legacyActions.omset_item.middlewares,
+    legacyActions.omset_item.handler
+);
+router.get(
+    '/reports/products/used',
+    ...legacyActions.product_used.middlewares,
+    legacyActions.product_used.handler
+);
+router.get(
+    '/reports/statistics',
+    ...legacyActions.statistics.middlewares,
+    legacyActions.statistics.handler
+);
+router.get(
+    '/reports/orders/archive',
+    ...legacyActions.order_archive.middlewares,
+    legacyActions.order_archive.handler
+);
+router.get('/reports/maklun', ...legacyActions.maklun.middlewares, legacyActions.maklun.handler);
+router.legacyActions = legacyActions;
+module.exports = router;

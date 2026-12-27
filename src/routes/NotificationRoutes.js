@@ -1,3 +1,7 @@
+const express = require('express');
+const asyncRouter = require('./asyncRouter');
+const bindParams = require('./bindParams');
+
 const NotificationRequest = require('../requests/NotificationRequest');
 const multer = require('multer');
 const pool = require('../config/db');
@@ -47,7 +51,7 @@ const handle = (method) =>
         }
     });
 
-module.exports = {
+const legacyActions = {
     notification_realtime: { method: 'GET', middlewares: [protect], handler: realtime },
     notifications: { method: 'GET', middlewares: [protect], handler: handle('index') },
     read_notification: {
@@ -56,3 +60,22 @@ module.exports = {
         handler: handle('read'),
     },
 };
+
+const router = asyncRouter(express.Router());
+router.get(
+    '/notifications/realtime',
+    ...legacyActions.notification_realtime.middlewares,
+    legacyActions.notification_realtime.handler
+);
+router.get(
+    '/notifications',
+    ...legacyActions.notifications.middlewares,
+    legacyActions.notifications.handler
+);
+router.put(
+    '/notifications/read',
+    ...legacyActions.read_notification.middlewares,
+    legacyActions.read_notification.handler
+);
+router.legacyActions = legacyActions;
+module.exports = router;

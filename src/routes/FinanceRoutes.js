@@ -1,3 +1,7 @@
+const express = require('express');
+const asyncRouter = require('./asyncRouter');
+const bindParams = require('./bindParams');
+
 const multer = require('multer');
 const { protect } = require('../middleware/ApiAuthMiddleware');
 const { isAdminOrManager } = require('../middleware/AuthMiddleware');
@@ -32,7 +36,7 @@ function picture(req, res, next) {
     });
 }
 
-module.exports = {
+const legacyActions = {
     finance: {
         method: 'GET',
         middlewares: [protect, isAdminOrManager],
@@ -69,3 +73,35 @@ module.exports = {
         handler: controller.syncFinanceInterval,
     },
 };
+
+const router = asyncRouter(express.Router());
+router.get('/finance', ...legacyActions.finance.middlewares, legacyActions.finance.handler);
+router.get(
+    '/finance/expenditure-categories',
+    ...legacyActions.expenditure_categories.middlewares,
+    legacyActions.expenditure_categories.handler
+);
+router.post(
+    '/income',
+    ...legacyActions.create_income.middlewares,
+    legacyActions.create_income.handler
+);
+router.post(
+    '/expenditures',
+    ...legacyActions.create_expenditure.middlewares,
+    legacyActions.create_expenditure.handler
+);
+router.post('/transfers', ...legacyActions.create_tf.middlewares, legacyActions.create_tf.handler);
+router.delete(
+    '/transfers/:id',
+    ...legacyActions.delete_tf.middlewares,
+    bindParams({ 'body': { 'id': 'transfer_id' } }),
+    legacyActions.delete_tf.handler
+);
+router.post(
+    '/finance/sync',
+    ...legacyActions.sync_finance.middlewares,
+    legacyActions.sync_finance.handler
+);
+router.legacyActions = legacyActions;
+module.exports = router;

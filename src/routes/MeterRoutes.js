@@ -1,7 +1,11 @@
+const express = require('express');
+const asyncRouter = require('./asyncRouter');
+const bindParams = require('./bindParams');
+
 const { protect } = require('../middleware/ApiAuthMiddleware');
 const meterController = require('../controllers/MeterController');
 
-module.exports = {
+const legacyActions = {
     meter_pakaian: {
         method: 'GET',
         middlewares: [protect],
@@ -78,3 +82,78 @@ module.exports = {
         handler: meterController.getFinishingJersey,
     },
 };
+
+const router = asyncRouter(express.Router());
+router.get(
+    '/meters/pakaian',
+    ...legacyActions.meter_pakaian.middlewares,
+    legacyActions.meter_pakaian.handler
+);
+router.get(
+    '/meters/components',
+    ...legacyActions.meter_components.middlewares,
+    legacyActions.meter_components.handler
+);
+router.get(
+    '/meters/pelengkap',
+    ...legacyActions.meter_pelengkap.middlewares,
+    legacyActions.meter_pelengkap.handler
+);
+router.get(
+    '/meters/finishings/pakaian',
+    ...legacyActions.meter_finishing_pakaian.middlewares,
+    legacyActions.meter_finishing_pakaian.handler
+);
+router.get(
+    '/meters/outdoor',
+    ...legacyActions.meter_outdoor.middlewares,
+    legacyActions.meter_outdoor.handler
+);
+router.get(
+    '/meters/indoor',
+    ...legacyActions.meter_indoor.middlewares,
+    legacyActions.meter_indoor.handler
+);
+router.get(
+    '/meters/jersey',
+    ...legacyActions.meter_jersey.middlewares,
+    legacyActions.meter_jersey.handler
+);
+router.get(
+    '/meters/akrilik',
+    ...legacyActions.meter_akrilik.middlewares,
+    legacyActions.meter_akrilik.handler
+);
+router.get(
+    '/meters/laser',
+    ...legacyActions.meter_laser.middlewares,
+    legacyActions.meter_laser.handler
+);
+router.get(
+    '/meters/sublim',
+    ...legacyActions.meter_sublim.middlewares,
+    legacyActions.meter_sublim.handler
+);
+router.get(
+    '/meters/merchandise-akrilik',
+    ...legacyActions.meter_mercendise_akrilik.middlewares,
+    legacyActions.meter_mercendise_akrilik.handler
+);
+router.get('/meters/dtf', ...legacyActions.meter_dtf.middlewares, legacyActions.meter_dtf.handler);
+router.get(
+    '/meters/cetakan',
+    ...legacyActions.meter_cetakan.middlewares,
+    legacyActions.meter_cetakan.handler
+);
+router.get(
+    '/meters/bahan-sublim',
+    ...legacyActions.meter_bahan_sublim.middlewares,
+    legacyActions.meter_bahan_sublim.handler
+);
+router.get(
+    '/meters/finishings/jersey',
+    ...legacyActions.meter_finishing_jersey.middlewares,
+    legacyActions.meter_finishing_jersey.handler
+);
+router.legacyActions = legacyActions;
+module.exports = router;

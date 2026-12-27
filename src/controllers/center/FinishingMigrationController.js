@@ -1,4 +1,5 @@
-const { write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const FinishingMigration = require('../../models/center/FinishingMigration');
 const Finishing = require('../../models/ProductFinishing');
 const { finishingIds } = require('../ProductLaserConversionController');
@@ -22,7 +23,7 @@ function replaceIds(value, source, target) {
 }
 
 function action(deleting) {
-    return write(
+    return CatalogContext.write(
         [
             'products',
             'finishings',

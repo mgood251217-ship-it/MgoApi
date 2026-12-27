@@ -1,4 +1,4 @@
-const { read, write } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
 const Input = require('../../requests/center/PricingRequest');
 const Model = require('../../models/center/Pricing');
 const Promotion = require('../../models/ProductPromotion');
@@ -7,7 +7,7 @@ const BusinessError = require('../../utils/BusinessError');
 
 const PromotionController = {
     async index(req, res, next) {
-        return read(async ({ req, db, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, schema, stores, store }) => {
             const model = Model,
                 ready =
                     (await schema.has('product_promotions')) &&
@@ -58,7 +58,7 @@ const PromotionController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(['product_promotions'], async ({ db, schema, store, input }) => {
+        return CatalogContext.write(['product_promotions'], async ({ db, schema, store, input }) => {
             const model = Model,
                 command = Input.command(input),
                 id = Input.id(input.product_id);

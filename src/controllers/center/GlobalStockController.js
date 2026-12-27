@@ -1,4 +1,5 @@
-const { read, write, Input } = require('./StockContext');
+const StockContext = require('./StockContext');
+const Input = StockContext.Input;
 const GlobalStock = require('../../models/center/GlobalStock');
 const AdministratorAccess = require('../../models/center/AdministratorAccess');
 const { requiredFor } = require('../../utils/centerPermissions');
@@ -16,7 +17,7 @@ const actions = [
 ];
 
 function catalog(isCategory, command) {
-    return write(async ({ req, db, model, schema, store, input }) => {
+    return StockContext.write(async ({ req, db, model, schema, store, input }) => {
         const table = isCategory ? 'global_stock_categories' : 'global_stocks',
             id = command === 'add' ? 0 : Input.id(req.params.id),
             old = id ? await model.find(table, id, store, true) : null;
@@ -64,7 +65,7 @@ function catalog(isCategory, command) {
 }
 const GlobalStockController = {
     async index(req, res, next) {
-        return read(async ({ req, db, stores, store }) => {
+        return StockContext.read(async ({ req, db, stores, store }) => {
             const month = Input.month(req.query),
                 tab = req.query.tab ?? 'stok',
                 search = Input.text(req.query.search),

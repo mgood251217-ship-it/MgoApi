@@ -1,4 +1,5 @@
-const { read, write, Input } = require('./StockContext');
+const StockContext = require('./StockContext');
+const Input = StockContext.Input;
 const GlobalStock = require('../../models/center/GlobalStock');
 const Stores = require('../../models/center/Store');
 const Service = require('./StockMasterService');
@@ -11,7 +12,7 @@ const denied = () => {
 
 const GlobalStockMasterController = {
     async index(req, res, next) {
-        return read(async ({ req, db }) => {
+        return StockContext.read(async ({ req, db }) => {
             if (req.administrator.access !== 'ALL') throw denied();
             const ready = await GlobalStock.ready(GlobalStock.schemaFor()),
                 categories = ready ? await GlobalStock.masterCategories() : [],
@@ -86,7 +87,7 @@ const GlobalStockMasterController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(async ({ db, model, schema, stores, input }) => {
+        return StockContext.write(async ({ db, model, schema, stores, input }) => {
             if (!(await model.ready(schema)))
                 throw new BusinessError('Skema master stok opname belum tersedia.');
             const command = Input.text(input.command);

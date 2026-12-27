@@ -1,4 +1,4 @@
-const { read } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
 const Input = require('../../requests/center/StockRequest');
 const Stores = require('../../models/center/Store');
 const Maklun = require('../MaklunReportController');
@@ -6,7 +6,7 @@ const BusinessError = require('../../utils/BusinessError');
 
 const MaklunController = {
     async index(req, res, next) {
-        return read(async ({ req, db, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, stores, store }) => {
             const input = Input.interval(req.query),
                 tab = req.query.tab ?? 'masuk';
             if (!['masuk', 'keluar'].includes(tab))

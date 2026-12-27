@@ -1,4 +1,5 @@
-const { read, write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Bundles = require('../ProductBundleController');
 const Variants = require('../ProductVariantController');
 const Laser = require('../ProductLaserConversionController');
@@ -23,7 +24,7 @@ async function context(db, schema, store, products, bundles) {
 
 const BundleController = {
     async index(req, res, next) {
-        return read(async ({ db, model, schema, stores, store }) => {
+        return CatalogContext.read(async ({ db, model, schema, stores, store }) => {
             const core = Bundles.create(db, schema),
                 ready = await core.isAvailable(),
                 products = store && ready ? (await model.products(store)).filter(eligible) : [];
@@ -50,7 +51,7 @@ const BundleController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(
+        return CatalogContext.write(
             ['product_bundles', 'products'],
             async ({ db, model, schema, store, input }) => {
                 const core = Bundles.create(db, schema);
@@ -103,7 +104,7 @@ const BundleController = {
         )(req, res, next);
     },
     async delete(req, res, next) {
-        return write(['product_bundles', 'products'], async ({ db, model, store, req }) => {
+        return CatalogContext.write(['product_bundles', 'products'], async ({ db, model, store, req }) => {
             const id = Input.id(req.params.id);
             await model.find('product_bundles', store, id, true);
             await model.bundleItemsDelete(id);

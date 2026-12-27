@@ -1,4 +1,5 @@
-const { read, lookup, write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Model = require('../../models/center/Product');
 const Variant = require('../ProductVariantController');
 const Finishings = require('../../models/ProductFinishing');
@@ -29,7 +30,7 @@ const modules = [
 ];
 
 function save(table, editing = false) {
-    return write(
+    return CatalogContext.write(
         editing ? [table, 'orders'] : [table, ...(table === 'products' ? ['notifications'] : [])],
         async ({ req, db, schema, store, input }) => {
             const model = Model,
@@ -68,7 +69,7 @@ function save(table, editing = false) {
 }
 
 function catalogOptions(table) {
-    return lookup(async ({ req, model, store }) => {
+    return CatalogContext.lookup(async ({ req, model, store }) => {
         const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
         if (category) await model.lookupCategory(store, category);
         return model.catalogByCategory(table, store, category);
@@ -83,7 +84,7 @@ const ProductController = {
         return catalogOptions('products')(req, res, next);
     },
     async finishingOptions(req, res, next) {
-        return lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
             const product = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
             if (product) {
                 await model.lookupProduct(store, product);
@@ -100,7 +101,7 @@ const ProductController = {
         })(req, res, next);
     },
     async index(req, res, next) {
-        return read(async ({ req, db, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, schema, stores, store }) => {
             const model = Model,
                 search = Input.text(req.query.search),
                 page = Input.id(req.query.page || 1),
@@ -207,7 +208,7 @@ const ProductController = {
         return save('finishings', true)(req, res, next);
     },
     async addCategory(req, res, next) {
-        return write(['categories'], async ({ db, schema, store, input }) => {
+        return CatalogContext.write(['categories'], async ({ db, schema, store, input }) => {
             const model = Model,
                 name = Input.name(input.name);
             if (await model.matching('categories', store, { name }))
@@ -227,17 +228,17 @@ const ProductController = {
         })(req, res, next);
     },
     async deleteCategory(req, res, next) {
-        return write(['categories'], async ({ db, store, req }) => {
+        return CatalogContext.write(['categories'], async ({ db, store, req }) => {
             await Model.deleteCategory(store, Input.id(req.params.id));
         })(req, res, next);
     },
     async bulkDelete(req, res, next) {
-        return write(modules, async ({ db, store, input }) =>
+        return CatalogContext.write(modules, async ({ db, store, input }) =>
             Model.deleteEmpty(store, Input.ids(input.product_ids))
         )(req, res, next);
     },
     async delete(req, res, next) {
-        return write(modules, async ({ db, store, req }) => {
+        return CatalogContext.write(modules, async ({ db, store, req }) => {
             const result = await Model.deleteEmpty(store, [Input.id(req.params.id)]);
             if (result.skipped)
                 throw new BusinessError(
@@ -247,7 +248,7 @@ const ProductController = {
         })(req, res, next);
     },
     async bulkCategory(req, res, next) {
-        return write(modules, async ({ db, store, input }) => ({
+        return CatalogContext.write(modules, async ({ db, store, input }) => ({
             changed: await Model.changeCategory(
                 store,
                 Input.ids(input.product_ids),
@@ -256,7 +257,7 @@ const ProductController = {
         }))(req, res, next);
     },
     async saveFinishings(req, res, next) {
-        return write(modules, async ({ db, model, schema, store, input, req }) => {
+        return CatalogContext.write(modules, async ({ db, model, schema, store, input, req }) => {
             const product = Input.id(req.params.id ?? input.product_id),
                 ids = Input.ids(input.finishing_ids ?? []);
             if (!(await schema.has('products', 'finishing_ids')))

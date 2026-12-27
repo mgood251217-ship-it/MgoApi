@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
-const { read, lookup, write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Model = require('../../models/center/Variant');
 const Core = require('../ProductVariantController');
 const Components = require('./ComponentController');
@@ -55,7 +56,7 @@ async function configure(model, store, product, current, input, db) {
 
 const VariantController = {
     async index(req, res, next) {
-        return read(async ({ req, db, model, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, model, schema, stores, store }) => {
             const core = new Core(db, schema),
                 ready = (await core.isAvailable()) && (await schema.has('product_price_tiers'));
             const all = store ? await model.products(store) : [],
@@ -119,14 +120,14 @@ const VariantController = {
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
             const product = Input.id(req.params.id);
             await model.lookupProduct(store, product);
             return new Core(db, schema).getByProduct(store, product);
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(
+        return CatalogContext.write(
             [
                 'product_variants',
                 'products',

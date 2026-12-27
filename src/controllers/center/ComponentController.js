@@ -1,4 +1,5 @@
-const { write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Model = require('../../models/center/Variant');
 const BusinessError = require('../../utils/BusinessError');
 function walk(data, replace, context = {}) {
@@ -16,7 +17,7 @@ function walk(data, replace, context = {}) {
 
 const ComponentController = {
     async save(req, res, next) {
-        return write(
+        return CatalogContext.write(
             ['production_components', 'product_variants', 'orders'],
             async ({ db, schema, store, input }) => {
                 const model = Model;

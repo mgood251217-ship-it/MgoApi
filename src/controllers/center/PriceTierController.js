@@ -1,4 +1,4 @@
-const { read, write } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
 const Input = require('../../requests/center/PricingRequest');
 const Model = require('../../models/center/Pricing');
 const Tiers = require('../ProductPriceTierController');
@@ -8,7 +8,7 @@ const BusinessError = require('../../utils/BusinessError');
 
 const PriceTierController = {
     async index(req, res, next) {
-        return read(async ({ req, db, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, schema, stores, store }) => {
             const model = Model,
                 core = Tiers.create(db, schema),
                 variantsCore = Variants.create(db, schema),
@@ -98,7 +98,7 @@ const PriceTierController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(['product_price_tiers'], async ({ db, schema, store, input }) => {
+        return CatalogContext.write(['product_price_tiers'], async ({ db, schema, store, input }) => {
             const model = Model,
                 core = Tiers.create(db, schema),
                 command = Input.command(input),

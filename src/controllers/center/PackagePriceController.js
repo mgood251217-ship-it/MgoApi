@@ -1,4 +1,5 @@
-const { read, lookup, write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Prices = require('../ProductFinishingPriceController');
 const Finishings = require('../../models/ProductFinishing');
 const BusinessError = require('../../utils/BusinessError');
@@ -21,7 +22,7 @@ async function assign(model, store, product, id, db, schema) {
 
 const PackagePriceController = {
     async index(req, res, next) {
-        return read(async ({ model, schema, db, stores, store }) => {
+        return CatalogContext.read(async ({ model, schema, db, stores, store }) => {
             const prices = Prices.create(db, schema);
             const ready = (await prices.model.table()) === 'product_package';
             const products = store
@@ -54,7 +55,7 @@ const PackagePriceController = {
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
             const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
             if (category) await model.lookupCategory(store, category);
             return (await Prices.create(db, schema).getByStore(store, category, false)).map(
@@ -66,7 +67,7 @@ const PackagePriceController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(
+        return CatalogContext.write(
             ['product_finishing_prices', 'finishings', 'products', 'product_finishings'],
             async ({ db, model, schema, store, input }) => {
                 if ((await Prices.create(db, schema).model.table()) !== 'product_package')

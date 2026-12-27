@@ -1,4 +1,5 @@
-const { write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Model = require('../../models/center/Product');
 const Variant = require('../ProductVariantController');
 const Tier = require('../ProductPriceTierController');
@@ -9,7 +10,7 @@ const BusinessError = require('../../utils/BusinessError');
 
 const ProductMigrationController = {
     async migrate(req, res, next) {
-        return write(
+        return CatalogContext.write(
             require('./ProductController').modules,
             async ({ db, schema, store, input }) => {
                 const model = Model,

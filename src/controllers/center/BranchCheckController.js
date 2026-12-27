@@ -1,4 +1,4 @@
-const { read } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
 const BranchCheck = require('../../models/center/BranchCheck');
 const Checklist = require('../../models/center/Checklist');
 const Stores = require('../../models/center/Store');
@@ -28,7 +28,7 @@ function validate(tree, entries) {
 
 const BranchCheckController = {
     async index(req, res, next) {
-        return read(async ({ req, db, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, stores, store }) => {
             const date = Input.day(req.query.check_date || undefined),
                 tables = await Checklist.tree(store, false),
                 branch = store ? await BranchCheck.find(store, date) : null,

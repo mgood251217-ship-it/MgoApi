@@ -1,11 +1,12 @@
-const { write, Input } = require('./StockContext');
+const StockContext = require('./StockContext');
+const Input = StockContext.Input;
 const GlobalStock = require('../../models/center/GlobalStock');
 const N = require('../../utils/globalStockNumbers');
 const BusinessError = require('../../utils/BusinessError');
 
 const GlobalStockMigrationController = {
     async migrate(req, res, next) {
-        return write(async ({ model, schema, store, input, db }) => {
+        return StockContext.write(async ({ model, schema, store, input, db }) => {
             const { target, sources } = Input.migration(input),
                 ids = [...sources, target].sort((a, b) => a - b);
             if (!(await schema.has('global_stock_monthly_values', 'opening_adjustment')))

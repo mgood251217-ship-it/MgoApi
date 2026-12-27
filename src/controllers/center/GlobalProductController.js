@@ -1,4 +1,4 @@
-const { endpoint } = require('./GlobalCatalogContext');
+const GlobalCatalogContext = require('./GlobalCatalogContext');
 const Input = require('../../requests/center/GlobalCatalogRequest');
 const Service = require('./GlobalCatalogService');
 const Variant = require('./GlobalVariantController');
@@ -114,7 +114,7 @@ async function importProduct(model, store, product, globals, db, schema) {
 
 const GlobalProductController = {
     async index(req, res, next) {
-        return endpoint('products', false, async ({ req, db, model, schema }) => {
+        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model, schema }) => {
             const ready = await model.ready(schema),
                 failureReady = ready && (await schema.has('global_products', 'failed_price')),
                 variantFailureReady =
@@ -288,7 +288,7 @@ const GlobalProductController = {
         })(req, res, next);
     },
     async linkOptions(req, res, next) {
-        return endpoint('products', false, async ({ req, db, model, schema }) => {
+        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model, schema }) => {
             if (!(await model.ready(schema)))
                 throw new BusinessError('Skema Master Produk belum tersedia.');
             const store = Input.id(req.query.store_id),
@@ -314,7 +314,7 @@ const GlobalProductController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return endpoint('products', true, async ({ req, db, model, schema, stores, input }) => {
+        return GlobalCatalogContext.endpoint('products', true, async ({ req, db, model, schema, stores, input }) => {
             let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
             const store = Input.id(input.store_id ?? 0, 'Toko tidak valid.', 0),
                 product = Input.id(input.product_id ?? 0, 'Produk tidak valid.', 0),

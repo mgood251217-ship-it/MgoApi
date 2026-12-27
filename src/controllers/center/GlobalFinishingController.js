@@ -1,4 +1,4 @@
-const { endpoint } = require('./GlobalCatalogContext');
+const GlobalCatalogContext = require('./GlobalCatalogContext');
 const Input = require('../../requests/center/GlobalCatalogRequest');
 const Service = require('./GlobalCatalogService');
 const BusinessError = require('../../utils/BusinessError');
@@ -31,7 +31,7 @@ async function match(model, store, globals, db) {
 
 const GlobalFinishingController = {
     async index(req, res, next) {
-        return endpoint('finishings', false, async ({ req, db, model, schema }) => {
+        return GlobalCatalogContext.endpoint('finishings', false, async ({ req, db, model, schema }) => {
             const ready = await model.ready(schema),
                 tab = req.query.tab ?? 'prices';
             if (!['prices', 'links'].includes(tab)) throw new BusinessError('Halaman tidak valid.');
@@ -116,7 +116,7 @@ const GlobalFinishingController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return endpoint('finishings', true, async ({ db, model, schema, stores, input }) => {
+        return GlobalCatalogContext.endpoint('finishings', true, async ({ db, model, schema, stores, input }) => {
             let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
             const globals = await model.all(true),
                 old = globals.find((g) => Number(g.id) === id),

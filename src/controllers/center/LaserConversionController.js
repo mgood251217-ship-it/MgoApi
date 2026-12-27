@@ -1,4 +1,5 @@
-const { read, lookup, write, Input } = require('./CatalogContext');
+const CatalogContext = require('./CatalogContext');
+const Input = CatalogContext.Input;
 const Laser = require('../ProductLaserConversionController');
 const Finishing = require('../ProductFinishingController');
 const FinishingModel = require('../../models/ProductFinishing');
@@ -7,7 +8,7 @@ const category = (p) => String(p.category).trim().toUpperCase();
 
 const LaserConversionController = {
     async index(req, res, next) {
-        return read(async ({ db, model, schema, stores, store }) => {
+        return CatalogContext.read(async ({ db, model, schema, stores, store }) => {
             const laser = Laser.create(db, schema),
                 all = store
                     ? (await model.products(store)).filter((p) =>
@@ -35,7 +36,7 @@ const LaserConversionController = {
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
             const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
             if (category) await model.lookupCategory(store, category);
             return (await Laser.create(db, schema).getByStore(store)).filter(
@@ -44,7 +45,7 @@ const LaserConversionController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return write(['product_laser_conversion'], async ({ db, model, schema, store, input }) => {
+        return CatalogContext.write(['product_laser_conversion'], async ({ db, model, schema, store, input }) => {
             const laser = Laser.create(db, schema);
             if (!(await laser.model.hasVariants(schema)))
                 throw new BusinessError('Pengaturan konversi print laser belum tersedia.');

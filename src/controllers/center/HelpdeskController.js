@@ -1,4 +1,4 @@
-const Model = require('../../models/center/Helpdesk');
+const Helpdesk = require('../../models/center/Helpdesk');
 const Request = require('../../requests/center/HelpdeskRequest');
 const transaction = require('../../utils/centerTransaction');
 const asyncHandler = require('../../middleware/asyncHandler');
@@ -7,7 +7,7 @@ const { success } = require('../../utils/response');
 const Media = require('../../utils/centerMedia');
 
 const index = asyncHandler(async (req, res) => {
-    const tickets = await transaction((db) => new Model(db).tickets(), true);
+    const tickets = await transaction((db) => Helpdesk.tickets(db), true);
     return success(
         res,
         tickets.map((ticket) => ({
@@ -24,13 +24,12 @@ function update(field) {
         const id = Request.id(req.params.id),
             value = Request[field](req.body);
         await transaction(async (db) => {
-            const model = new Model(db);
-            if (!(await model.lock(id))) {
+            if (!(await Helpdesk.lock(id, db))) {
                 const error = new BusinessError('Tiket tidak ditemukan.');
                 error.status = 404;
                 throw error;
             }
-            await model[field](id, value);
+            await Helpdesk[field](id, value, db);
         });
         return success(
             res,

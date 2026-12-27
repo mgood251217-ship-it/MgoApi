@@ -1,12 +1,11 @@
-const Model = require('../../models/center/Dashboard');
+const Dashboard = require('../../models/center/Dashboard');
 const transaction = require('../../utils/centerTransaction');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { success } = require('../../utils/response');
 
 const index = asyncHandler(async (req, res) => {
     const data = await transaction(async (db) => {
-        const model = new Model(db),
-            summary = await model.summary(req.administrator.access);
+        const summary = await Dashboard.summary(req.administrator.access, db);
         return {
             totalCabang: summary.totalCabang,
             totalUsers: summary.totalUsers,
@@ -16,7 +15,7 @@ const index = asyncHandler(async (req, res) => {
                 new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(
                     summary.totalTransaksi
                 ),
-            locations: (await model.locations(req.administrator.access)).map((row) => ({
+            locations: (await Dashboard.locations(req.administrator.access, db)).map((row) => ({
                 ...row,
                 latitude: Number(row.latitude),
                 longitude: Number(row.longitude),

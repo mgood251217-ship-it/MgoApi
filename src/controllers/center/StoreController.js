@@ -150,7 +150,7 @@ function desktop(type) {
                     );
                 return (
                     'mgodesktop://login?ticket=' +
-                    (await Ticket.issue(db, admin, store, user.user_id, type))
+                    (await Ticket.issue(admin, store, user.user_id, type, db))
                 );
             });
         return success(

@@ -125,13 +125,14 @@ function change(deleting) {
                   }
                 : { payment_id: id, changes };
             if (deleting || Object.keys(changes).length)
-                await new Activity(db).record(
+                await Activity.record(
                     store,
                     code,
                     data,
                     information,
                     order,
-                    req.administrator.administrator_id
+                    req.administrator.administrator_id,
+                    db
                 );
             if (deleting) await Payment.delete(id, db);
             else await Payment.update(id, input, db);

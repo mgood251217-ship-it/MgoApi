@@ -67,7 +67,7 @@ function change(kind, deleting) {
                 code =
                     (expenditure ? 'EXPENDITURE' : 'INCOME') + (deleting ? '_DELETE' : '_UPDATE');
             if (deleting || Object.keys(changes).length)
-                await new Activity(db).record(
+                await Activity.record(
                     store,
                     code,
                     deleting
@@ -75,7 +75,8 @@ function change(kind, deleting) {
                         : { [key]: id, changes },
                     information,
                     0,
-                    req.administrator.administrator_id
+                    req.administrator.administrator_id,
+                    db
                 );
             if (deleting) await model.delete(kind, id);
             else await model.update(kind, id, data);

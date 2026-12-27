@@ -120,13 +120,14 @@ const deleteOrder = asyncHandler(async (req, res) => {
             row = await items.ownedOrder(order, true);
         const dates = await Order.paymentDates(order, store, db);
         await Order.clearDependencies(order, db);
-        await new Activity(db).record(
+        await Activity.record(
             store,
             'ORDER_DELETE',
             {},
             information,
             order,
-            req.administrator.administrator_id
+            req.administrator.administrator_id,
+            db
         );
         await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime(), db);
         await Order.archiveItems(order, store, db);

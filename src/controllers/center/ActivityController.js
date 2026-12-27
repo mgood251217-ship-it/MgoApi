@@ -1,5 +1,5 @@
 const Input = require('../../requests/center/StockRequest');
-const Model = require('../../models/center/ActivityReport');
+const ActivityReport = require('../../models/center/ActivityReport');
 const Tier = require('../ProductPriceTierController');
 const transaction = require('../../utils/centerTransaction');
 const asyncHandler = require('../../middleware/asyncHandler');
@@ -48,9 +48,9 @@ function describe(row) {
     delete row.type_title;
     return row;
 }
-async function archives(model, store, ids) {
-    const rows = await model.archives(store, ids),
-        items = Tier.describe(await model.archiveItems(store, ids), 4);
+async function archives(store, ids, connection) {
+    const rows = await ActivityReport.archives(store, ids, connection),
+        items = Tier.describe(await ActivityReport.archiveItems(store, ids, connection), 4);
     return rows.map((r) => ({
         ...r,
         items: items.filter((i) => Number(i.order_id) === Number(r.order_id)),
@@ -61,35 +61,36 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(async (db) => {
             const input = Input.interval(req.query),
-                stores = await new Model(db).stores(),
+                stores = await ActivityReport.stores(db),
                 store = Input.id(
                     req.query.store_id ?? stores[0]?.store_id ?? 0,
                     'Toko tidak valid.',
                     0
-                ),
-                model = new Model(db);
+                );
             if (stores.length && !stores.some((s) => Number(s.store_id) === store))
                 throw new BusinessError('Toko tidak ditemukan.');
             const until = new Date(input.end + 'T00:00:00Z');
             until.setUTCDate(until.getUTCDate() + 1);
             let data = { total: 0, totalPages: 1, page: 1, events: [] };
             if (store)
-                data = await model.events(
+                data = await ActivityReport.events(
                     store,
                     input.from,
                     until.toISOString().slice(0, 10) + ' 00:00:00',
-                    input.page
+                    input.page,
+                    db
                 );
             const activities = (
-                    await model.activities(
+                    await ActivityReport.activities(
                         store,
-                        data.events.filter((e) => e.type === 'activity').map((e) => e.id)
+                        data.events.filter((e) => e.type === 'activity').map((e) => e.id),
+                        db
                     )
                 ).map(describe),
                 saved = await archives(
-                    model,
                     store,
-                    data.events.filter((e) => e.type === 'archive').map((e) => e.id)
+                    data.events.filter((e) => e.type === 'archive').map((e) => e.id),
+                    db
                 ),
                 byId = new Map([
                     ...activities.map((r) => ['activity:' + r.activity_id, r]),
@@ -103,8 +104,7 @@ const index = asyncHandler(async (req, res) =>
             let selectedArchive = null;
             if (req.query.archive_order_id != null) {
                 selectedArchive =
-                    (await archives(model, store, [Input.id(req.query.archive_order_id)]))[0] ??
-                    null;
+                    (await archives(store, [Input.id(req.query.archive_order_id)], db))[0] ?? null;
                 if (!selectedArchive)
                     throw new BusinessError('Arsip order tidak ditemukan pada toko ini.');
             }

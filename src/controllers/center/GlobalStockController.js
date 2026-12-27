@@ -1,5 +1,5 @@
 const { read, write, Input } = require('./StockContext');
-const Model = require('../../models/center/GlobalStock');
+const GlobalStock = require('../../models/center/GlobalStock');
 const Access = require('../../models/center/AdministratorAccess');
 const { requiredFor } = require('../../utils/centerPermissions');
 const Report = require('../GlobalStockReportController');
@@ -15,14 +15,13 @@ const actions = [
     'migrate_global_stock',
 ];
 const index = read(async ({ req, db, stores, store }) => {
-    const model = new Model(db),
-        month = Input.month(req.query),
+    const month = Input.month(req.query),
         tab = req.query.tab ?? 'stok',
         search = Input.text(req.query.search),
         category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
     if (!['stok', 'pengiriman'].includes(tab) || Buffer.byteLength(search) > 200)
         throw new BusinessError('Filter laporan tidak valid.');
-    const categories = store ? await model.core.getCategories(store, db) : [],
+    const categories = store ? await GlobalStock.core.getCategories(store, db) : [],
         names = new Map(categories.map((c) => [Number(c.id), c.name]));
     if (category && !names.has(category))
         throw new BusinessError('Kategori tidak tersedia di toko ini.');
@@ -36,7 +35,7 @@ const index = read(async ({ req, db, stores, store }) => {
         );
     const report =
         store && tab === 'stok'
-            ? await new Report(model.core, db).getData(store, month, categories)
+            ? await new Report(GlobalStock.core, db).getData(store, month, categories)
             : null;
     let rows = report
         ? report.stock_rows.filter(
@@ -49,7 +48,7 @@ const index = read(async ({ req, db, stores, store }) => {
                           .includes(search.toUpperCase()))
           )
         : store
-          ? await model.core.getDeliveries(store, month + '%', db)
+          ? await GlobalStock.core.getDeliveries(store, month + '%', db)
           : [];
     if (tab === 'pengiriman' && search)
         rows = rows.filter((r) =>
@@ -65,18 +64,22 @@ const index = read(async ({ req, db, stores, store }) => {
             if (!groups[id]) groups[id] = { name: names.get(id), rows: [] };
             groups[id].rows.push(row);
         }
-    const masterLinksReady = !!store && tab === 'stok' && (await model.ready()),
+    const masterLinksReady =
+            !!store && tab === 'stok' && (await GlobalStock.ready(GlobalStock.schemaFor(db), db)),
         canManageMasters = req.administrator.access === 'ALL';
     return {
-        masterOptions: canManageMasters && masterLinksReady ? await model.masters() : [],
+        masterOptions: canManageMasters && masterLinksReady ? await GlobalStock.masters(db) : [],
         masterLinksReady,
         masterLinks: masterLinksReady
-            ? Object.fromEntries((await model.links(store)).map((r) => [r.stock_id, r]))
+            ? Object.fromEntries((await GlobalStock.links(store, db)).map((r) => [r.stock_id, r]))
             : {},
         canManageMasters,
         migrationReady:
             permissions.migrate_global_stock &&
-            (await model.schema.has('global_stock_monthly_values', 'opening_adjustment')),
+            (await GlobalStock.schemaFor(db).has(
+                'global_stock_monthly_values',
+                'opening_adjustment'
+            )),
         migrationStocks:
             permissions.migrate_global_stock && report
                 ? report.stock_rows.map((r) => ({
@@ -108,26 +111,26 @@ const index = read(async ({ req, db, stores, store }) => {
     };
 });
 function catalog(isCategory, command) {
-    return write(async ({ req, model, store, input }) => {
+    return write(async ({ req, db, model, schema, store, input }) => {
         const table = isCategory ? 'global_stock_categories' : 'global_stocks',
             id = command === 'add' ? 0 : Input.id(req.params.id),
-            old = id ? await model.find(table, id, store) : null;
+            old = id ? await model.find(table, id, store, true, db) : null;
         if (command === 'delete') {
             const ids = isCategory
-                ? (await model.stocks(store))
+                ? (await model.stocks(store, null, db))
                       .filter((r) => Number(r.global_stock_category_id) === id)
                       .map((r) => Number(r.id))
                 : [id];
-            if (isCategory) await model.deleteCategoryHistory(store, ids);
-            else await model.ensureDeletable(store, ids);
+            if (isCategory) await model.deleteCategoryHistory(store, ids, db);
+            else await model.ensureDeletable(store, ids, db);
             if (isCategory)
-                for (const stock of ids) await model.delete('global_stocks', stock, store);
-            await model.delete(table, id, store);
+                for (const stock of ids) await model.delete('global_stocks', stock, store, db);
+            await model.delete(table, id, store, db);
             return { id };
         }
         const data = { name: Input.field(input.name) };
         if (!isCategory) {
-            await model.requireCatalog();
+            await model.requireCatalog(schema, db);
             const metadata = Input.metadata(input),
                 category = Input.id(input.category_id);
             if (old && !metadata.explicit_unit) metadata.unit_type = old.unit_type;
@@ -135,7 +138,7 @@ function catalog(isCategory, command) {
                 throw new BusinessError(
                     'Lepaskan hubungan master terlebih dahulu untuk mengganti satuan.'
                 );
-            await model.find('global_stock_categories', category, store);
+            await model.find('global_stock_categories', category, store, true, db);
             Object.assign(data, {
                 variant: metadata.variant,
                 unit_type: metadata.unit_type,
@@ -148,7 +151,9 @@ function catalog(isCategory, command) {
                 table,
                 id,
                 command === 'add' ? { ...data, store_id: store } : data,
-                command === 'add' ? null : store
+                command === 'add' ? null : store,
+                schema,
+                db
             ),
         };
     });

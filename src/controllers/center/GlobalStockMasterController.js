@@ -1,5 +1,5 @@
 const { read, write, Input } = require('./StockContext');
-const Model = require('../../models/center/GlobalStock');
+const GlobalStock = require('../../models/center/GlobalStock');
 const Stores = require('../../models/center/Store');
 const Service = require('./StockMasterService');
 const BusinessError = require('../../utils/BusinessError');
@@ -10,11 +10,10 @@ const denied = () => {
 };
 const index = read(async ({ req, db }) => {
     if (req.administrator.access !== 'ALL') throw denied();
-    const model = new Model(db),
-        ready = await model.ready(),
-        categories = ready ? await model.masterCategories() : [],
-        items = ready ? await model.masters() : [],
-        linkedStores = ready ? await model.linkedStores() : [],
+    const ready = await GlobalStock.ready(GlobalStock.schemaFor(db), db),
+        categories = ready ? await GlobalStock.masterCategories(db) : [],
+        items = ready ? await GlobalStock.masters(db) : [],
+        linkedStores = ready ? await GlobalStock.linkedStores(db) : [],
         stores = ready ? await Stores.visible('ALL', db) : [];
     for (const item of items)
         item.linked_stores = linkedStores
@@ -42,7 +41,7 @@ const index = read(async ({ req, db }) => {
     const selected = items.find((r) => Number(r.id) === id) || null;
     if (id && !selected) throw new BusinessError('Master stok opname tidak tersedia.');
     const options = items.filter((r) => !category || Number(r.category_id) === category),
-        localItems = ready && store && tab === 'links' ? await model.locals(store) : [],
+        localItems = ready && store && tab === 'links' ? await GlobalStock.locals(store, db) : [],
         local = localItems.find((r) => Number(r.id) === localId) || null;
     if (localId && !local) throw new BusinessError('Barang tidak tersedia pada toko ini.');
     const matches = (row) =>
@@ -77,45 +76,49 @@ const index = read(async ({ req, db }) => {
         localItems,
     };
 });
-const save = write(async ({ model, stores, input }) => {
-    if (!(await model.ready())) throw new BusinessError('Skema master stok opname belum tersedia.');
+const save = write(async ({ db, model, schema, stores, input }) => {
+    if (!(await model.ready(schema, db)))
+        throw new BusinessError('Skema master stok opname belum tersedia.');
     const command = Input.text(input.command);
     let id = 0,
         result = {},
         changed = [];
     if (command === 'auto_link') {
-        const r = await Service.autoLink(model);
+        const r = await Service.autoLink(model, db, schema);
         changed = r.stores;
         result = { linked: r.linked, ambiguous: r.ambiguous };
     } else if (command === 'provide_all') {
-        const r = await Service.provide(model, input, stores);
+        const r = await Service.provide(model, input, stores, db, schema);
         changed = r.stores;
         result = { counts: r.counts, issues: r.issues };
     } else if (command === 'category') {
         id = Input.id(input.id || 0, 'Kategori tidak valid.', 0);
         if (Input.text(input.delete ?? '') === '1') {
             id = Input.id(input.id);
-            await model.find('global_stock_master_categories', id);
-            changed = await model.deleteMasterCategory(id);
+            await model.find('global_stock_master_categories', id, null, true, db);
+            changed = await model.deleteMasterCategory(id, db);
         } else {
             const name = Input.field(input.name),
                 key = Service.hash(Service.fold(name)),
-                categories = await model.masterCategories();
+                categories = await model.masterCategories(db);
             if (categories.some((c) => c.name_key === key && Number(c.id) !== id))
                 throw new BusinessError('Kategori global sudah ada.');
-            if (id) await model.find('global_stock_master_categories', id);
+            if (id) await model.find('global_stock_master_categories', id, null, true, db);
             id = await model.save(
                 'global_stock_master_categories',
                 id,
-                id ? { name, name_key: key } : { name, name_key: key, source_store_id: null }
+                id ? { name, name_key: key } : { name, name_key: key, source_store_id: null },
+                null,
+                schema,
+                db
             );
         }
     } else if (command === 'item') {
         id = Input.id(input.id || 0, 'Master tidak valid.', 0);
         const category = Input.id(input.category_id),
-            categories = await model.masterCategories(),
+            categories = await model.masterCategories(db),
             cat = categories.find((c) => Number(c.id) === category),
-            old = id ? await model.find('global_stock_masters', id) : null;
+            old = id ? await model.find('global_stock_masters', id, null, true, db) : null;
         if (!cat) throw new BusinessError('Kategori global tidak tersedia.');
         const scope = input.save_scope ?? 'global',
             fields = scope === 'linked' ? (input.linked_fields ?? []) : [];
@@ -142,39 +145,39 @@ const save = write(async ({ model, stores, input }) => {
         if (
             old &&
             !fields.includes('unit_type') &&
-            (await model.linked(id)).some((r) => r.unit_type.trim().toUpperCase() !== unit)
+            (await model.linked(id, db)).some((r) => r.unit_type.trim().toUpperCase() !== unit)
         )
             throw new BusinessError(
                 'Untuk mengganti satuan, pilih penerapan ke cabang dan centang Satuan.'
             );
         data.identity_key = Service.identity(category, name, data.variant, unit);
         if (
-            (await model.masters()).some(
+            (await model.masters(db)).some(
                 (r) => r.identity_key === data.identity_key && Number(r.id) !== id
             )
         )
             throw new BusinessError('Master stok opname dengan identitas yang sama sudah ada.');
-        id = await model.save('global_stock_masters', id, data);
+        id = await model.save('global_stock_masters', id, data, null, schema, db);
         if (scope === 'linked') {
-            const r = await Service.apply(model, id, data, cat.name, fields, stores);
+            const r = await Service.apply(model, id, data, cat.name, fields, stores, db, schema);
             changed = r.stores;
             result.updated = r.updated;
         }
     } else if (command === 'delete') {
         id = Input.id(input.id);
-        await model.find('global_stock_masters', id);
-        if ((await model.linked(id)).length)
+        await model.find('global_stock_masters', id, null, true, db);
+        if ((await model.linked(id, db)).length)
             throw new BusinessError('Master stok opname masih terhubung dengan barang cabang.');
-        await model.delete('global_stock_masters', id);
+        await model.delete('global_stock_masters', id, null, db);
     } else if (['link', 'provide'].includes(command)) {
         const store = Input.id(input.store_id),
             master = Input.id(input.master_id || 0, 'Master tidak valid.', 0),
-            all = await model.masters(),
+            all = await model.masters(db),
             selected = all.find((m) => Number(m.id) === master);
         if (!stores.some((s) => Number(s.store_id) === store))
             throw new BusinessError('Toko tidak tersedia.');
         if (master && !selected) throw new BusinessError('Master stok opname tidak tersedia.');
-        const locals = await model.locals(store);
+        const locals = await model.locals(store, db);
         if (command === 'provide') {
             if (!selected) throw new BusinessError('Pilih master stok opname.');
             if (locals.some((r) => Number(r.global_stock_master_id) === master))
@@ -183,9 +186,15 @@ const save = write(async ({ model, stores, input }) => {
                 throw new BusinessError(
                     'Barang yang sama sudah ada. Hubungkan barang tersebut terlebih dahulu.'
                 );
-            result.local_id = await Service.create(model, store, selected);
+            result.local_id = await Service.create(model, store, selected, db, schema);
         } else {
-            const local = await model.find('global_stocks', Input.id(input.local_id), store);
+            const local = await model.find(
+                'global_stocks',
+                Input.id(input.local_id),
+                store,
+                true,
+                db
+            );
             if (
                 input.expected_master_id != null &&
                 Input.id(input.expected_master_id, 'Hubungan tidak valid.', 0) !==
@@ -205,7 +214,7 @@ const save = write(async ({ model, stores, input }) => {
                 throw new BusinessError(
                     'Barang lain sudah terhubung. Gabungkan melalui Migrasi di Stok Opname.'
                 );
-            await model.link(store, local.id, master);
+            await model.link(store, local.id, master, db);
             result.local_id = local.id;
         }
         changed = [store];

@@ -1,4 +1,5 @@
 const { write, Input } = require('./StockContext');
+const GlobalStock = require('../../models/center/GlobalStock');
 const N = require('../../utils/globalStockNumbers');
 const BusinessError = require('../../utils/BusinessError');
 const migrate = write(async ({ model, schema, store, input, db }) => {
@@ -6,7 +7,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         ids = [...sources, target].sort((a, b) => a - b);
     if (!(await schema.has('global_stock_monthly_values', 'opening_adjustment')))
         throw new BusinessError('Skema penyesuaian pembukaan stok belum tersedia.');
-    const stocks = await model.stocks(store, ids),
+    const stocks = await model.stocks(store, ids, db),
         destination = stocks.find((r) => Number(r.id) === target);
     if (stocks.length !== ids.length || !destination)
         throw new BusinessError('Barang sumber atau tujuan tidak tersedia pada toko ini.');
@@ -17,9 +18,9 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         throw new BusinessError('Barang terhubung ke master stok opname berbeda.');
     if (stocks.some((r) => r.unit_type !== destination.unit_type))
         throw new BusinessError('Satuan semua barang sumber dan tujuan harus sama.');
-    if (await model.foreignHistory(store, ids))
+    if (await model.foreignHistory(store, ids, db))
         throw new BusinessError('Ada riwayat barang yang memakai cabang berbeda dari pemiliknya.');
-    const deliveries = await model.migrationDeliveries(store, ids),
+    const deliveries = await model.migrationDeliveries(store, ids, db),
         snapshots = new Map(),
         months = new Set(),
         dailyTotals = new Map(),
@@ -27,7 +28,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         itemNet = new Map(),
         firstDaily = new Map();
     const key = (id, month) => id + ':' + month;
-    for (const row of await model.monthly(store, ids)) {
+    for (const row of await model.monthly(store, ids, db)) {
         const month = row.month_year,
             id = Number(row.global_stock_id),
             k = key(id, month);
@@ -36,7 +37,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         snapshots.set(k, N.read(row.final_stock));
         months.add(month);
     }
-    for (const row of await model.daily(store, ids)) {
+    for (const row of await model.daily(store, ids, db)) {
         const date = String(row.date).slice(0, 10);
         Input.date(date + ' 00:00:00');
         const id = Number(row.global_stock_id),
@@ -98,11 +99,11 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
     }
     for (const [date, row] of dailyTotals)
         daily.set(date, { in: N.decimal(row.in), out: N.decimal(row.out) });
-    await model.replaceHistory(store, ids, target, daily, monthly);
-    await model.moveDeliveries(store, sources, target);
-    await model.core.updateCurrentStock(target, store, db);
-    const savedDaily = await model.daily(store, [target]),
-        savedMonthly = await model.monthly(store, [target]);
+    await model.replaceHistory(store, ids, target, daily, monthly, db);
+    await model.moveDeliveries(store, sources, target, db);
+    await GlobalStock.core.updateCurrentStock(target, store, db);
+    const savedDaily = await model.daily(store, [target], db),
+        savedMonthly = await model.monthly(store, [target], db);
     if (savedDaily.length !== daily.size || savedMonthly.length !== monthly.size)
         throw new BusinessError('Jumlah riwayat hasil migrasi tidak sesuai.');
     for (const row of savedDaily) {
@@ -124,10 +125,13 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         )
             throw new BusinessError('Saldo bulanan gabungan tidak dapat disimpan dengan tepat.');
     }
-    if (N.read((await model.find('global_stocks', target, store)).current_stock) !== ending)
+    if (
+        N.read((await model.find('global_stocks', target, store, true, db)).current_stock) !==
+        ending
+    )
         throw new BusinessError('Saldo gabungan tidak dapat disimpan dengan tepat.');
-    await model.deleteSources(store, sources);
-    if (masters.length) await model.link(store, target, masters[0]);
+    await model.deleteSources(store, sources, db);
+    if (masters.length) await model.link(store, target, masters[0], db);
     return {
         target_id: target,
         merged: sources.length,

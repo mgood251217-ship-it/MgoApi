@@ -1,4 +1,4 @@
-const Model = require('../../models/center/GlobalStock');
+const GlobalStock = require('../../models/center/GlobalStock');
 const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/StockRequest');
 const transaction = require('../../utils/centerTransaction');
@@ -16,14 +16,13 @@ function write(handler, all = false) {
         }
         const store = all ? 0 : Input.id(req.centerStore);
         const result = await transaction(async (db) => {
-            const model = new Model(db),
-                stores = all ? await model.lockStores() : null;
+            const stores = all ? await GlobalStock.lockStores(db) : null;
             if (!all) await Stores.authorize(store, req.administrator.administrator_id, db, true);
             return handler({
                 req,
                 db,
-                model,
-                schema: model.schema,
+                model: GlobalStock,
+                schema: GlobalStock.schemaFor(db),
                 stores,
                 store,
                 input: req.body ?? {},

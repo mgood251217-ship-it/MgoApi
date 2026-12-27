@@ -118,18 +118,19 @@ const deleteOrder = asyncHandler(async (req, res) => {
         await Stores.authorize(store, req.administrator.administrator_id, true);
         const items = new Items(db, store),
             row = await items.ownedOrder(order, true);
-        const dates = await Order.paymentDates(order, store);
-        await Order.clearDependencies(order);
+        const dates = await Order.paymentDates(order, store, db);
+        await Order.clearDependencies(order, db);
         await Activity.record(
             store,
             'ORDER_DELETE',
             {},
             information,
             order,
-            req.administrator.administrator_id
+            req.administrator.administrator_id,
+            db
         );
         await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime(), db);
-        await Order.archiveItems(order, store);
+        await Order.archiveItems(order, store, db);
         await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
             for (const date of new Set([...dates, dateTime().slice(0, 10)]))

@@ -29,6 +29,7 @@ const Activity = {
         information,
         order,
         administrator,
+        db = pool,
         schema = Activity.schemaFor()
     ) {
         if (
@@ -36,7 +37,7 @@ const Activity = {
             !(await schema.has('activity', 'activity_type_id', 'data'))
         )
             throw Error('Skema aktivitas belum siap.');
-        const [[type]] = await pool.query('SELECT id FROM activity_types WHERE code=?', [code]);
+        const [[type]] = await db.query('SELECT id FROM activity_types WHERE code=?', [code]);
         if (!type) throw Error('Jenis aktivitas belum tersedia.');
         const payload = { ...data };
         delete payload.customer_name;
@@ -64,7 +65,7 @@ const Activity = {
                 fields.push(field);
                 values.push('');
             }
-        await pool.query(
+        await db.query(
             `INSERT INTO activity(${fields.join(',')}) VALUES(${fields.map(() => '?').join(',')})`,
             values
         );

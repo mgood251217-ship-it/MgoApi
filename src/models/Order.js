@@ -52,8 +52,8 @@ const Order = {
         await pool.query('DELETE FROM diskon_order_items WHERE order_id = ?', [orderId]);
     },
 
-    async archiveOrder(order, administratorId, date) {
-        await pool.query(
+    async archiveOrder(order, administratorId, date, db = pool) {
+        await db.query(
             'INSERT INTO deleted_orders (order_id, store_id, nomorator, nomor, customer_name, total, deadline, user_id, system, date, deleted_by, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 order.order_id,
@@ -93,9 +93,9 @@ const Order = {
         }
     },
 
-    async deleteOrderAndItems(orderId) {
-        await pool.query('DELETE FROM order_items WHERE order_id = ?', [orderId]);
-        await pool.query('DELETE FROM orders WHERE order_id = ?', [orderId]);
+    async deleteOrderAndItems(orderId, db = pool) {
+        await db.query('DELETE FROM order_items WHERE order_id = ?', [orderId]);
+        await db.query('DELETE FROM orders WHERE order_id = ?', [orderId]);
     },
 
     async getOrderById(id) {

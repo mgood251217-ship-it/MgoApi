@@ -55,7 +55,7 @@ const Order = {
         return { orders: rows, total, payments, projects, users };
     },
 
-    async archiveItems(order, store) {
+    async archiveItems(order, store, db = pool) {
         const schema = Order.schemaFor();
         const fields = [
             'order_item_id',
@@ -80,19 +80,19 @@ const Order = {
             if (await schema.has('order_items', field)) fields.push(field);
         if (!(await schema.has('deleted_order_items', ...fields)))
             throw Error('Skema arsip item belum lengkap. Jalankan archive_order_item_details.sql.');
-        await pool.query(
+        await db.query(
             `INSERT INTO deleted_order_items(${fields.join(',')}) SELECT ${fields.join(',')} FROM order_items WHERE order_id=? AND store_id=?`,
             [order, store]
         );
     },
 
-    async clearDependencies(order) {
+    async clearDependencies(order, db = pool) {
         for (const table of ['payment', 'projects', 'note_orders', 'diskon_order_items'])
-            await pool.query(`DELETE FROM ${table} WHERE order_id=?`, [order]);
+            await db.query(`DELETE FROM ${table} WHERE order_id=?`, [order]);
     },
 
-    async paymentDates(order, store) {
-        const [rows] = await pool.query(
+    async paymentDates(order, store, db = pool) {
+        const [rows] = await db.query(
             'SELECT DISTINCT DATE(date) AS date FROM payment WHERE order_id=? AND store_id=?',
             [order, store]
         );

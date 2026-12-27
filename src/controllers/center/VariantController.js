@@ -57,7 +57,7 @@ async function configure(model, store, product, current, input, db) {
 const VariantController = {
     async index(req, res, next) {
         return CatalogContext.read(async ({ req, db, model, schema, stores, store }) => {
-            const core = new Core(db, schema),
+            const core = Core.create(db, schema),
                 ready = (await core.isAvailable()) && (await schema.has('product_price_tiers'));
             const all = store ? await model.products(store) : [],
                 selected = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
@@ -123,7 +123,7 @@ const VariantController = {
         return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
             const product = Input.id(req.params.id);
             await model.lookupProduct(store, product);
-            return new Core(db, schema).getByProduct(store, product);
+            return Core.create(db, schema).getByProduct(store, product);
         })(req, res, next);
     },
     async save(req, res, next) {
@@ -137,7 +137,7 @@ const VariantController = {
             ],
             async ({ db, schema, store, input }) => {
                 const model = Model,
-                    core = new Core(db, schema),
+                    core = Core.create(db, schema),
                     product = Input.id(input.product_id),
                     id = Input.id(input.variant_id || 0, 'Varian tidak valid.', 0),
                     command = Input.text(input.command || 'save');

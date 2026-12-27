@@ -70,7 +70,7 @@ const overview = asyncHandler(async (req, res) => {
         const items = new Items(db, req.centerStore),
             order = Request.order(req);
         await items.ownedOrder(order);
-        const payments = await new Payments(db).rows(order, req.centerStore);
+        const payments = await Payments.rows(order, req.centerStore, db);
         return {
             order: await items.orders.getOrderById(order, db),
             payments,

@@ -1,4 +1,4 @@
-const Model = require('../../models/center/Payment');
+const Payment = require('../../models/center/Payment');
 const Stores = require('../../models/center/Store');
 const Activity = require('../../models/center/Activity');
 const Finance = require('../../models/Finance');
@@ -16,10 +16,15 @@ const BusinessError = require('../../utils/BusinessError');
 const { success } = require('../../utils/response');
 const asyncHandler = require('../../middleware/asyncHandler');
 
-async function recalculate(model, order, store, total) {
-    const rows = await model.rows(order, store),
+async function recalculate(order, store, total, connection) {
+    const rows = await Payment.rows(order, store, connection),
         paid = rows.reduce((sum, row) => sum + moneyCents(row.nominal), 0n);
-    await model.statuses(order, store, paid >= moneyCents(total) ? rows.at(-1)?.payment_id : null);
+    await Payment.statuses(
+        order,
+        store,
+        paid >= moneyCents(total) ? rows.at(-1)?.payment_id : null,
+        connection
+    );
 }
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query);
@@ -30,9 +35,7 @@ const index = asyncHandler(async (req, res) => {
                 ? Input.id(req.query.store_id)
                 : (stores[0]?.store_id ?? null);
         if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-        const result = store
-            ? await new Model(db).listing(store, input)
-            : { payments: [], total: 0 };
+        const result = store ? await Payment.listing(store, input, db) : { payments: [], total: 0 };
         return {
             stores,
             current_store_id: store,
@@ -53,11 +56,10 @@ const create = asyncHandler(async (req, res) => {
         order = Input.id(req.body.order_id),
         result = await transaction(async (db) => {
             await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const model = new Model(db),
-                row = await model.order(order, store);
+            const row = await Payment.order(order, store, db);
             if (!row) throw new BusinessError('Order tidak ditemukan');
             const total = moneyCents(row.total),
-                paid = (await model.rows(order, store)).reduce(
+                paid = (await Payment.rows(order, store, db)).reduce(
                     (sum, row) => sum + moneyCents(row.nominal),
                     0n
                 );
@@ -75,7 +77,7 @@ const create = asyncHandler(async (req, res) => {
                 status: paid + nominal >= total ? 'LUNAS' : 'DP',
                 date: dateTime(),
             };
-            data.payment_id = await model.create(data);
+            data.payment_id = await Payment.create(data, db);
             await refreshFinance(Finance, store, data.date.slice(0, 10), db);
             return { payment: data, isLunas: data.status === 'LUNAS' };
         });
@@ -97,15 +99,14 @@ function change(deleting) {
         const information = deleting ? Input.text(req.body.keterangan_hapus) : input.information;
         const result = await transaction(async (db) => {
             await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const model = new Model(db),
-                before = await model.find(id, store);
+            const before = await Payment.find(id, store, db);
             if (!before) throw new BusinessError('Pembayaran tidak ditemukan.');
             const order = Input.id(req.body.order_id ?? before.order_id);
             if (order !== Number(before.order_id))
                 throw new BusinessError(
                     'Pembayaran tidak sesuai dengan order atau toko yang dipilih. Muat ulang halaman.'
                 );
-            const row = await model.order(order, store);
+            const row = await Payment.order(order, store, db);
             if (!row) throw new BusinessError('Order tidak ditemukan.');
             const code = deleting ? 'PAYMENT_DELETE' : 'PAYMENT_UPDATE',
                 changes = deleting
@@ -132,9 +133,9 @@ function change(deleting) {
                     order,
                     req.administrator.administrator_id
                 );
-            if (deleting) await model.delete(id);
-            else await model.update(id, input);
-            await recalculate(model, order, store, row.total);
+            if (deleting) await Payment.delete(id, db);
+            else await Payment.update(id, input, db);
+            await recalculate(order, store, row.total, db);
             const notified =
                 (deleting || Object.keys(changes).length > 0) &&
                 (await new Notification(db, new Schema(db)).centerChanged(

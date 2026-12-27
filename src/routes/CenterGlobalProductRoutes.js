@@ -21,8 +21,6 @@ router.put('/global-finishings/:id', all, globalId, finishings.save);
 router.get('/product-history', all, history.index);
 router.get('/price-tiers', tiers.index);
 router.get('/promotions', promotions.index);
-router.post('/stores/:storeId/price-tiers', store, permit('save_price_tiers'), tiers.save);
 router.put('/stores/:storeId/price-tiers', store, permit('save_price_tiers'), tiers.save);
-router.post('/stores/:storeId/promotions', store, permit('save_promotion'), promotions.save);
 router.put('/stores/:storeId/promotions', store, permit('save_promotion'), promotions.save);
 module.exports = router;

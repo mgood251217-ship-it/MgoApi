@@ -36,17 +36,9 @@ router.get('/maklun', maklun.index);
 router.post('/stores/:storeId/maklun', store, orders.maklun);
 const branch = require('express').Router({ mergeParams: true });
 branch.post('/categories', permit('add_global_stock_category'), stocks.createCategory);
-branch.post('/categories/:id/update', permit('edit_global_stock_category'), stocks.updateCategory);
 branch.put('/categories/:id', permit('edit_global_stock_category'), stocks.updateCategory);
-branch.post(
-    '/categories/:id/delete',
-    permit('delete_global_stock_category'),
-    stocks.deleteCategory
-);
 branch.delete('/categories/:id', permit('delete_global_stock_category'), stocks.deleteCategory);
 branch.post('/items', permit('add_global_stock'), stocks.create);
-branch.post('/items/:id/update', permit('edit_global_stock'), stocks.update);
-branch.post('/items/:id/delete', permit('delete_global_stock'), stocks.delete);
 branch.put('/items/:id', permit('edit_global_stock'), stocks.update);
 branch.delete('/items/:id', permit('delete_global_stock'), stocks.delete);
 branch.post('/migrate', permit('migrate_global_stock'), migration.migrate);

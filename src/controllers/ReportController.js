@@ -115,7 +115,8 @@ const allDetailOrderByIntervalDate = endpoint(async (req) => {
         items = await req.order.getDetailedOrderByIntervalDate(
             req.user.store_id,
             startDate,
-            endDate
+            endDate,
+            req.report
         );
     const customers = Object.create(null),
         titles = Object.create(null);
@@ -410,7 +411,8 @@ const orderArchive = endpoint(async (req) => {
         archive = await req.order.getOrderArchive(
             req.user.store_id,
             startDate,
-            endDate
+            endDate,
+            req.report
         ),
         result = Object.create(null);
     const fields = [

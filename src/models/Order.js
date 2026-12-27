@@ -412,7 +412,13 @@ const Order = {
         return rows;
     },
 
-    async getDetailedOrderByIntervalDate(storeId, startDate, endDate, schema = Order.schemaFor()) {
+    async getDetailedOrderByIntervalDate(
+        storeId,
+        startDate,
+        endDate,
+        db = pool,
+        schema = Order.schemaFor()
+    ) {
         const variants =
             (await schema.has('product_variants')) &&
             (await schema.has('product_variant_components')) &&
@@ -427,7 +433,7 @@ const Order = {
         const materialJoin = material
             ? 'LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=i.store_id'
             : '';
-        const [rows] = await pool.query(
+        const [rows] = await db.query(
             `SELECT i.*, ${material ? 'laser.name' : 'NULL'} AS laser_material_name${variantFields}, o.nomorator, o.customer_name, o.date, o.order_id, p.price, COALESCE(p.name,i.judul) AS product_name,
           COALESCE(
               (SELECT GROUP_CONCAT(f.name SEPARATOR ' ')
@@ -446,8 +452,8 @@ const Order = {
         return rows;
     },
 
-    async getOrderArchive(storeId, startDate, endDate) {
-        const [rows] = await pool.query(
+    async getOrderArchive(storeId, startDate, endDate, db = pool) {
+        const [rows] = await db.query(
             `SELECT
         do.*,
         doi.*,

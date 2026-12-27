@@ -3,10 +3,6 @@ const Report = require('../models/Report');
 const { productUnitType, finishingUsesLegacyLength } = require('../utils/productStock');
 
 class MaklunReportController {
-    constructor(db) {
-        this.db = db;
-    }
-
     async getData(store, start, end) {
         const maklunIn = await Report.getMaklunIn(store, start, end),
             maklunOut = await Report.getMaklunOut(store, start, end);

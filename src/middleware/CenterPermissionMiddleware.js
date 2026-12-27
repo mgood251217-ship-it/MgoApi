@@ -7,10 +7,7 @@ const { error } = require('../utils/response');
 function permit(action) {
     return asyncHandler(async (req, res, next) => {
         if (req.administrator.access === 'ALL') return next();
-        const rules = await AdministratorAccess.permissions(
-            req.administrator.administrator_id,
-            pool
-        );
+        const rules = await AdministratorAccess.permissions(req.administrator.administrator_id);
         if (
             requiredFor(action, req.body).some(
                 (key) => Object.hasOwn(rules, key) && rules[key] !== 1

@@ -61,7 +61,7 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(async (db) => {
             const input = Input.interval(req.query),
-                stores = await ActivityReport.stores(db),
+                stores = await ActivityReport.stores(),
                 store = Input.id(
                     req.query.store_id ?? stores[0]?.store_id ?? 0,
                     'Toko tidak valid.',
@@ -77,14 +77,12 @@ const index = asyncHandler(async (req, res) =>
                     store,
                     input.from,
                     until.toISOString().slice(0, 10) + ' 00:00:00',
-                    input.page,
-                    db
+                    input.page
                 );
             const activities = (
                     await ActivityReport.activities(
                         store,
-                        data.events.filter((e) => e.type === 'activity').map((e) => e.id),
-                        db
+                        data.events.filter((e) => e.type === 'activity').map((e) => e.id)
                     )
                 ).map(describe),
                 saved = await archives(

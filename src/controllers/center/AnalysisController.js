@@ -9,7 +9,7 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(async (db) => {
             const p = Input.period(req.query),
-                rows = await new Model(db).analysis(req.administrator.access, p);
+                rows = await Model.analysis(req.administrator.access, p);
             return {
                 startDate: p.start,
                 endDate: p.end,
@@ -36,8 +36,8 @@ const receivables = asyncHandler(async (req, res) =>
         res,
         await transaction(async (db) => {
             const store = Input.id(req.query.store_id || 0, 'Toko tidak valid.', 0);
-            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-            const data = await new Model(db).receivables(req.administrator.access, store);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id);
+            const data = await Model.receivables(req.administrator.access, store);
             return { data, total: data.reduce((n, r) => n + Number(r.hutang), 0) };
         }, true)
     )

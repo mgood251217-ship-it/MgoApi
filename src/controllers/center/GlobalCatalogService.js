@@ -3,7 +3,7 @@ const { dateTime } = require('../../utils/orderValues');
 const BusinessError = require('../../utils/BusinessError');
 async function category(model, store, name, db, schema) {
     if (!name) return null;
-    const matches = (await model.catalogByCategory('categories', store, 0, db)).filter(
+    const matches = (await model.catalogByCategory('categories', store, 0)).filter(
         (c) => Input.fold(c.name) === name
     );
     if (matches.length > 1) throw new BusinessError('Kategori duplikat di toko #' + store + '.');
@@ -17,13 +17,12 @@ async function category(model, store, name, db, schema) {
                 created_at: dateTime(),
                 updated_at: dateTime(),
             },
-            db,
             schema
         )
     );
 }
 async function propagate(model, global, fields, values, input, db, schema) {
-    const rows = await model.linked(global, db, true),
+    const rows = await model.linked(global, true),
         changes = {},
         categories = new Map();
     for (const field of ['name', 'unit_type', 'track_stock'])
@@ -42,11 +41,11 @@ async function propagate(model, global, fields, values, input, db, schema) {
                 categories.set(store, await category(model, store, values.category, db, schema));
             data.category_id = categories.get(store);
         }
-        await model.update(model.kind, row[model.localKey], data, db, schema);
+        await model.update(model.kind, row[model.localKey], data, schema);
     }
     return rows.length;
 }
 const linkedStores = async (model, id, db) => [
-    ...new Set((await model.linked(id, db, false)).map((r) => Number(r.store_id))),
+    ...new Set((await model.linked(id, false)).map((r) => Number(r.store_id))),
 ];
 module.exports = { category, propagate, linkedStores };

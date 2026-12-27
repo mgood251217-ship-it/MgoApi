@@ -7,7 +7,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         ids = [...sources, target].sort((a, b) => a - b);
     if (!(await schema.has('global_stock_monthly_values', 'opening_adjustment')))
         throw new BusinessError('Skema penyesuaian pembukaan stok belum tersedia.');
-    const stocks = await model.stocks(store, ids, db),
+    const stocks = await model.stocks(store, ids),
         destination = stocks.find((r) => Number(r.id) === target);
     if (stocks.length !== ids.length || !destination)
         throw new BusinessError('Barang sumber atau tujuan tidak tersedia pada toko ini.');
@@ -18,9 +18,9 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         throw new BusinessError('Barang terhubung ke master stok opname berbeda.');
     if (stocks.some((r) => r.unit_type !== destination.unit_type))
         throw new BusinessError('Satuan semua barang sumber dan tujuan harus sama.');
-    if (await model.foreignHistory(store, ids, db))
+    if (await model.foreignHistory(store, ids))
         throw new BusinessError('Ada riwayat barang yang memakai cabang berbeda dari pemiliknya.');
-    const deliveries = await model.migrationDeliveries(store, ids, db),
+    const deliveries = await model.migrationDeliveries(store, ids),
         snapshots = new Map(),
         months = new Set(),
         dailyTotals = new Map(),
@@ -28,7 +28,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         itemNet = new Map(),
         firstDaily = new Map();
     const key = (id, month) => id + ':' + month;
-    for (const row of await model.monthly(store, ids, db)) {
+    for (const row of await model.monthly(store, ids)) {
         const month = row.month_year,
             id = Number(row.global_stock_id),
             k = key(id, month);
@@ -37,7 +37,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         snapshots.set(k, N.read(row.final_stock));
         months.add(month);
     }
-    for (const row of await model.daily(store, ids, db)) {
+    for (const row of await model.daily(store, ids)) {
         const date = String(row.date).slice(0, 10);
         Input.date(date + ' 00:00:00');
         const id = Number(row.global_stock_id),
@@ -99,11 +99,11 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
     }
     for (const [date, row] of dailyTotals)
         daily.set(date, { in: N.decimal(row.in), out: N.decimal(row.out) });
-    await model.replaceHistory(store, ids, target, daily, monthly, db);
-    await model.moveDeliveries(store, sources, target, db);
+    await model.replaceHistory(store, ids, target, daily, monthly);
+    await model.moveDeliveries(store, sources, target);
     await GlobalStock.core.updateCurrentStock(target, store, db);
-    const savedDaily = await model.daily(store, [target], db),
-        savedMonthly = await model.monthly(store, [target], db);
+    const savedDaily = await model.daily(store, [target]),
+        savedMonthly = await model.monthly(store, [target]);
     if (savedDaily.length !== daily.size || savedMonthly.length !== monthly.size)
         throw new BusinessError('Jumlah riwayat hasil migrasi tidak sesuai.');
     for (const row of savedDaily) {
@@ -125,13 +125,10 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         )
             throw new BusinessError('Saldo bulanan gabungan tidak dapat disimpan dengan tepat.');
     }
-    if (
-        N.read((await model.find('global_stocks', target, store, true, db)).current_stock) !==
-        ending
-    )
+    if (N.read((await model.find('global_stocks', target, store, true)).current_stock) !== ending)
         throw new BusinessError('Saldo gabungan tidak dapat disimpan dengan tepat.');
-    await model.deleteSources(store, sources, db);
-    if (masters.length) await model.link(store, target, masters[0], db);
+    await model.deleteSources(store, sources);
+    if (masters.length) await model.link(store, target, masters[0]);
     return {
         target_id: target,
         merged: sources.length,

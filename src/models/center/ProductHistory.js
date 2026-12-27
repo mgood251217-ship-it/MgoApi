@@ -1,21 +1,15 @@
-const db = require('../../config/db');
+const pool = require('../../config/db');
 const Schema = require('../Schema');
 
 const schemas = new WeakMap();
 
 const ProductHistory = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, new Schema(pool));
+        return schemas.get(pool);
     },
 
-    async listing(
-        store,
-        search,
-        page,
-        connection = db,
-        schema = ProductHistory.schemaFor(connection)
-    ) {
+    async listing(store, search, page, schema = ProductHistory.schemaFor()) {
         const ready = await schema.has('product_creation_logs');
         let stores = [],
             rows = [],
@@ -23,7 +17,7 @@ const ProductHistory = {
             totalPages = 1;
         if (ready) {
             stores = (
-                await connection.query(
+                await pool.query(
                     'SELECT DISTINCT s.store_id,s.name FROM product_creation_logs l JOIN products p ON p.product_id=l.product_id JOIN stores s ON s.store_id=p.store_id ORDER BY s.name,s.store_id'
                 )
             )[0];
@@ -43,12 +37,12 @@ const ProductHistory = {
             }
             const where = filters.length ? ' WHERE ' + filters.join(' AND ') : '';
             total = Number(
-                (await connection.query('SELECT COUNT(*) total' + from + where, params))[0][0].total
+                (await pool.query('SELECT COUNT(*) total' + from + where, params))[0][0].total
             );
             totalPages = Math.max(1, Math.ceil(total / 25));
             page = Math.min(page, totalPages);
             rows = (
-                await connection.query(
+                await pool.query(
                     'SELECT l.*,p.name AS product_name,p.unit_type,p.price,s.store_id,s.name AS store_name,c.name AS category_name,a.name AS administrator_name,a.username AS administrator_username' +
                         from +
                         where +

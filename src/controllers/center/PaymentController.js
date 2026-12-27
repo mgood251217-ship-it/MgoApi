@@ -29,13 +29,13 @@ async function recalculate(order, store, total, connection) {
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query);
     const data = await transaction(async (db) => {
-        const stores = await Stores.visible(req.administrator.access, db);
+        const stores = await Stores.visible(req.administrator.access);
         const store =
             req.query.store_id != null && req.query.store_id !== ''
                 ? Input.id(req.query.store_id)
                 : (stores[0]?.store_id ?? null);
-        if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-        const result = store ? await Payment.listing(store, input, db) : { payments: [], total: 0 };
+        if (store) await Stores.authorize(store, req.administrator.administrator_id);
+        const result = store ? await Payment.listing(store, input) : { payments: [], total: 0 };
         return {
             stores,
             current_store_id: store,
@@ -55,11 +55,11 @@ const create = asyncHandler(async (req, res) => {
     const store = req.centerStore,
         order = Input.id(req.body.order_id),
         result = await transaction(async (db) => {
-            await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const row = await Payment.order(order, store, db);
+            await Stores.authorize(store, req.administrator.administrator_id, true);
+            const row = await Payment.order(order, store);
             if (!row) throw new BusinessError('Order tidak ditemukan');
             const total = moneyCents(row.total),
-                paid = (await Payment.rows(order, store, db)).reduce(
+                paid = (await Payment.rows(order, store)).reduce(
                     (sum, row) => sum + moneyCents(row.nominal),
                     0n
                 );
@@ -77,7 +77,7 @@ const create = asyncHandler(async (req, res) => {
                 status: paid + nominal >= total ? 'LUNAS' : 'DP',
                 date: dateTime(),
             };
-            data.payment_id = await Payment.create(data, db);
+            data.payment_id = await Payment.create(data);
             await refreshFinance(Finance, store, data.date.slice(0, 10), db);
             return { payment: data, isLunas: data.status === 'LUNAS' };
         });
@@ -98,15 +98,15 @@ function change(deleting) {
             input = deleting ? null : Request.update(req.body);
         const information = deleting ? Input.text(req.body.keterangan_hapus) : input.information;
         const result = await transaction(async (db) => {
-            await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const before = await Payment.find(id, store, db);
+            await Stores.authorize(store, req.administrator.administrator_id, true);
+            const before = await Payment.find(id, store);
             if (!before) throw new BusinessError('Pembayaran tidak ditemukan.');
             const order = Input.id(req.body.order_id ?? before.order_id);
             if (order !== Number(before.order_id))
                 throw new BusinessError(
                     'Pembayaran tidak sesuai dengan order atau toko yang dipilih. Muat ulang halaman.'
                 );
-            const row = await Payment.order(order, store, db);
+            const row = await Payment.order(order, store);
             if (!row) throw new BusinessError('Order tidak ditemukan.');
             const code = deleting ? 'PAYMENT_DELETE' : 'PAYMENT_UPDATE',
                 changes = deleting
@@ -131,11 +131,10 @@ function change(deleting) {
                     data,
                     information,
                     order,
-                    req.administrator.administrator_id,
-                    db
+                    req.administrator.administrator_id
                 );
-            if (deleting) await Payment.delete(id, db);
-            else await Payment.update(id, input, db);
+            if (deleting) await Payment.delete(id);
+            else await Payment.update(id, input);
             await recalculate(order, store, row.total, db);
             const notified =
                 (deleting || Object.keys(changes).length > 0) &&

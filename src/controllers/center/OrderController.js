@@ -20,13 +20,13 @@ const { success } = require('../../utils/response');
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query),
         data = await transaction(async (db) => {
-            const stores = await Stores.visible(req.administrator.access, db),
+            const stores = await Stores.visible(req.administrator.access),
                 store =
                     req.query.store_id != null && req.query.store_id !== ''
                         ? Input.id(req.query.store_id)
                         : (stores[0]?.store_id ?? null);
-            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-            const result = store ? await Order.listing(store, input, db) : { orders: [], total: 0 };
+            if (store) await Stores.authorize(store, req.administrator.administrator_id);
+            const result = store ? await Order.listing(store, input) : { orders: [], total: 0 };
             const payments = new Map((result.payments || []).map((row) => [row.order_id, row])),
                 projects = new Map((result.projects || []).map((row) => [row.order_id, row])),
                 users = new Map((result.users || []).map((row) => [row.user_id, row.initial]));
@@ -68,15 +68,15 @@ const overview = asyncHandler(async (req, res) => {
         const items = new Items(db, req.centerStore),
             order = Request.order(req);
         await items.ownedOrder(order);
-        const payments = await Payments.rows(order, req.centerStore, db);
+        const payments = await Payments.rows(order, req.centerStore);
         return {
             order: await items.orders.getOrderById(order, db),
             payments,
             totalPaid: moneyDecimal(
                 payments.reduce((sum, row) => sum + moneyCents(row.nominal), 0n)
             ),
-            categories: await new Products(db).categories(req.centerStore),
-            maklunStores: (await Stores.visible('ALL', db)).map(({ store_id, name }) => ({
+            categories: await Products.categories(req.centerStore),
+            maklunStores: (await Stores.visible('ALL')).map(({ store_id, name }) => ({
                 store_id,
                 name,
             })),
@@ -115,22 +115,21 @@ const deleteOrder = asyncHandler(async (req, res) => {
         store = req.centerStore,
         information = Input.text(req.body.keterangan_hapus);
     const notified = await transaction(async (db) => {
-        await Stores.authorize(store, req.administrator.administrator_id, db, true);
+        await Stores.authorize(store, req.administrator.administrator_id, true);
         const items = new Items(db, store),
             row = await items.ownedOrder(order, true);
-        const dates = await Order.paymentDates(order, store, db);
-        await Order.clearDependencies(order, db);
+        const dates = await Order.paymentDates(order, store);
+        await Order.clearDependencies(order);
         await Activity.record(
             store,
             'ORDER_DELETE',
             {},
             information,
             order,
-            req.administrator.administrator_id,
-            db
+            req.administrator.administrator_id
         );
         await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime(), db);
-        await Order.archiveItems(order, store, db);
+        await Order.archiveItems(order, store);
         await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
             for (const date of new Set([...dates, dateTime().slice(0, 10)]))
@@ -155,10 +154,10 @@ const clear = asyncHandler(async (req, res) => {
     const order = Request.order(req),
         store = req.centerStore;
     await transaction(async (db) => {
-        await Stores.authorize(store, req.administrator.administrator_id, db, true);
+        await Stores.authorize(store, req.administrator.administrator_id, true);
         const items = new Items(db, store);
         await items.ownedOrder(order, true);
-        const rows = await Order.items(order, store, db);
+        const rows = await Order.items(order, store);
         for (const row of rows) {
             if (
                 !row.tier_price_data &&
@@ -175,12 +174,11 @@ const clear = asyncHandler(async (req, res) => {
                     await Order.restoreFinishing(
                         entry.finishing_id,
                         store,
-                        entry.qty * Number(row.quantity),
-                        db
+                        entry.qty * Number(row.quantity)
                     );
             } else await items.tiers.adjustStock(store, row, null);
         }
-        await Order.clearItems(order, store, db);
+        await Order.clearItems(order, store);
     });
     return success(
         res,

@@ -26,11 +26,7 @@ async function add(model, global, input, db, schema) {
             true
         ),
         key = Input.variantKey(selected);
-    if (
-        (await model.variants(global, db, false)).some(
-            (v) => Input.variantKey(v.options_json) === key
-        )
-    )
+    if ((await model.variants(global, false)).some((v) => Input.variantKey(v.options_json) === key))
         throw new BusinessError('Kombinasi varian global sudah ada.');
     return model.saveGlobalVariant(
         0,
@@ -39,13 +35,12 @@ async function add(model, global, input, db, schema) {
             options_json: Input.json(selected),
             combination_key: hash(key),
         },
-        db,
         schema
     );
 }
 async function edit(model, global, input, db, schema) {
     const id = Input.id(input.edit_variant_id),
-        variants = await model.variants(global, db, true),
+        variants = await model.variants(global, true),
         old = variants.find((v) => Number(v.id) === id),
         scope = input.variant_save_scope ?? 'global';
     if (!old || !['global', 'linked'].includes(scope))
@@ -61,14 +56,14 @@ async function edit(model, global, input, db, schema) {
         throw new BusinessError('Jenis pilihan varian tetap. Ubah nilai pilihan yang tersedia.');
     if (variants.some((v) => Number(v.id) !== id && Input.variantKey(v.options_json) === key))
         throw new BusinessError('Kombinasi varian global sudah ada.');
-    const linked = scope === 'linked' ? await model.saleVariants(global, [id], db, true) : [],
+    const linked = scope === 'linked' ? await model.saleVariants(global, [id], true) : [],
         prepared = [];
     for (const row of linked) {
         const local = Input.parseOptions(row.options_json),
             names = Object.keys(local).map(Input.fold).sort();
         if (JSON.stringify(names) !== JSON.stringify(Object.keys(normalized)))
             throw new BusinessError('Jenis pilihan varian cabang berbeda. Perubahan dibatalkan.');
-        const siblings = await model.localVariants(row.store_id, row.product_id, db, true);
+        const siblings = await model.localVariants(row.store_id, row.product_id, true);
         if (
             siblings.some(
                 (v) =>
@@ -91,21 +86,16 @@ async function edit(model, global, input, db, schema) {
             options_json: Input.json(selected),
             combination_key: hash(key),
         },
-        db,
         schema
     );
     for (const { row, options } of prepared)
-        await model.saveOptions(row.store_id, row.product_id, row.id, options, row.price, db);
+        await model.saveOptions(row.store_id, row.product_id, row.id, options, row.price);
     return {
         updated: linked.length,
         stores:
             scope === 'linked'
                 ? [...new Set(linked.map((v) => Number(v.store_id)))]
-                : [
-                      ...new Set(
-                          (await model.linked(global, db, false)).map((p) => Number(p.store_id))
-                      ),
-                  ],
+                : [...new Set((await model.linked(global, false)).map((p) => Number(p.store_id)))],
     };
 }
 function prices(input, variants) {
@@ -121,7 +111,7 @@ function prices(input, variants) {
 async function salePrices(model, global, input, db, schema) {
     const ids = Input.ids(input.sale_variant_ids),
         values = Input.map(input.variant_sale_prices),
-        variants = await model.variants(global, db, false),
+        variants = await model.variants(global, false),
         prepared = new Map();
     if (!ids.length) throw new BusinessError('Pilih varian dan isi harga jual baru.');
     for (const id of ids) {
@@ -129,7 +119,7 @@ async function salePrices(model, global, input, db, schema) {
             throw new BusinessError('Varian tidak sesuai dengan master produk.');
         prepared.set(id, Input.decimal(values[id], 2, 9999999999999.99, true));
     }
-    const linked = await model.saleVariants(global, ids, db, true);
+    const linked = await model.saleVariants(global, ids, true);
     for (const id of ids)
         if (!linked.some((v) => Number(v.global_variant_id) === id))
             throw new BusinessError('Varian belum memiliki cabang yang terhubung.');
@@ -140,7 +130,6 @@ async function salePrices(model, global, input, db, schema) {
             {
                 price: prepared.get(Number(row.global_variant_id)),
             },
-            db,
             schema
         );
     return { updated: linked.length, stores: [...new Set(linked.map((v) => Number(v.store_id)))] };

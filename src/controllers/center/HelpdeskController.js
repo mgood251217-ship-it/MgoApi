@@ -7,7 +7,7 @@ const { success } = require('../../utils/response');
 const Media = require('../../utils/centerMedia');
 
 const index = asyncHandler(async (req, res) => {
-    const tickets = await transaction((db) => Helpdesk.tickets(db), true);
+    const tickets = await transaction((db) => Helpdesk.tickets(), true);
     return success(
         res,
         tickets.map((ticket) => ({
@@ -24,7 +24,7 @@ function update(field) {
         const id = Request.id(req.params.id),
             value = Request[field](req.body);
         await transaction(async (db) => {
-            if (!(await Helpdesk.lock(id, db))) {
+            if (!(await Helpdesk.lock(id))) {
                 const error = new BusinessError('Tiket tidak ditemukan.');
                 error.status = 404;
                 throw error;

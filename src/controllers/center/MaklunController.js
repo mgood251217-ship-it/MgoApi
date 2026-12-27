@@ -14,7 +14,7 @@ const index = read(async ({ req, db, stores, store }) => {
         totalPages = Math.max(1, Math.ceil(all.length / 50)),
         page = Math.min(input.page, totalPages);
     return {
-        destinations: tab === 'keluar' ? await Stores.visible('ALL', db) : [],
+        destinations: tab === 'keluar' ? await Stores.visible('ALL') : [],
         stores,
         store,
         start: input.start,

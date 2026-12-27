@@ -9,9 +9,9 @@ const BusinessError = require('../../utils/BusinessError');
 async function copy(db, source, target, administrator) {
     const model = Model,
         stores = Stores,
-        schema = Model.schemaFor(db);
+        schema = Model.schemaFor();
     for (const id of [source, target].sort((a, b) => a - b))
-        await stores.authorize(id, administrator, db, true);
+        await stores.authorize(id, administrator, true);
     const maps = {
             categories: new Map(),
             products: new Map(),
@@ -28,12 +28,12 @@ async function copy(db, source, target, administrator) {
         return map.get(Number(value));
     };
     for (const table of ['categories', 'products', 'finishings'])
-        if ((await model.rows(table, target, db, schema)).length)
+        if ((await model.rows(table, target, schema)).length)
             throw new BusinessError(
                 'Toko tujuan sudah memiliki kategori, produk, atau finishing. Impor dibatalkan agar tidak duplikat.'
             );
     for (const table of ['categories', 'products', 'finishings']) {
-        const rows = await model.rows(table, source, db, schema);
+        const rows = await model.rows(table, source, schema);
         counts[table] = rows.length;
         for (const row of rows) {
             const data =
@@ -53,7 +53,7 @@ async function copy(db, source, target, administrator) {
             }
             for (const key of ['created_at', 'updated_at'])
                 if (await schema.has(table, key)) data[key] = dateTime();
-            const id = await model.insert(table, data, db, schema),
+            const id = await model.insert(table, data, schema),
                 old = Number(
                     row[
                         table === 'categories'
@@ -72,8 +72,7 @@ async function copy(db, source, target, administrator) {
             const rows = await finishing.getByProduct(source, old, db, schema);
             await model.productFinishings(
                 id,
-                rows.map((row) => mapped(maps.finishings, row.finishing_id, 'finishing produk')),
-                db
+                rows.map((row) => mapped(maps.finishings, row.finishing_id, 'finishing produk'))
             );
         }
     const variant = new Variant(db, schema),
@@ -86,11 +85,11 @@ async function copy(db, source, target, administrator) {
         'product_laser_conversion',
     ]) {
         if (!(await schema.has(table))) continue;
-        if ((await model.rows(table, target, db, schema)).length)
+        if ((await model.rows(table, target, schema)).length)
             throw new BusinessError(
                 'Toko tujuan masih memiliki pengaturan produk. Impor dibatalkan agar tidak duplikat.'
             );
-        const rows = await model.rows(table, source, db, schema);
+        const rows = await model.rows(table, source, schema);
         counts[table === 'product_package' ? 'product_finishing_prices' : table] = rows.length;
         for (const row of rows) {
             const data = {
@@ -118,7 +117,7 @@ async function copy(db, source, target, administrator) {
                     .map((id) => mapped(maps.finishings, id, 'finishing konversi'));
                 data.finishing_ids = [...new Set(ids)].sort((a, b) => a - b).join(',');
             }
-            const id = await model.insert(table, data, db, schema);
+            const id = await model.insert(table, data, schema);
             if (table === 'product_laser_conversion') maps.laser.set(Number(row.id), id);
             if (table !== 'product_variants') continue;
             maps.variants.set(Number(row.id), id);
@@ -136,7 +135,7 @@ async function copy(db, source, target, administrator) {
                 const master =
                     (await schema.has('production_components')) &&
                     (await schema.has('product_variant_components', 'component_id'))
-                        ? await model.component(target, component.name, db, schema)
+                        ? await model.component(target, component.name, schema)
                         : null;
                 const key = master ? 'id:' + master.id : 'name:' + component.name;
                 const item = combined.get(key) || {
@@ -149,7 +148,7 @@ async function copy(db, source, target, administrator) {
                 combined.set(key, item);
             }
             for (const item of combined.values())
-                await model.insert('product_variant_components', item, db, schema);
+                await model.insert('product_variant_components', item, schema);
         }
     }
     for (const [table, map, column, masterTable] of [
@@ -159,22 +158,22 @@ async function copy(db, source, target, administrator) {
     ]) {
         if (!(await schema.has(table, column)) || !(await schema.has(masterTable))) continue;
         for (const [old, id] of map) {
-            const row = await model.globalLink(table, old, db);
-            if (row) await model.link(table, column, id, row.global_id, db);
+            const row = await model.globalLink(table, old);
+            if (row) await model.link(table, column, id, row.global_id);
         }
     }
     if ((await schema.has('product_bundles')) && (await schema.has('product_bundle_items'))) {
-        if ((await model.rows('product_bundles', target, db, schema)).length)
+        if ((await model.rows('product_bundles', target, schema)).length)
             throw new BusinessError('Toko tujuan masih memiliki paket gabungan.');
-        for (const row of await model.rows('product_bundles', source, db, schema)) {
+        for (const row of await model.rows('product_bundles', source, schema)) {
             const data = {
                 ...row,
                 store_id: target,
                 product_id: mapped(maps.products, row.product_id, 'produk paket'),
             };
             delete data.id;
-            const id = await model.insert('product_bundles', data, db, schema);
-            const items = await model.bundleItems(row.id, db);
+            const id = await model.insert('product_bundles', data, schema);
+            const items = await model.bundleItems(row.id);
             for (const item of items) {
                 const data = {
                     ...item,
@@ -194,14 +193,14 @@ async function copy(db, source, target, administrator) {
                         item.laser_conversion_id,
                         'konversi isi paket'
                     );
-                await model.insert('product_bundle_items', data, db, schema);
+                await model.insert('product_bundle_items', data, schema);
             }
             counts.product_bundles = (counts.product_bundles || 0) + 1;
         }
     }
     if (await schema.has('production_components'))
         counts.production_components = (
-            await model.rows('production_components', target, db, schema)
+            await model.rows('production_components', target, schema)
         ).length;
     return counts;
 }

@@ -38,7 +38,7 @@ function options(names, values) {
 const index = read(async ({ req, db, model, schema, stores, store }) => {
     const core = new Core(db, schema),
         ready = (await core.isAvailable()) && (await schema.has('product_price_tiers'));
-    const all = store ? await model.products(store, db) : [],
+    const all = store ? await model.products(store) : [],
         selected = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
     const category = Input.id(
         req.query.category_id ??
@@ -50,7 +50,7 @@ const index = read(async ({ req, db, model, schema, stores, store }) => {
     const products = all.filter((p) => !category || Number(p.category_id) === category),
         product = products.find((p) => Number(p.product_id) === selected) || null;
     const variants = product && ready ? await core.getByProduct(store, selected) : [],
-        counts = store ? await model.usage(store, 'product_variant_id', db, schema) : [];
+        counts = store ? await model.usage(store, 'product_variant_id', schema) : [];
     for (const variant of variants)
         variant.order_item_count = Number(
             counts.find((c) => Number(c.id) === Number(variant.id))?.item_count || 0
@@ -82,7 +82,7 @@ const index = read(async ({ req, db, model, schema, stores, store }) => {
         store,
         category,
         selected: product ? selected : 0,
-        categories: store ? await model.categories(store, db) : [],
+        categories: store ? await model.categories(store) : [],
         products,
         product,
         variants,
@@ -133,9 +133,9 @@ async function configure(model, store, product, current, input, db) {
         for (const c of v.components)
             if (c.component_id)
                 await Components.link(model, store, product, v, c.name, c.component_id, true, db);
-    await model.temporaryKeys(store, product, db);
+    await model.temporaryKeys(store, product);
     for (const u of updates)
-        await model.saveOptions(store, product, u.variant.id, u.options, u.variant.price, db);
+        await model.saveOptions(store, product, u.variant.id, u.options, u.variant.price);
 }
 const save = write(
     ['product_variants', 'products', 'production_components', 'product_price_tiers', 'orders'],
@@ -145,7 +145,7 @@ const save = write(
             product = Input.id(input.product_id),
             id = Input.id(input.variant_id || 0, 'Varian tidak valid.', 0),
             command = Input.text(input.command || 'save');
-        await model.find('products', store, product, true, db);
+        await model.find('products', store, product, true);
         if (!(await core.isAvailable()) || !(await schema.has('product_price_tiers')))
             throw new BusinessError('Pengaturan varian dan harga bertingkat belum tersedia.');
         const current = await core.getByProduct(store, product),
@@ -153,7 +153,7 @@ const save = write(
         if (id && !old) throw new BusinessError('Varian tidak ditemukan pada produk ini.');
         if (command === 'delete') {
             if (!old) throw new BusinessError('Pilih varian.');
-            await model.deleteVariant(store, product, id, db, schema);
+            await model.deleteVariant(store, product, id, schema);
             return { id };
         }
         if (command === 'configure_options') {
@@ -239,23 +239,17 @@ const save = write(
                             recipe.component_id,
                             name
                         );
-                    } else component = await model.component(store, name, db, schema);
+                    } else component = await model.component(store, name, schema);
                 }
             } else
                 component =
                     names[i] === 'new'
-                        ? await model.component(
-                              store,
-                              Input.name(newNames[i], 150, true),
-                              db,
-                              schema
-                          )
+                        ? await model.component(store, Input.name(newNames[i], 150, true), schema)
                         : await model.find(
                               'production_components',
                               store,
                               Input.id(names[i]),
-                              true,
-                              db
+                              true
                           );
             name = component?.name ?? name;
             const quantity = Number(Input.decimal(quantities[i], 4, 1000000, true)),
@@ -286,14 +280,14 @@ const save = write(
                     db
                 );
         }
-        const saved = await model.saveOptions(store, product, id, selected, price, db);
-        await model.replaceComponents(saved, [...combined.values()], db, schema);
+        const saved = await model.saveOptions(store, product, id, selected, price);
+        await model.replaceComponents(saved, [...combined.values()], schema);
         return { id: saved };
     }
 );
 const rules = lookup(async ({ req, db, schema, model, store }) => {
     const product = Input.id(req.params.id);
-    await model.lookupProduct(store, product, db);
+    await model.lookupProduct(store, product);
     return new Core(db, schema).getByProduct(store, product);
 });
 module.exports = { index, rules, save, options, version };

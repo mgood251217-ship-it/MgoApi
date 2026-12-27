@@ -14,14 +14,14 @@ function walk(data, replace, context = {}) {
         if (key !== 'components') walk(value, replace, variant);
 }
 async function rename(model, store, id, name, db, schema) {
-    await model.find('production_components', store, id, true, db);
-    const existing = await model.componentByName(store, name, db);
+    await model.find('production_components', store, id, true);
+    const existing = await model.componentByName(store, name);
     const target = existing || { id, name };
     if (Number(target.id) === id) {
-        await model.update('production_components', id, { name }, db, schema);
+        await model.update('production_components', id, { name }, schema);
         return { ...target, name };
     }
-    await model.mergeComponent(store, id, target.id, db);
+    await model.mergeComponent(store, id, target.id);
     await model.rewriteSnapshots(
         store,
         (data, row) =>
@@ -33,10 +33,9 @@ async function rename(model, store, id, name, db, schema) {
                 row
             ),
         0,
-        db,
         schema
     );
-    await model.remove('production_components', store, id, db);
+    await model.remove('production_components', store, id);
     return target;
 }
 async function link(model, store, product, variant, name, id, onlyMissing = true, db) {
@@ -58,8 +57,7 @@ async function link(model, store, product, variant, name, id, onlyMissing = true
                 row
             ),
         product,
-        db,
-        Model.schemaFor(db)
+        Model.schemaFor()
     );
 }
 const save = write(
@@ -74,8 +72,8 @@ const save = write(
         const id = Input.id(input.component_id ?? 0, 'Komponen tidak valid.', 0),
             name = Input.name(input.name, 150, true);
         if (id) return { component: await rename(model, store, id, name, db, schema) };
-        await model.duplicate('production_components', store, { name }, 0, db, schema);
-        return { component: await model.component(store, name, db, schema) };
+        await model.duplicate('production_components', store, { name }, 0, schema);
+        return { component: await model.component(store, name, schema) };
     }
 );
 module.exports = { save, rename, link };

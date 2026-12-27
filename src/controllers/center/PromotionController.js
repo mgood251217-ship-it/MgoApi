@@ -8,9 +8,9 @@ const index = read(async ({ req, db, schema, stores, store }) => {
     const model = Model,
         ready =
             (await schema.has('product_promotions')) && (await new Tiers(db, schema).isAvailable()),
-        categories = store ? await model.catalogByCategory('categories', store, 0, db) : [],
+        categories = store ? await model.catalogByCategory('categories', store, 0) : [],
         products = store
-            ? (await model.products(store, db))
+            ? (await model.products(store))
                   .filter((p) => p.category != null)
                   .sort(
                       (a, b) =>
@@ -30,7 +30,7 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         selected = 0;
         product = null;
     }
-    const rules = store && ready ? await model.promotions(store, db, schema) : [],
+    const rules = store && ready ? await model.promotions(store, schema) : [],
         found = rules.find((r) => Number(r.product_id) === selected);
     const rule = found
         ? {
@@ -47,10 +47,10 @@ const save = write(['product_promotions'], async ({ db, schema, store, input }) 
         id = Input.id(input.product_id);
     if (!(await schema.has('product_promotions')) || !(await new Tiers(db, schema).isAvailable()))
         throw new BusinessError('Pengaturan promo dan harga bertingkat belum tersedia.');
-    if (command === 'delete') await model.deletePromotion(store, id, db);
+    if (command === 'delete') await model.deletePromotion(store, id);
     else {
-        await model.find('products', store, id, true, db);
-        const product = (await model.products(store, db)).find(
+        await model.find('products', store, id, true);
+        const product = (await model.products(store)).find(
             (p) => Number(p.product_id) === id && p.category != null
         );
         if (!product || !Promotion.eligible(product))
@@ -59,8 +59,7 @@ const save = write(['product_promotions'], async ({ db, schema, store, input }) 
             store,
             id,
             Input.quantity(input.buy_quantity),
-            Input.quantity(input.free_quantity),
-            db
+            Input.quantity(input.free_quantity)
         );
     }
     return { product_id: id };

@@ -16,13 +16,13 @@ function write(handler, all = false) {
         }
         const store = all ? 0 : Input.id(req.centerStore);
         const result = await transaction(async (db) => {
-            const stores = all ? await GlobalStock.lockStores(db) : null;
-            if (!all) await Stores.authorize(store, req.administrator.administrator_id, db, true);
+            const stores = all ? await GlobalStock.lockStores() : null;
+            if (!all) await Stores.authorize(store, req.administrator.administrator_id, true);
             return handler({
                 req,
                 db,
                 model: GlobalStock,
-                schema: GlobalStock.schemaFor(db),
+                schema: GlobalStock.schemaFor(),
                 stores,
                 store,
                 input: req.body ?? {},

@@ -1,21 +1,21 @@
-const db = require('../../config/db');
+const pool = require('../../config/db');
 const Base = require('../FinishingMigration');
 
 const FinishingMigration = {
     ...Base,
 
-    async rows(table, store, source, csv, snapshot, schema = null, connection = db) {
-        schema ??= Base.schemaFor(connection);
-        return Base.rows(table, store, source, csv, snapshot, connection, schema);
+    async rows(table, store, source, csv, snapshot, schema = null) {
+        schema ??= Base.schemaFor();
+        return Base.rows(table, store, source, csv, snapshot, pool, schema);
     },
 
-    async linkedProducts(store, id, schema = null, connection = db) {
-        schema ??= Base.schemaFor(connection);
-        return Base.linkedProducts(store, id, connection, schema);
+    async linkedProducts(store, id, schema = null) {
+        schema ??= Base.schemaFor();
+        return Base.linkedProducts(store, id, pool, schema);
     },
 
-    async updateRow(table, row, data, schema = null, connection = db) {
-        schema ??= Base.schemaFor(connection);
+    async updateRow(table, row, data, schema = null) {
+        schema ??= Base.schemaFor();
         if (
             ![
                 'product_package',
@@ -36,7 +36,7 @@ const FinishingMigration = {
             );
         if (!keys.length || fields.some((f) => !columns.has(f) || !/^\w+$/.test(f)))
             throw Error('Invalid finishing reference identity');
-        await connection.query(
+        await pool.query(
             `UPDATE ${table} SET ${fields.map((f) => f + '=?').join(',')} WHERE store_id=? AND ${keys.map((k) => '`' + k + '` <=> ?').join(' AND ')}`,
             [...Object.values(data), row.store_id, ...keys.map((k) => row[k])]
         );

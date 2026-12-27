@@ -14,13 +14,13 @@ const BusinessError = require('../../utils/BusinessError');
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query),
         data = await transaction(async (db) => {
-            const stores = await Stores.visible(req.administrator.access, db),
+            const stores = await Stores.visible(req.administrator.access),
                 store =
                     req.query.store_id != null && req.query.store_id !== ''
                         ? Input.id(req.query.store_id)
                         : null;
-            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-            const result = await FinanceCenter.listing(req.administrator.access, store, input, db);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id);
+            const result = await FinanceCenter.listing(req.administrator.access, store, input);
             const totals = { offline: 0, online: 0, saldo: 0, transfer: 0, expenditure: 0 };
             for (const row of result.finances) {
                 row.total_omset = Number(row.omset_offline) + Number(row.omset_online);
@@ -51,15 +51,15 @@ function change(kind, deleting) {
             key = expenditure ? 'expenditure_id' : 'income_id';
         const information = Input.text(req.body[deleting ? 'keterangan_hapus' : 'keterangan']);
         await transaction(async (db) => {
-            await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const before = await FinanceCenter.find(kind, id, store, db);
+            await Stores.authorize(store, req.administrator.administrator_id, true);
+            const before = await FinanceCenter.find(kind, id, store);
             if (!before) throw new BusinessError('Data tidak ditemukan');
             const data = deleting ? null : Request.update(req.body, before, expenditure);
             if (
                 expenditure &&
                 !deleting &&
                 data.expenditure_category_id > 0 &&
-                !(await FinanceCenter.category(data.expenditure_category_id, db))
+                !(await FinanceCenter.category(data.expenditure_category_id))
             )
                 throw new BusinessError('Kategori pengeluaran tidak ditemukan.');
             const changes = deleting ? null : Activity.changes(before, data),
@@ -74,11 +74,10 @@ function change(kind, deleting) {
                         : { [key]: id, changes },
                     information,
                     0,
-                    req.administrator.administrator_id,
-                    db
+                    req.administrator.administrator_id
                 );
-            if (deleting) await FinanceCenter.delete(kind, id, db);
-            else await FinanceCenter.update(kind, id, data, db);
+            if (deleting) await FinanceCenter.delete(kind, id);
+            else await FinanceCenter.update(kind, id, data);
             for (const date of new Set(
                 [String(before.date).slice(0, 10), data?.date.slice(0, 10)].filter(Boolean)
             ))

@@ -1,4 +1,4 @@
-const db = require('../../config/db');
+const pool = require('../../config/db');
 const Schema = require('../Schema');
 
 const schemas = new WeakMap();
@@ -19,12 +19,12 @@ const tables = new Set([
 ]);
 
 const Catalog = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, new Schema(pool));
+        return schemas.get(pool);
     },
 
-    async rows(table, store, connection = db, schema = Catalog.schemaFor(connection)) {
+    async rows(table, store, schema = Catalog.schemaFor()) {
         if (!tables.has(table)) throw Error('Invalid catalog table');
         const order =
             table === 'categories'
@@ -37,14 +37,14 @@ const Catalog = {
                       ? 'id'
                       : 'product_id';
         return (
-            await connection.query(
+            await pool.query(
                 `SELECT * FROM \`${table}\` WHERE store_id=? ORDER BY ${order} FOR UPDATE`,
                 [store]
             )
         )[0];
     },
 
-    async insert(table, row, connection = db, schema = Catalog.schemaFor(connection)) {
+    async insert(table, row, schema = Catalog.schemaFor()) {
         if (!tables.has(table)) throw Error('Invalid catalog table');
         const columns = await schema.columns(table);
         const identity =
@@ -57,7 +57,7 @@ const Catalog = {
                     : 'id';
         const data = Object.entries(row).filter(([key]) => columns.has(key) && key !== identity);
         if (data.some(([key]) => !/^\w+$/.test(key))) throw Error('Invalid catalog column');
-        const [result] = await connection.query(
+        const [result] = await pool.query(
             `INSERT INTO \`${table}\`(${data.map(([key]) => '`' + key + '`').join(',')}) VALUES(${data.map(() => '?').join(',')})`,
             data.map(([, value]) =>
                 value !== null &&
@@ -71,8 +71,8 @@ const Catalog = {
         return result.insertId;
     },
 
-    async component(store, name, connection = db, schema = Catalog.schemaFor(connection)) {
-        const [[old]] = await connection.query(
+    async component(store, name, schema = Catalog.schemaFor()) {
+        const [[old]] = await pool.query(
             'SELECT id,name FROM production_components WHERE store_id=? AND UPPER(TRIM(name))=UPPER(?) LIMIT 1',
             [store, name]
         );
@@ -81,7 +81,6 @@ const Catalog = {
                 id: await Catalog.insert(
                     'production_components',
                     { store_id: store, name },
-                    connection,
                     schema
                 ),
                 name,
@@ -89,14 +88,14 @@ const Catalog = {
         );
     },
 
-    async productFinishings(product, ids, connection = db) {
-        await connection.query('UPDATE products SET finishing_ids=? WHERE product_id=?', [
+    async productFinishings(product, ids) {
+        await pool.query('UPDATE products SET finishing_ids=? WHERE product_id=?', [
             JSON.stringify(ids),
             product,
         ]);
     },
 
-    async globalLink(table, id, connection = db) {
+    async globalLink(table, id) {
         const spec = {
             products: ['product_id', 'global_product_id', 'global_products'],
             finishings: ['finishing_id', 'global_finishing_id', 'global_finishings'],
@@ -105,29 +104,28 @@ const Catalog = {
         if (!spec) throw Error('Invalid global link');
         const [key, column, master] = spec;
         return (
-            await connection.query(
+            await pool.query(
                 `SELECT t.${column} AS global_id FROM ${table} t JOIN ${master} g ON g.id=t.${column} WHERE t.${key}=?`,
                 [id]
             )
         )[0][0];
     },
 
-    async bundleItems(id, connection = db) {
+    async bundleItems(id) {
         return (
-            await connection.query(
-                'SELECT * FROM product_bundle_items WHERE bundle_id=? ORDER BY id',
-                [id]
-            )
+            await pool.query('SELECT * FROM product_bundle_items WHERE bundle_id=? ORDER BY id', [
+                id,
+            ])
         )[0];
     },
 
-    async link(table, column, id, value, connection = db) {
+    async link(table, column, id, value) {
         if (
             !['products', 'finishings', 'product_variants'].includes(table) ||
             !['global_product_id', 'global_finishing_id', 'global_variant_id'].includes(column)
         )
             throw Error('Invalid global link');
-        await connection.query(
+        await pool.query(
             `UPDATE ${table} SET ${column}=? WHERE ${table === 'products' ? 'product_id' : table === 'finishings' ? 'finishing_id' : 'id'}=?`,
             [value, id]
         );

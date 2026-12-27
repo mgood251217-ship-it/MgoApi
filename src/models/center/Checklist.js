@@ -1,4 +1,4 @@
-const db = require('../../config/db');
+const pool = require('../../config/db');
 const BusinessError = require('../../utils/BusinessError');
 
 const specs = {
@@ -14,18 +14,16 @@ const Checklist = {
         return specs[type];
     },
 
-    async rows(type, connection = db) {
+    async rows(type) {
         const [table] = Checklist.spec(type);
         return (
-            await connection.query(
-                `SELECT * FROM ${table} WHERE is_active=1 ORDER BY sort_order,id`
-            )
+            await pool.query(`SELECT * FROM ${table} WHERE is_active=1 ORDER BY sort_order,id`)
         )[0];
     },
 
-    async hidden(store = null, connection = db) {
+    async hidden(store = null) {
         return (
-            await connection.query(
+            await pool.query(
                 'SELECT store_id,entity_type,entity_id FROM checklist_store_hidden' +
                     (store != null ? ' WHERE store_id=?' : ''),
                 store != null ? [store] : []
@@ -33,11 +31,11 @@ const Checklist = {
         )[0];
     },
 
-    async tree(store = null, master = false, connection = db) {
+    async tree(store = null, master = false) {
         const types = ['table', 'category', 'group', 'item'],
             data = {},
-            hidden = await Checklist.hidden(master ? null : store, connection);
-        for (const type of types) data[type] = await Checklist.rows(type, connection);
+            hidden = await Checklist.hidden(master ? null : store);
+        for (const type of types) data[type] = await Checklist.rows(type);
         function build(type, parent) {
             const index = types.indexOf(type),
                 child = types[index + 1],
@@ -67,9 +65,9 @@ const Checklist = {
         return build('table', null);
     },
 
-    async find(type, id, lock = false, connection = db) {
+    async find(type, id, lock = false) {
         const [table] = Checklist.spec(type);
-        const [[row]] = await connection.query(
+        const [[row]] = await pool.query(
             `SELECT * FROM ${table} WHERE id=? AND is_active=1${lock ? ' FOR UPDATE' : ''}`,
             [id]
         );
@@ -77,40 +75,40 @@ const Checklist = {
         return row;
     },
 
-    async save(type, id, name, parent = null, connection = db) {
+    async save(type, id, name, parent = null) {
         const [table, column, parentType] = Checklist.spec(type);
         if (id) {
-            await Checklist.find(type, id, true, connection);
-            await connection.query(`UPDATE ${table} SET name=? WHERE id=?`, [name, id]);
+            await Checklist.find(type, id, true);
+            await pool.query(`UPDATE ${table} SET name=? WHERE id=?`, [name, id]);
             return id;
         }
-        if (column) await Checklist.find(parentType, parent, true, connection);
-        else await connection.query('SELECT id FROM checklist_tables ORDER BY id FOR UPDATE');
-        const [[sort]] = await connection.query(
+        if (column) await Checklist.find(parentType, parent, true);
+        else await pool.query('SELECT id FROM checklist_tables ORDER BY id FOR UPDATE');
+        const [[sort]] = await pool.query(
             `SELECT COALESCE(MAX(sort_order),0)+1 AS next_order FROM ${table}${column ? ' WHERE ' + column + '=?' : ''}`,
             column ? [parent] : []
         );
-        const [result] = await connection.query(
+        const [result] = await pool.query(
             `INSERT INTO ${table}(name,sort_order${column ? ',' + column : ''}) VALUES(?,?${column ? ',?' : ''})`,
             column ? [name, sort.next_order, parent] : [name, sort.next_order]
         );
         return result.insertId;
     },
 
-    async remove(type, id, connection = db) {
+    async remove(type, id) {
         const [table] = Checklist.spec(type);
-        await Checklist.find(type, id, true, connection);
-        await connection.query(`UPDATE ${table} SET is_active=0 WHERE id=?`, [id]);
+        await Checklist.find(type, id, true);
+        await pool.query(`UPDATE ${table} SET is_active=0 WHERE id=?`, [id]);
     },
 
-    async visibility(type, id, stores, connection = db) {
-        await Checklist.find(type, id, true, connection);
-        await connection.query(
-            'DELETE FROM checklist_store_hidden WHERE entity_type=? AND entity_id=?',
-            [type, id]
-        );
+    async visibility(type, id, stores) {
+        await Checklist.find(type, id, true);
+        await pool.query('DELETE FROM checklist_store_hidden WHERE entity_type=? AND entity_id=?', [
+            type,
+            id,
+        ]);
         for (const store of stores)
-            await connection.query(
+            await pool.query(
                 'INSERT INTO checklist_store_hidden(store_id,entity_type,entity_id) VALUES(?,?,?)',
                 [store, type, id]
             );

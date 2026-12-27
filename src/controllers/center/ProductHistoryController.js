@@ -11,8 +11,7 @@ const index = asyncHandler(async (req, res) =>
                 ProductHistory.listing(
                     Input.id(req.query.store_id || 0, 'Toko tidak valid.', 0),
                     Input.text(req.query.search),
-                    Input.id(req.query.page || 1),
-                    db
+                    Input.id(req.query.page || 1)
                 ),
             true
         )

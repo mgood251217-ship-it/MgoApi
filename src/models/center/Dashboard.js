@@ -1,12 +1,12 @@
-const db = require('../../config/db');
+const pool = require('../../config/db');
 
 const Dashboard = {
-    async summary(access, connection = db) {
+    async summary(access) {
         const filter =
             access === 'ALL'
                 ? ''
                 : ' WHERE store_id IN (SELECT store_id FROM stores WHERE administrator=?)';
-        const [[row]] = await connection.query(
+        const [[row]] = await pool.query(
             `SELECT (SELECT COUNT(*) FROM stores${filter}) AS totalCabang,
                 (SELECT COUNT(*) FROM users${filter}${filter ? ' AND' : ' WHERE'} is_deleted=0) AS totalUsers,
                 (SELECT COUNT(*) FROM orders${filter}) AS totalOrders,
@@ -16,13 +16,13 @@ const Dashboard = {
         return row;
     },
 
-    async locations(access, connection = db) {
+    async locations(access) {
         const filter =
             access === 'ALL'
                 ? ''
                 : ' WHERE store_id IN (SELECT store_id FROM stores WHERE administrator=?)';
         return (
-            await connection.query(
+            await pool.query(
                 'SELECT store_id,name,latitude,longitude FROM locations' + filter,
                 filter ? [access || null] : []
             )

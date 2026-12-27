@@ -12,10 +12,8 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         variantReady =
             (await schema.has('product_variant_price_tiers')) &&
             (await new Variants(db, schema).isAvailable());
-    const products = store
-            ? (await model.products(store, db)).filter((p) => p.category != null)
-            : [],
-        categories = store ? await model.catalogByCategory('categories', store, 0, db) : [];
+    const products = store ? (await model.products(store)).filter((p) => p.category != null) : [],
+        categories = store ? await model.catalogByCategory('categories', store, 0) : [];
     let selected = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0),
         product = products.find((p) => Number(p.product_id) === selected) || null;
     let category = Input.id(
@@ -51,8 +49,8 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         groups = {};
     if (store && ready)
         for (const row of [
-            ...(await model.rulesListing(store, false, db, schema)),
-            ...(variantReady ? await model.rulesListing(store, true, db, schema) : []),
+            ...(await model.rulesListing(store, false, schema)),
+            ...(variantReady ? await model.rulesListing(store, true, schema) : []),
         ]) {
             if (row.options_json)
                 row.variant_label = Object.values(JSON.parse(row.options_json)).join(' / ');
@@ -106,15 +104,15 @@ const save = write(['product_price_tiers'], async ({ db, schema, store, input })
                 !(await new Variants(db, schema).isAvailable())))
     )
         throw new BusinessError('Pengaturan harga bertingkat belum tersedia.');
-    const current = await model.find('products', store, product, false, db);
+    const current = await model.find('products', store, product, false);
     let rows = [];
     if (command === 'save') {
         if (!current) throw new BusinessError('Produk tidak ditemukan pada toko ini.');
-        const catalog = (await model.products(store, db)).find(
+        const catalog = (await model.products(store)).find(
             (p) => Number(p.product_id) === product && p.category != null
         );
         if (variant) {
-            const v = await model.find('product_variants', store, variant, true, db);
+            const v = await model.find('product_variants', store, variant, true);
             if (Number(v.product_id) !== product)
                 throw new BusinessError('Varian tidak sesuai dengan produk.');
         }
@@ -123,7 +121,7 @@ const save = write(['product_price_tiers'], async ({ db, schema, store, input })
             throw new BusinessError('Pilih produk dengan perhitungan jumlah PCS atau luas M/CM.');
         rows = Input.tiers(input, measure);
     }
-    await model.replaceTiers(store, product, variant, rows, db, schema);
+    await model.replaceTiers(store, product, variant, rows, schema);
     return { product_id: product, product_variant_id: variant, count: rows.length };
 });
 module.exports = { index, save };

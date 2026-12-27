@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const db = require('../config/db');
 const Auth = require('../models/center/Auth');
 const { error } = require('../utils/response');
 const asyncHandler = require('./asyncHandler');
@@ -22,7 +21,7 @@ const protect = asyncHandler(async (req, res, next) => {
         !/^[a-f0-9]{64}$/.test(claims.sid || '')
     )
         return error(res, 'Sesi Center tidak valid.', 401);
-    const person = await Auth.current(claims.sid, claims.administrator_id, db);
+    const person = await Auth.current(claims.sid, claims.administrator_id);
     if (!person) return error(res, 'Sesi Center sudah berubah. Silakan login kembali.', 401);
     req.administrator = person;
     req.centerSid = claims.sid;

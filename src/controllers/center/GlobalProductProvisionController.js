@@ -5,7 +5,7 @@ const { tracksStock } = require('../../utils/productStock');
 const Variant = require('./GlobalVariantController');
 const BusinessError = require('../../utils/BusinessError');
 async function prepare(model, global, input, db) {
-    const available = await model.variants(global, db, false),
+    const available = await model.variants(global, false),
         ids = Input.ids(input.provide_variant_ids ?? []),
         prices = Input.map(input.provide_variant_prices),
         recipes = Input.map(input.provide_recipes),
@@ -57,7 +57,7 @@ async function provide(model, global, stores, input, administrator, db, schema) 
         throw new BusinessError('Pengaturan kelola stok belum tersedia.');
     const variants = await prepare(model, Number(global.id), input, db),
         masters = await Components.isAvailable(db, schema),
-        restricted = variants.size ? await model.restricted(db, schema) : new Set(),
+        restricted = variants.size ? await model.restricted(schema) : new Set(),
         cache = new Set(),
         issues = [],
         counts = { created: 0, connected: 0, added: 0, linked: 0, skipped: 0 };
@@ -67,7 +67,7 @@ async function provide(model, global, stores, input, administrator, db, schema) 
     };
     for (const store of stores) {
         const sid = Number(store.store_id),
-            locals = await model.locals(sid, db, true);
+            locals = await model.locals(sid, true);
         let matches = locals.filter((p) => Number(p.global_product_id) === Number(global.id));
         if (!matches.length)
             matches = locals.filter(
@@ -86,7 +86,7 @@ async function provide(model, global, stores, input, administrator, db, schema) 
             continue;
         }
         let product = Number(matches[0]?.product_id || 0),
-            current = product ? await model.localVariants(sid, product, db, true) : [];
+            current = product ? await model.localVariants(sid, product, true) : [];
         if (product && variants.size && restricted.has(product)) {
             skip(store, 'produk memakai paket atau konversi laser');
             continue;
@@ -105,16 +105,16 @@ async function provide(model, global, stores, input, administrator, db, schema) 
             continue;
         }
         if (!product) {
-            const categoryMatches = (
-                await model.catalogByCategory('categories', sid, 0, db)
-            ).filter((c) => Input.fold(c.name) === Input.fold(global.category));
+            const categoryMatches = (await model.catalogByCategory('categories', sid, 0)).filter(
+                (c) => Input.fold(c.name) === Input.fold(global.category)
+            );
             if (categoryMatches.length > 1) {
                 skip(store, 'kategori ganda');
                 continue;
             }
             const category =
                 categoryMatches[0]?.category_id ||
-                (await Service.category(model, sid, Input.fold(global.category), db, schema));
+                (await Service.category(model, sid, Input.fold(global.category), schema));
             product = await model.insert(
                 'products',
                 {
@@ -127,20 +127,19 @@ async function provide(model, global, stores, input, administrator, db, schema) 
                     global_product_id: global.id,
                     track_stock: Number(tracksStock(global)),
                 },
-                db,
                 schema
             );
             if (await schema.has('product_creation_logs'))
-                await model.history(product, administrator, db, schema);
+                await model.history(product, administrator, schema);
             counts.created++;
             cache.add(sid);
         } else {
             if (!Number(matches[0].global_product_id)) {
-                await model.linkLocal(sid, product, global.id, db);
+                await model.linkLocal(sid, product, global.id);
                 counts.connected++;
                 current = current.map((v) => ({ ...v, global_variant_id: null }));
             }
-            await model.update('products', product, { price }, db, schema);
+            await model.update('products', product, { price }, schema);
             cache.add(sid);
         }
         for (const [id, variant] of variants) {
@@ -152,7 +151,7 @@ async function provide(model, global, stores, input, administrator, db, schema) 
                 continue;
             }
             if (existing.length) {
-                await model.linkVariant(sid, product, existing[0].id, id, db);
+                await model.linkVariant(sid, product, existing[0].id, id);
                 counts.linked++;
                 existing[0].global_variant_id = id;
             } else {
@@ -175,18 +174,18 @@ async function provide(model, global, stores, input, administrator, db, schema) 
                             return [name, value];
                         })
                     );
-                const next = await model.saveOptions(sid, product, 0, options, variant.price, db);
-                await model.linkVariant(sid, product, next, id, db);
+                const next = await model.saveOptions(sid, product, 0, options, variant.price);
+                await model.linkVariant(sid, product, next, id);
                 const recipe = [];
                 for (const [name, quantity] of variant.components) {
-                    const master = masters ? await model.component(sid, name, db, schema) : null;
+                    const master = masters ? await model.component(sid, name, schema) : null;
                     recipe.push({
                         name: master?.name || name,
                         quantity,
                         ...(master ? { component_id: master.id } : {}),
                     });
                 }
-                await model.replaceComponents(next, recipe, db, schema);
+                await model.replaceComponents(next, recipe, schema);
                 current.push({
                     id: next,
                     options_json: Input.json(options),

@@ -5,7 +5,7 @@ const { success } = require('../../utils/response');
 
 const index = asyncHandler(async (req, res) => {
     const data = await transaction(async (db) => {
-        const summary = await Dashboard.summary(req.administrator.access, db);
+        const summary = await Dashboard.summary(req.administrator.access);
         return {
             totalCabang: summary.totalCabang,
             totalUsers: summary.totalUsers,
@@ -15,7 +15,7 @@ const index = asyncHandler(async (req, res) => {
                 new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(
                     summary.totalTransaksi
                 ),
-            locations: (await Dashboard.locations(req.administrator.access, db)).map((row) => ({
+            locations: (await Dashboard.locations(req.administrator.access)).map((row) => ({
                 ...row,
                 latitude: Number(row.latitude),
                 longitude: Number(row.longitude),

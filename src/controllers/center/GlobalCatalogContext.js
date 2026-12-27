@@ -13,11 +13,11 @@ function endpoint(kind, mutating, handler) {
         }
         const result = await transaction(async (db) => {
             const model = Model.create(kind),
-                schema = Model.schemaFor(db);
-            if (mutating && !(await model.ready(db, schema)))
+                schema = Model.schemaFor();
+            if (mutating && !(await model.ready(schema)))
                 throw new BusinessError('Skema master global belum tersedia.');
             // Urutan kunci sama dengan mutasi cabang: toko dahulu, baru data katalog.
-            const stores = mutating ? await model.stores(db, true) : null;
+            const stores = mutating ? await model.stores(true) : null;
             return handler({ req, db, model, schema, stores, input: req.body ?? {} });
         }, !mutating);
         if (!mutating) return success(res, result);

@@ -16,7 +16,7 @@ const BusinessError = require('../../utils/BusinessError');
 const fold = (value) => String(value).trim().toUpperCase();
 async function category(model, target, name, db, schema) {
     if (!name) throw new BusinessError('Kategori sumber tidak valid.');
-    const old = await model.matching('categories', target, { name }, db);
+    const old = await model.matching('categories', target, { name });
     return (
         old?.category_id ||
         (await model.insert(
@@ -27,17 +27,16 @@ async function category(model, target, name, db, schema) {
                 created_at: dateTime(),
                 updated_at: dateTime(),
             },
-            db,
             schema
         ))
     );
 }
 async function finishing(model, source, target, id, map, strict = true, db, schema) {
     if (map.has(id)) return map.get(id);
-    const row = (await model.finishings(source, db)).find((f) => Number(f.finishing_id) === id);
+    const row = (await model.finishings(source)).find((f) => Number(f.finishing_id) === id);
     if (!row) throw new BusinessError('Finishing sumber tidak tersedia.');
     const cat = await category(model, target, row.category, db, schema),
-        old = await model.matching('finishings', target, { category_id: cat, name: row.name }, db);
+        old = await model.matching('finishings', target, { category_id: cat, name: row.name });
     if (old && strict && productUnitType(old) !== productUnitType(row))
         throw new BusinessError('Satuan finishing berbeda di cabang tujuan.');
     const next =
@@ -53,11 +52,10 @@ async function finishing(model, source, target, id, map, strict = true, db, sche
                 stock: 0,
                 track_stock: Number(tracksStock(row)),
             },
-            db,
             schema
         ));
     if (!old || productUnitType(old) === productUnitType(row))
-        await model.copyGlobal('finishings', id, next, db, schema);
+        await model.copyGlobal('finishings', id, next, schema);
     map.set(id, Number(next));
     return Number(next);
 }
@@ -89,14 +87,14 @@ async function variants(model, core, source, target, product, next, map, configu
                 JSON.stringify(Object.values(v.options).map(fold)) ===
                 JSON.stringify(Object.values(options).map(fold))
         );
-        const id = old?.id || (await model.saveOptions(target, next, 0, options, row.price, db));
+        const id = old?.id || (await model.saveOptions(target, next, 0, options, row.price));
         map.set(Number(row.id), Number(id));
-        await model.copyGlobal('product_variants', row.id, id, db, schema);
+        await model.copyGlobal('product_variants', row.id, id, schema);
         if (old) continue;
         const combined = new Map();
         for (const c of row.components) {
             const master = masters
-                    ? await model.component(target, Input.name(c.name, 150, true), db, schema)
+                    ? await model.component(target, Input.name(c.name, 150, true), schema)
                     : null,
                 key = master ? 'id:' + master.id : 'name:' + c.name,
                 previous = combined.get(key),
@@ -113,14 +111,13 @@ async function variants(model, core, source, target, product, next, map, configu
                 ...(master ? { component_id: master.id } : {}),
             });
         }
-        await model.replaceComponents(id, [...combined.values()], db, schema);
+        await model.replaceComponents(id, [...combined.values()], schema);
         if (await schema.has('product_variant_price_tiers'))
             for (const tier of await model.rowsByProduct(
                 'product_variant_price_tiers',
                 source,
                 product,
-                row.id,
-                db
+                row.id
             ))
                 await model.insert(
                     'product_variant_price_tiers',
@@ -130,7 +127,6 @@ async function variants(model, core, source, target, product, next, map, configu
                         product_id: next,
                         product_variant_id: id,
                     },
-                    db,
                     schema
                 );
         current.push({ id, options });
@@ -146,7 +142,7 @@ function copy(onlyFinishings) {
             throw new BusinessError('Pilih sumber dan cabang tujuan yang berbeda.');
         const counts = await transaction(async (db) => {
             const model = Model,
-                schema = Model.schemaFor(db),
+                schema = Model.schemaFor(),
                 stores = Stores,
                 core = new Variants(db, schema),
                 bundles = new Bundles(db, schema),
@@ -154,33 +150,32 @@ function copy(onlyFinishings) {
                 packages = new Packages(db, schema),
                 allowed = Finishings;
             for (const store of [source, ...targets].sort((a, b) => a - b))
-                await stores.authorize(store, req.administrator.administrator_id, db, true);
+                await stores.authorize(store, req.administrator.administrator_id, true);
             const result = { products: 0, finishings: 0, skipped: 0, bundles: 0 };
             if (onlyFinishings) {
-                for (const id of ids) await model.find('finishings', source, id, true, db);
+                for (const id of ids) await model.find('finishings', source, id, true);
                 for (const target of targets)
                     for (const id of ids) {
-                        const before = (await model.finishings(target, db)).length;
+                        const before = (await model.finishings(target)).length;
                         await finishing(model, source, target, id, new Map(), false, db, schema);
-                        if ((await model.finishings(target, db)).length > before)
-                            result.finishings++;
+                        if ((await model.finishings(target)).length > before) result.finishings++;
                         else result.skipped++;
                     }
                 return result;
             }
-            const all = await model.products(source, db),
+            const all = await model.products(source),
                 dependencies = new Set(ids),
                 definitions = new Map(),
                 rules = await laser.getByStore(source);
             for (const id of ids) {
                 if (!all.some((p) => Number(p.product_id) === id))
                     throw new BusinessError('Produk sumber tidak tersedia.');
-                const bundle = await bundles.model.find(source, id, db, schema);
+                const bundle = await bundles.model.find(source, id, schema);
                 if (bundle) {
                     const context = {
                         products: new Map(all.map((p) => [Number(p.product_id), p])),
                         parents: new Set(
-                            (await bundles.model.getByStore(source, db, schema)).map((b) =>
+                            (await bundles.model.getByStore(source, schema)).map((b) =>
                                 Number(b.product_id)
                             )
                         ),
@@ -220,15 +215,10 @@ function copy(onlyFinishings) {
                     );
                 for (const row of products) {
                     const cat = await category(model, target, row.category, db, schema),
-                        old = await model.matching(
-                            'products',
-                            target,
-                            {
-                                category_id: cat,
-                                name: row.name,
-                            },
-                            db
-                        );
+                        old = await model.matching('products', target, {
+                            category_id: cat,
+                            name: row.name,
+                        });
                     if (old && productUnitType(old) !== productUnitType(row))
                         throw new BusinessError(
                             'Satuan produk ' + row.name + ' berbeda di cabang tujuan.'
@@ -246,7 +236,6 @@ function copy(onlyFinishings) {
                                     stock: 0,
                                     track_stock: Number(tracksStock(row)),
                                 },
-                                db,
                                 schema
                             ))
                     );
@@ -261,11 +250,11 @@ function copy(onlyFinishings) {
                         Number(row.product_id),
                         id,
                         variantMap,
-                        configured.has(id) || !!(await bundles.model.find(target, id, db, schema)),
+                        configured.has(id) || !!(await bundles.model.find(target, id, schema)),
                         db,
                         schema
                     );
-                    await model.copyGlobal('products', row.product_id, id, db, schema);
+                    await model.copyGlobal('products', row.product_id, id, schema);
                     if (!old && (await schema.has('products', 'finishing_ids'))) {
                         const mapped = [];
                         for (const f of await allowed.getByProduct(
@@ -286,7 +275,7 @@ function copy(onlyFinishings) {
                                     schema
                                 )
                             );
-                        await model.productFinishings(id, mapped, db);
+                        await model.productFinishings(id, mapped);
                     }
                 }
                 for (const rule of laserRules) {
@@ -296,7 +285,7 @@ function copy(onlyFinishings) {
                             (r) => Number(r.product_id) === product
                         ) ||
                         (await core.getByProduct(target, product)).length ||
-                        (await bundles.model.find(target, product, db, schema))
+                        (await bundles.model.find(target, product, schema))
                     )
                         throw new BusinessError(
                             'Produk tujuan memakai varian atau paket; konversi laser tidak dapat ditambahkan.'
@@ -354,19 +343,18 @@ function copy(onlyFinishings) {
                                 print_quantity: rule.print_quantity,
                                 price: rule.price,
                             },
-                            db,
                             schema
                         ));
                     laserMap.set(Number(rule.id), Number(id));
                 }
                 for (const [oldId, bundle] of definitions) {
                     const product = productMap.get(oldId);
-                    if (await bundles.model.find(target, product, db, schema)) continue;
+                    if (await bundles.model.find(target, product, schema)) continue;
                     if (configured.has(product))
                         throw new BusinessError(
                             'Produk induk tujuan memakai paket atau konversi laser.'
                         );
-                    const destination = await model.products(target, db),
+                    const destination = await model.products(target),
                         parent = destination.find((p) => Number(p.product_id) === product);
                     if (
                         !parent ||
@@ -393,7 +381,7 @@ function copy(onlyFinishings) {
                         {
                             products: new Map(destination.map((p) => [Number(p.product_id), p])),
                             parents: new Set(
-                                (await bundles.model.getByStore(target, db, schema)).map((b) =>
+                                (await bundles.model.getByStore(target, schema)).map((b) =>
                                     Number(b.product_id)
                                 )
                             ),
@@ -411,7 +399,6 @@ function copy(onlyFinishings) {
                             product_id: product,
                             price: bundle.price,
                         },
-                        db,
                         schema
                     );
                     for (const item of bundle.items) {
@@ -438,7 +425,6 @@ function copy(onlyFinishings) {
                                 quantity: item.quantity,
                                 size: item.size,
                             },
-                            db,
                             schema
                         );
                     }

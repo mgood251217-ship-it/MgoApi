@@ -16,16 +16,10 @@ function present(row) {
     };
 }
 const index = asyncHandler(async (req, res) =>
-    success(
-        res,
-        (await transaction((db) => new Model(db).all(), true)).map(present)
-    )
+    success(res, (await transaction((db) => Model.all(), true)).map(present))
 );
 const find = asyncHandler(async (req, res) =>
-    success(
-        res,
-        present(await transaction((db) => new Model(db).find(Input.id(req.params.id)), true))
-    )
+    success(res, present(await transaction((db) => Model.find(Input.id(req.params.id)), true)))
 );
 function save(editing) {
     return asyncHandler(async (req, res) => {
@@ -44,7 +38,7 @@ function save(editing) {
             }
             if (image) thumbnail = await Media.image(image, 'image/tutorials');
             const saved = await transaction(async (db) => {
-                const model = new Model(db);
+                const model = Model;
                 old = id ? await model.find(id, true) : null;
                 return model.save(id, {
                     ...data,
@@ -69,7 +63,7 @@ function save(editing) {
 }
 const remove = asyncHandler(async (req, res) => {
     const old = await transaction(async (db) => {
-        const model = new Model(db),
+        const model = Model,
             id = Input.id(req.params.id),
             row = await model.find(id, true);
         await model.delete(id);

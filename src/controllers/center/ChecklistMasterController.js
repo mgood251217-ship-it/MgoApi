@@ -10,8 +10,8 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(
             async (db) => ({
-                tables: await Checklist.tree(null, true, db),
-                stores: (await Stores.visible('ALL', db)).map((s) => ({
+                tables: await Checklist.tree(null, true),
+                stores: (await Stores.visible('ALL')).map((s) => ({
                     id: Number(s.store_id),
                     name: s.name,
                 })),
@@ -28,7 +28,7 @@ const save = asyncHandler(async (req, res) => {
         const [, column] = Checklist.spec(type),
             parent = column && !id ? Input.id(req.body[column]) : null;
         return {
-            id: await Checklist.save(type, id, name, parent, db),
+            id: await Checklist.save(type, id, name, parent),
             name,
             ...(parent ? { [column]: parent } : {}),
         };
@@ -37,7 +37,7 @@ const save = asyncHandler(async (req, res) => {
 });
 const remove = asyncHandler(async (req, res) => {
     await transaction((db) =>
-        Checklist.remove(Input.text(req.params.type), Input.id(req.params.id), db)
+        Checklist.remove(Input.text(req.params.type), Input.id(req.params.id))
     );
     return success(res);
 });
@@ -52,10 +52,10 @@ const visibility = asyncHandler(async (req, res) => {
               : Input.text(value).split(','),
         ids = Input.ids(raw);
     await transaction(async (db) => {
-        const stores = await Stores.visible('ALL', db);
+        const stores = await Stores.visible('ALL');
         if (ids.some((id) => !stores.some((s) => Number(s.store_id) === id)))
             throw new BusinessError('Toko tidak tersedia.');
-        await Checklist.visibility(type, id, ids, db);
+        await Checklist.visibility(type, id, ids);
     });
     return success(res);
 });

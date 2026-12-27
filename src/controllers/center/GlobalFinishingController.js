@@ -5,11 +5,11 @@ const BusinessError = require('../../utils/BusinessError');
 const key = (row) =>
     [Input.fold(row.name), Input.unit(row.unit_type), Input.fold(row.category)].join('|');
 const index = endpoint('finishings', false, async ({ req, db, model, schema }) => {
-    const ready = await model.ready(db, schema),
+    const ready = await model.ready(schema),
         tab = req.query.tab ?? 'prices';
     if (!['prices', 'links'].includes(tab)) throw new BusinessError('Halaman tidak valid.');
-    const globals = ready ? await model.all(db, false) : [],
-        stores = ready ? await model.stores(db, false) : [],
+    const globals = ready ? await model.all(false) : [],
+        stores = ready ? await model.stores(false) : [],
         byId = new Map(globals.map((g) => [Number(g.id), g]));
     let globalId = Input.id(req.query.global_id ?? 0, 'Finishing tidak valid.', 0),
         store = Input.id(
@@ -23,7 +23,7 @@ const index = endpoint('finishings', false, async ({ req, db, model, schema }) =
         throw new BusinessError('Master Finishing tidak ditemukan.');
     if (ready && store && !stores.some((s) => Number(s.store_id) === store))
         throw new BusinessError('Toko tidak ditemukan.');
-    const locals = ready && store ? await model.locals(store, db, false) : [];
+    const locals = ready && store ? await model.locals(store, false) : [];
     for (const row of locals) {
         row.global_name = byId.get(Number(row.global_finishing_id))?.name ?? null;
         row.global_status =
@@ -54,7 +54,7 @@ const index = endpoint('finishings', false, async ({ req, db, model, schema }) =
     }
     const options = globals.filter((g) => g.category === category),
         linked = selected
-            ? (await model.linked(globalId, db, false)).map((r) => ({
+            ? (await model.linked(globalId, false)).map((r) => ({
                   finishing_id: r.finishing_id,
                   store_id: r.store_id,
               }))
@@ -80,12 +80,7 @@ const index = endpoint('finishings', false, async ({ req, db, model, schema }) =
         catalogSummary:
             tab === 'prices'
                 ? Object.fromEntries(
-                      (
-                          await model.summary(
-                              options.map((o) => o.id),
-                              db
-                          )
-                      ).map((r) => [r.id, r])
+                      (await model.summary(options.map((o) => o.id))).map((r) => [r.id, r])
                   )
                 : {},
     };
@@ -98,7 +93,7 @@ async function match(model, store, globals, db) {
         const k = key(global);
         groups.set(k, [...(groups.get(k) || []), global]);
     }
-    for (const local of await model.locals(store, db, true)) {
+    for (const local of await model.locals(store, true)) {
         if (Number(local.global_finishing_id)) {
             counts[byId.has(Number(local.global_finishing_id)) ? 'kept' : 'missing']++;
             continue;
@@ -108,14 +103,14 @@ async function match(model, store, globals, db) {
             counts[matches.length ? 'ambiguous' : 'missing']++;
             continue;
         }
-        await model.linkLocal(store, local.finishing_id, matches[0].id, db);
+        await model.linkLocal(store, local.finishing_id, matches[0].id);
         counts.added++;
     }
     return counts;
 }
 const save = endpoint('finishings', true, async ({ db, model, schema, stores, input }) => {
     let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
-    const globals = await model.all(db, true),
+    const globals = await model.all(true),
         old = globals.find((g) => Number(g.id) === id),
         command = Input.text(input.command);
     if (id && !old) throw new BusinessError('Master Finishing tidak ditemukan.');
@@ -130,13 +125,12 @@ const save = endpoint('finishings', true, async ({ db, model, schema, stores, in
                 maklun_price: Input.price(input.maklun_price ?? old.maklun_price),
                 failed_price: Input.price(input.failed_price ?? old.failed_price),
             },
-            db,
             schema
         );
         cache = await Service.linkedStores(model, id, db);
     } else if (command === 'save') {
         const { scope, fields, ...data } = Input.master(input, old, true);
-        id = await model.saveMaster(id, data, db, schema);
+        id = await model.saveMaster(id, data, schema);
         if (scope === 'linked') {
             result.updated = await Service.propagate(model, id, fields, data, input, db, schema);
             modules.push('products', 'orders');
@@ -157,10 +151,10 @@ const save = endpoint('finishings', true, async ({ db, model, schema, stores, in
             result.counts = counts;
         } else {
             const finishing = Input.id(input.finishing_id),
-                local = await model.find('finishings', store, finishing, true, db);
+                local = await model.find('finishings', store, finishing, true);
             if (old && Input.unit(local.unit_type) !== Input.unit(old.unit_type))
                 throw new BusinessError('Satuan finishing lokal dan global berbeda.');
-            await model.linkLocal(store, finishing, id || null, db);
+            await model.linkLocal(store, finishing, id || null);
             cache = [store];
         }
     } else throw new BusinessError('Aksi tidak valid.');

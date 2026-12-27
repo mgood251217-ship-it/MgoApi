@@ -24,12 +24,12 @@ async function recalculate(model, order, store, total) {
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query);
     const data = await transaction(async (db) => {
-        const stores = await new Stores(db).visible(req.administrator.access);
+        const stores = await Stores.visible(req.administrator.access, db);
         const store =
             req.query.store_id != null && req.query.store_id !== ''
                 ? Input.id(req.query.store_id)
                 : (stores[0]?.store_id ?? null);
-        if (store) await new Stores(db).authorize(store, req.administrator.administrator_id);
+        if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
         const result = store
             ? await new Model(db).listing(store, input)
             : { payments: [], total: 0 };
@@ -52,7 +52,7 @@ const create = asyncHandler(async (req, res) => {
     const store = req.centerStore,
         order = Input.id(req.body.order_id),
         result = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = new Model(db),
                 row = await model.order(order, store);
             if (!row) throw new BusinessError('Order tidak ditemukan');
@@ -96,7 +96,7 @@ function change(deleting) {
             input = deleting ? null : Request.update(req.body);
         const information = deleting ? Input.text(req.body.keterangan_hapus) : input.information;
         const result = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = new Model(db),
                 before = await model.find(id, store);
             if (!before) throw new BusinessError('Pembayaran tidak ditemukan.');

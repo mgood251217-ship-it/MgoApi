@@ -212,7 +212,7 @@ const refresh = asyncHandler(async (req, res) => {
         error.status = 403;
         throw error;
     }
-    const stores = await new Stores(dbPool).visible(req.administrator.access);
+    const stores = await Stores.visible(req.administrator.access, dbPool);
     const ids = all
         ? stores.map((s) => Number(s.store_id))
         : [req.centerStore ?? Input.id(req.body.store_id)];

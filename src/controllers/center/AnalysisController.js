@@ -36,7 +36,7 @@ const receivables = asyncHandler(async (req, res) =>
         res,
         await transaction(async (db) => {
             const store = Input.id(req.query.store_id || 0, 'Toko tidak valid.', 0);
-            if (store) await new Stores(db).authorize(store, req.administrator.administrator_id);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
             const data = await new Model(db).receivables(req.administrator.access, store);
             return { data, total: data.reduce((n, r) => n + Number(r.hutang), 0) };
         }, true)

@@ -18,8 +18,7 @@ function write(handler, all = false) {
         const result = await transaction(async (db) => {
             const model = new Model(db),
                 stores = all ? await model.lockStores() : null;
-            if (!all)
-                await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            if (!all) await Stores.authorize(store, req.administrator.administrator_id, db, true);
             return handler({
                 req,
                 db,

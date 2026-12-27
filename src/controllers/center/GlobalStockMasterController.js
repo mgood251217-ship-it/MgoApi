@@ -15,7 +15,7 @@ const index = read(async ({ req, db }) => {
         categories = ready ? await model.masterCategories() : [],
         items = ready ? await model.masters() : [],
         linkedStores = ready ? await model.linkedStores() : [],
-        stores = ready ? await new Stores(db).visible('ALL') : [];
+        stores = ready ? await Stores.visible('ALL', db) : [];
     for (const item of items)
         item.linked_stores = linkedStores
             .filter((row) => Number(row.master_id) === Number(item.id))

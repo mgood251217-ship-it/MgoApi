@@ -14,12 +14,12 @@ const BusinessError = require('../../utils/BusinessError');
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query),
         data = await transaction(async (db) => {
-            const stores = await new Stores(db).visible(req.administrator.access),
+            const stores = await Stores.visible(req.administrator.access, db),
                 store =
                     req.query.store_id != null && req.query.store_id !== ''
                         ? Input.id(req.query.store_id)
                         : null;
-            if (store) await new Stores(db).authorize(store, req.administrator.administrator_id);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
             const result = await new Model(db).listing(req.administrator.access, store, input);
             const totals = { offline: 0, online: 0, saldo: 0, transfer: 0, expenditure: 0 };
             for (const row of result.finances) {
@@ -51,7 +51,7 @@ function change(kind, deleting) {
             key = expenditure ? 'expenditure_id' : 'income_id';
         const information = Input.text(req.body[deleting ? 'keterangan_hapus' : 'keterangan']);
         await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = new Model(db),
                 before = await model.find(kind, id, store);
             if (!before) throw new BusinessError('Data tidak ditemukan');

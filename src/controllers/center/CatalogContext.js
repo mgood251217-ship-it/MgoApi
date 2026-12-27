@@ -10,12 +10,11 @@ function read(handler) {
         success(
             res,
             await transaction(async (db) => {
-                const stores = await new Stores(db).visible(req.administrator.access);
+                const stores = await Stores.visible(req.administrator.access, db);
                 const store = req.query.store_id
                     ? Input.id(req.query.store_id)
                     : Number(stores[0]?.store_id || 0);
-                if (store)
-                    await new Stores(db).authorize(store, req.administrator.administrator_id);
+                if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
                 const model = Model,
                     schema = Model.schemaFor(db);
                 return handler({ req, db, model, schema, stores, store });
@@ -30,7 +29,7 @@ function lookup(handler) {
             res,
             await transaction(async (db) => {
                 const store = Input.id(req.centerStore);
-                await new Stores(db).authorize(store, req.administrator.administrator_id);
+                await Stores.authorize(store, req.administrator.administrator_id, db);
                 const model = Model,
                     schema = Model.schemaFor(db);
                 return handler({ req, db, model, schema, store });
@@ -42,7 +41,7 @@ function write(modules, handler) {
     return asyncHandler(async (req, res) => {
         const store = req.centerStore;
         const data = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = Model,
                 schema = Model.schemaFor(db);
             return (await handler({ req, db, model, schema, store, input: req.body })) || {};

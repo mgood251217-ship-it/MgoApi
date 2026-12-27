@@ -22,8 +22,8 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(
             async (db) => ({
-                stores: await new Model(db).visible(req.administrator.access, true),
-                all_users: await new Model(db).users(req.administrator.access),
+                stores: await Model.visible(req.administrator.access, db, true),
+                all_users: await Model.users(req.administrator.access, db),
             }),
             true
         )
@@ -37,16 +37,16 @@ function save(creating) {
             committed = false;
         try {
             const result = await transaction(async (db) => {
-                const model = new Model(db),
-                    users = new User(db),
+                const model = Model,
+                    users = User,
                     admin = req.administrator.administrator_id;
-                const previous = id ? await model.authorize(id, admin, true) : null;
+                const previous = id ? await model.authorize(id, admin, db, true) : null;
                 let owner;
                 if (data.owner_id) {
-                    owner = await users.find(data.owner_id, true);
+                    owner = await users.find(data.owner_id, db, true);
                     if (!owner || Number(owner.is_deleted))
                         throw new BusinessError('Manager toko tidak tersedia.');
-                    await model.authorize(owner.store_id, admin, true);
+                    await model.authorize(owner.store_id, admin, db, true);
                 }
                 if (creating) {
                     data.logo = 'logo.png';
@@ -65,8 +65,8 @@ function save(creating) {
                         data.logo = logo;
                     }
                 }
-                const store = await model.save(data, id);
-                if (data.owner_id) await model.owner(data.owner_id, store);
+                const store = id ? await model.save(data, db, id) : await model.save(data, db);
+                if (data.owner_id) await model.owner(data.owner_id, store, db);
                 const labels = {
                     name: 'nama',
                     address: 'alamat',
@@ -136,9 +136,10 @@ function desktop(type) {
         const store = Input.id(req.params.storeId),
             url = await transaction(async (db) => {
                 const admin = req.administrator.administrator_id,
-                    row = await new Model(db).authorize(store, admin, true),
-                    user = await new User(db).find(
+                    row = await Model.authorize(store, admin, db, true),
+                    user = await User.find(
                         type === 'user' ? Input.id(req.params.id) : row.owner_id,
+                        db,
                         true
                     );
                 if (!user || Number(user.store_id) !== store || Number(user.is_deleted))
@@ -165,8 +166,9 @@ const options = asyncHandler(async (req, res) =>
         await transaction(
             async (db) =>
                 (
-                    await new Model(db).visible(
-                        req.query.all === '1' ? 'ALL' : req.administrator.access
+                    await Model.visible(
+                        req.query.all === '1' ? 'ALL' : req.administrator.access,
+                        db
                     )
                 ).map(({ store_id, name }) => ({ store_id, name })),
             true
@@ -184,7 +186,7 @@ const context = asyncHandler(async (req, res) => {
             if (!req.query[key]) continue;
             const [[row]] = await db.query(sql, [Input.id(req.query[key])]);
             if (!row) throw new (require('../../utils/BusinessError'))('Data tidak ditemukan.');
-            await new Model(db).authorize(row.store_id, req.administrator.administrator_id);
+            await Model.authorize(row.store_id, req.administrator.administrator_id, db);
             return { store_id: row.store_id };
         }
         throw new (require('../../utils/BusinessError'))('Pilih toko terlebih dahulu.');

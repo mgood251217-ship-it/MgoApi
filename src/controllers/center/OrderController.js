@@ -20,12 +20,12 @@ const { success } = require('../../utils/response');
 const index = asyncHandler(async (req, res) => {
     const input = Input.interval(req.query),
         data = await transaction(async (db) => {
-            const stores = await new Stores(db).visible(req.administrator.access),
+            const stores = await Stores.visible(req.administrator.access, db),
                 store =
                     req.query.store_id != null && req.query.store_id !== ''
                         ? Input.id(req.query.store_id)
                         : (stores[0]?.store_id ?? null);
-            if (store) await new Stores(db).authorize(store, req.administrator.administrator_id);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
             const result = store
                 ? await new Model(db).listing(store, input)
                 : { orders: [], total: 0 };
@@ -78,7 +78,7 @@ const overview = asyncHandler(async (req, res) => {
                 payments.reduce((sum, row) => sum + moneyCents(row.nominal), 0n)
             ),
             categories: await new Products(db).categories(req.centerStore),
-            maklunStores: (await new Stores(db).visible('ALL')).map(({ store_id, name }) => ({
+            maklunStores: (await Stores.visible('ALL', db)).map(({ store_id, name }) => ({
                 store_id,
                 name,
             })),
@@ -117,7 +117,7 @@ const deleteOrder = asyncHandler(async (req, res) => {
         store = req.centerStore,
         information = Input.text(req.body.keterangan_hapus);
     const notified = await transaction(async (db) => {
-        await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+        await Stores.authorize(store, req.administrator.administrator_id, db, true);
         const items = new Items(db, store),
             row = await items.ownedOrder(order, true),
             model = new Model(db);
@@ -131,12 +131,7 @@ const deleteOrder = asyncHandler(async (req, res) => {
             order,
             req.administrator.administrator_id
         );
-        await items.orders.archiveOrder(
-            row,
-            req.administrator.administrator_id,
-            dateTime(),
-            db
-        );
+        await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime(), db);
         await model.archiveItems(order, store);
         await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
@@ -162,7 +157,7 @@ const clear = asyncHandler(async (req, res) => {
     const order = Request.order(req),
         store = req.centerStore;
     await transaction(async (db) => {
-        await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+        await Stores.authorize(store, req.administrator.administrator_id, db, true);
         const items = new Items(db, store);
         await items.ownedOrder(order, true);
         const model = new Model(db);

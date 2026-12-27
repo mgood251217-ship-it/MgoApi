@@ -11,7 +11,7 @@ const index = asyncHandler(async (req, res) =>
         await transaction(
             async (db) => ({
                 tables: await new Model(db).tree(null, true),
-                stores: (await new Stores(db).visible('ALL')).map((s) => ({
+                stores: (await Stores.visible('ALL', db)).map((s) => ({
                     id: Number(s.store_id),
                     name: s.name,
                 })),
@@ -53,7 +53,7 @@ const visibility = asyncHandler(async (req, res) => {
               : Input.text(value).split(','),
         ids = Input.ids(raw);
     await transaction(async (db) => {
-        const stores = await new Stores(db).visible('ALL');
+        const stores = await Stores.visible('ALL', db);
         if (ids.some((id) => !stores.some((s) => Number(s.store_id) === id)))
             throw new BusinessError('Toko tidak tersedia.');
         await new Model(db).visibility(type, id, ids);

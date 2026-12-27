@@ -147,14 +147,14 @@ function copy(onlyFinishings) {
         const counts = await transaction(async (db) => {
             const model = Model,
                 schema = Model.schemaFor(db),
-                stores = new Stores(db),
+                stores = Stores,
                 core = new Variants(db, schema),
                 bundles = new Bundles(db, schema),
                 laser = new Laser(db, schema),
                 packages = new Packages(db, schema),
                 allowed = Finishings;
             for (const store of [source, ...targets].sort((a, b) => a - b))
-                await stores.authorize(store, req.administrator.administrator_id, true);
+                await stores.authorize(store, req.administrator.administrator_id, db, true);
             const result = { products: 0, finishings: 0, skipped: 0, bundles: 0 };
             if (onlyFinishings) {
                 for (const id of ids) await model.find('finishings', source, id, true, db);

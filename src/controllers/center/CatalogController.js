@@ -8,10 +8,10 @@ const BusinessError = require('../../utils/BusinessError');
 
 async function copy(db, source, target, administrator) {
     const model = Model,
-        stores = new Stores(db),
+        stores = Stores,
         schema = Model.schemaFor(db);
     for (const id of [source, target].sort((a, b) => a - b))
-        await stores.authorize(id, administrator, true);
+        await stores.authorize(id, administrator, db, true);
     const maps = {
             categories: new Map(),
             products: new Map(),

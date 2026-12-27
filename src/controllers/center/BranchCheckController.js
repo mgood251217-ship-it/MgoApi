@@ -87,7 +87,7 @@ const save = asyncHandler(async (req, res) => {
         entries = Input.entries(req.body),
         note = Input.text(req.body.summary_note);
     const id = await transaction(async (db) => {
-        await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+        await Stores.authorize(store, req.administrator.administrator_id, db, true);
         validate(await new Checklist(db).tree(store), entries);
         return new Model(db).save(store, date, req.administrator.administrator_id, note, entries);
     });
@@ -103,7 +103,7 @@ const uploadPhoto = asyncHandler(async (req, res) => {
         committed = false;
     try {
         const data = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = new Model(db),
                 row = await model.owned(store, check, true);
             if (kind === 'item' || kind === 'group')
@@ -134,7 +134,7 @@ const deletePhoto = asyncHandler(async (req, res) => {
     const store = Input.id(req.centerStore),
         id = Input.id(req.params.id),
         row = await transaction(async (db) => {
-            await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+            await Stores.authorize(store, req.administrator.administrator_id, db, true);
             const model = new Model(db),
                 row = await model.photo(store, id);
             await model.deletePhoto(id);

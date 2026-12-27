@@ -23,9 +23,9 @@ const index = asyncHandler(async (req, res) =>
     success(
         res,
         await transaction(async (db) => {
-            const model = new Model(db),
+            const model = Model,
                 groupedUsers = Object.create(null);
-            for (const row of await model.listing(req.administrator.access)) {
+            for (const row of await model.listing(req.administrator.access, db)) {
                 row.production_sections = effectiveProductionSections(
                     row.production_sections,
                     row.role
@@ -36,7 +36,7 @@ const index = asyncHandler(async (req, res) =>
                     encodeURIComponent(row.picture || 'default.png');
                 (groupedUsers[row.store_name || 'Tanpa Toko'] ||= []).push(row);
             }
-            const deletedUsers = await model.listing(req.administrator.access, true);
+            const deletedUsers = await model.listing(req.administrator.access, db, true);
             for (const row of deletedUsers) {
                 row.production_sections = effectiveProductionSections(
                     row.production_sections,
@@ -50,8 +50,8 @@ const index = asyncHandler(async (req, res) =>
             return {
                 groupedUsers: Object.keys(groupedUsers).length ? groupedUsers : [],
                 deletedUsers,
-                stores: await new Stores(db).visible(req.administrator.access),
-                productionSectionsAvailable: await model.productionAvailable(),
+                stores: await Stores.visible(req.administrator.access, db),
+                productionSectionsAvailable: await model.productionAvailable(db),
             };
         }, true)
     )
@@ -64,20 +64,24 @@ function save(creating) {
             committed = false;
         try {
             const result = await transaction(async (db) => {
-                const model = new Model(db),
-                    stores = new Stores(db),
+                const model = Model,
+                    stores = Stores,
                     admin = req.administrator.administrator_id;
-                await stores.authorize(data.store_id, admin, true);
-                const previous = id ? await model.find(id, true) : null;
+                await stores.authorize(data.store_id, admin, db, true);
+                const previous = id ? await model.find(id, db, true) : null;
                 if (id && !previous) throw new BusinessError('User tidak ditemukan.');
-                if (previous) await stores.authorize(previous.store_id, admin, true);
-                if (await model.duplicate(data.username, id || 0))
+                if (previous) await stores.authorize(previous.store_id, admin, db, true);
+                if (
+                    id
+                        ? await model.duplicate(data.username, db, id)
+                        : await model.duplicate(data.username, db)
+                )
                     throw new BusinessError('Username sudah digunakan oleh user lain.');
                 data.production_sections = requestedProductionSections(
                     req.body,
                     data.role,
                     previous?.production_sections ?? [],
-                    await model.productionAvailable()
+                    await model.productionAvailable(db)
                 );
                 if (creating || (req.body.password && req.body.password !== '0'))
                     data.password = await hashPassword(req.body.password);
@@ -88,7 +92,7 @@ function save(creating) {
                     );
                     data.picture = picture;
                 } else if (creating) data.picture = '';
-                const user = await model.save(data, id);
+                const user = id ? await model.save(data, db, id) : await model.save(data, db);
                 const notified =
                     creating &&
                     (await new Notification(db, new Schema(db)).centerChanged(
@@ -121,15 +125,11 @@ function deleted(value) {
     return asyncHandler(async (req, res) => {
         const id = Input.id(req.params.id),
             store = await transaction(async (db) => {
-                const model = new Model(db),
-                    row = await model.find(id, true);
+                const model = Model,
+                    row = await model.find(id, db, true);
                 if (!row) throw new BusinessError('User tidak ditemukan.');
-                await new Stores(db).authorize(
-                    row.store_id,
-                    req.administrator.administrator_id,
-                    true
-                );
-                await model.deleted(id, value);
+                await Stores.authorize(row.store_id, req.administrator.administrator_id, db, true);
+                await model.deleted(id, value, db);
                 return row.store_id;
             });
         return success(
@@ -143,15 +143,15 @@ const move = asyncHandler(async (req, res) => {
     const id = Input.id(req.params.id),
         target = Input.id(req.body.store_id),
         result = await transaction(async (db) => {
-            const model = new Model(db),
-                row = await model.find(id, true),
-                stores = new Stores(db),
+            const model = Model,
+                row = await model.find(id, db, true),
+                stores = Stores,
                 admin = req.administrator.administrator_id;
             if (!row) throw new BusinessError('User tidak ditemukan.');
             for (const store of [...new Set([row.store_id, target])].sort((a, b) => a - b))
-                await stores.authorize(store, admin, true);
+                await stores.authorize(store, admin, db, true);
             if (Number(row.store_id) === target) return { stores: [], notified: false };
-            await model.move(id, target);
+            await model.move(id, target, db);
             const notification = new Notification(db, new Schema(db)),
                 data = { user_id: id, from_store_id: row.store_id, to_store_id: target };
             const notified = await notification.centerChanged('USER_MOVE', target, admin, data);
@@ -175,11 +175,11 @@ const migrate = asyncHandler(async (req, res) => {
         store = Input.id(req.body.store_id);
     if (source === target) throw new BusinessError('User tujuan harus berbeda dari user asal.');
     const count = await transaction(async (db) => {
-        const model = new Model(db);
-        await new Stores(db).authorize(store, req.administrator.administrator_id, true);
+        const model = Model;
+        await Stores.authorize(store, req.administrator.administrator_id, db, true);
         const rows = new Map();
         for (const id of [source, target].sort((a, b) => a - b))
-            rows.set(id, await model.find(id, true));
+            rows.set(id, await model.find(id, db, true));
         if (
             !rows.get(source) ||
             !rows.get(target) ||
@@ -190,7 +190,7 @@ const migrate = asyncHandler(async (req, res) => {
             throw new BusinessError(
                 'User asal dan user tujuan harus berada di toko yang sama. User tujuan harus aktif.'
             );
-        const count = await model.migrate(source, target, store);
+        const count = await model.migrate(source, target, store, db);
         if (!count)
             throw new BusinessError(
                 'Tidak ada order user asal pada toko ini yang perlu dimigrasikan.'

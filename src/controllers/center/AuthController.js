@@ -1,7 +1,8 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
-const model = require('../../models/center/Auth');
+const db = require('../../config/db');
+const Auth = require('../../models/center/Auth');
 const Request = require('../../requests/center/AuthRequest');
 const limiter = require('../../utils/loginRateLimiter');
 const { comparePassword } = require('../../utils/password');
@@ -16,7 +17,7 @@ const login = asyncHandler(async (req, res) => {
         return error(res, 'Terlalu banyak percobaan login. Coba lagi nanti.', 429);
     }
     await Request.validate(req);
-    const person = await model.credentials(username);
+    const person = await Auth.credentials(username, db);
     if (!person || !(await comparePassword(password, person.password)))
         return error(res, 'Login tidak berhasil. Periksa data dan coba lagi.', 401);
     const sid = crypto.randomBytes(32).toString('hex');
@@ -25,13 +26,13 @@ const login = asyncHandler(async (req, res) => {
         audience: 'mgo-center',
         expiresIn: '8h',
     });
-    await model.createSession(sid, person, jwt.decode(token).exp);
+    await Auth.createSession(sid, person, jwt.decode(token).exp, db);
     delete person.password;
     return success(res, { administrator: person, token }, 'Login Berhasil');
 });
 const session = (req, res) => success(res, { administrator: req.administrator }, 'Session aktif.');
 const logout = asyncHandler(async (req, res) => {
-    await model.deleteSession(req.centerSid);
+    await Auth.deleteSession(req.centerSid, db);
     return success(res, [], 'Berhasil logout');
 });
 module.exports = { login, session, logout };

@@ -1,6 +1,6 @@
 const { read, write, Input } = require('./StockContext');
 const GlobalStock = require('../../models/center/GlobalStock');
-const Access = require('../../models/center/AdministratorAccess');
+const AdministratorAccess = require('../../models/center/AdministratorAccess');
 const { requiredFor } = require('../../utils/centerPermissions');
 const Report = require('../GlobalStockReportController');
 const N = require('../../utils/globalStockNumbers');
@@ -25,7 +25,7 @@ const index = read(async ({ req, db, stores, store }) => {
         names = new Map(categories.map((c) => [Number(c.id), c.name]));
     if (category && !names.has(category))
         throw new BusinessError('Kategori tidak tersedia di toko ini.');
-    const rules = await new Access(db).permissions(req.administrator.administrator_id),
+    const rules = await AdministratorAccess.permissions(req.administrator.administrator_id, db),
         permissions = Object.fromEntries(
             actions.map((a) => [
                 a,

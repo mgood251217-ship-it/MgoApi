@@ -112,7 +112,7 @@ function save(creating) {
 }
 const copy = asyncHandler(async (req, res) => {
     const data = Request.copy(req.body),
-        person = await Auth.credentials(req.administrator.username.toLowerCase());
+        person = await Auth.credentials(req.administrator.username.toLowerCase(), dbPool);
     if (!person || !(await comparePassword(data.password, person.password)))
         throw new BusinessError('Sandi salah. Data tidak diimpor.');
     const counts = await transaction((db) =>

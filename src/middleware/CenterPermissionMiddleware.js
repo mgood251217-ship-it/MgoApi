@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const Model = require('../models/center/AdministratorAccess');
+const AdministratorAccess = require('../models/center/AdministratorAccess');
 const { requiredFor } = require('../utils/centerPermissions');
 const asyncHandler = require('./asyncHandler');
 const { error } = require('../utils/response');
@@ -7,7 +7,10 @@ const { error } = require('../utils/response');
 function permit(action) {
     return asyncHandler(async (req, res, next) => {
         if (req.administrator.access === 'ALL') return next();
-        const rules = await new Model(pool).permissions(req.administrator.administrator_id);
+        const rules = await AdministratorAccess.permissions(
+            req.administrator.administrator_id,
+            pool
+        );
         if (
             requiredFor(action, req.body).some(
                 (key) => Object.hasOwn(rules, key) && rules[key] !== 1

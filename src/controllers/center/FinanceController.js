@@ -1,4 +1,4 @@
-const Model = require('../../models/center/Finance');
+const FinanceCenter = require('../../models/center/Finance');
 const Stores = require('../../models/center/Store');
 const Activity = require('../../models/center/Activity');
 const Finance = require('../../models/Finance');
@@ -20,7 +20,7 @@ const index = asyncHandler(async (req, res) => {
                         ? Input.id(req.query.store_id)
                         : null;
             if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-            const result = await new Model(db).listing(req.administrator.access, store, input);
+            const result = await FinanceCenter.listing(req.administrator.access, store, input, db);
             const totals = { offline: 0, online: 0, saldo: 0, transfer: 0, expenditure: 0 };
             for (const row of result.finances) {
                 row.total_omset = Number(row.omset_offline) + Number(row.omset_online);
@@ -52,15 +52,14 @@ function change(kind, deleting) {
         const information = Input.text(req.body[deleting ? 'keterangan_hapus' : 'keterangan']);
         await transaction(async (db) => {
             await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const model = new Model(db),
-                before = await model.find(kind, id, store);
+            const before = await FinanceCenter.find(kind, id, store, db);
             if (!before) throw new BusinessError('Data tidak ditemukan');
             const data = deleting ? null : Request.update(req.body, before, expenditure);
             if (
                 expenditure &&
                 !deleting &&
                 data.expenditure_category_id > 0 &&
-                !(await model.category(data.expenditure_category_id))
+                !(await FinanceCenter.category(data.expenditure_category_id, db))
             )
                 throw new BusinessError('Kategori pengeluaran tidak ditemukan.');
             const changes = deleting ? null : Activity.changes(before, data),
@@ -78,8 +77,8 @@ function change(kind, deleting) {
                     req.administrator.administrator_id,
                     db
                 );
-            if (deleting) await model.delete(kind, id);
-            else await model.update(kind, id, data);
+            if (deleting) await FinanceCenter.delete(kind, id, db);
+            else await FinanceCenter.update(kind, id, data, db);
             for (const date of new Set(
                 [String(before.date).slice(0, 10), data?.date.slice(0, 10)].filter(Boolean)
             ))

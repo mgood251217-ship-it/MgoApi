@@ -1,5 +1,5 @@
 const { write, Input } = require('./CatalogContext');
-const Model = require('../../models/center/FinishingMigration');
+const FinishingMigration = require('../../models/center/FinishingMigration');
 const Finishing = require('../../models/ProductFinishing');
 const { finishingIds } = require('../ProductLaserConversionController');
 const { snapshotReferences } = require('../FinishingMigrationController');
@@ -59,7 +59,7 @@ function action(deleting) {
         async ({ db, schema, model, store, input, req }) => {
             const source = Input.id(deleting ? req.params.id : input.source_finishing_id),
                 target = deleting ? 0 : Input.id(input.target_finishing_id),
-                migration = new Model(db, schema),
+                migration = FinishingMigration,
                 counts = {};
             const old = await model.find('finishings', store, source, true, db);
             if (!deleting) {
@@ -68,7 +68,15 @@ function action(deleting) {
                     throw new BusinessError('Pilih finishing berbeda dengan satuan yang sama.');
             }
             for (const [table, csv, snapshot] of refs)
-                for (const row of await migration.rows(table, store, source, csv, snapshot)) {
+                for (const row of await migration.rows(
+                    table,
+                    store,
+                    source,
+                    csv,
+                    snapshot,
+                    schema,
+                    db
+                )) {
                     const data =
                         snapshot && row[snapshot]
                             ? typeof row[snapshot] === 'string'
@@ -102,11 +110,11 @@ function action(deleting) {
                             changes[snapshot] = JSON.stringify(data);
                     }
                     if (Object.keys(changes).length) {
-                        await migration.updateRow(table, row, changes);
+                        await migration.updateRow(table, row, changes, schema, db);
                         counts[table] = (counts[table] || 0) + 1;
                     }
                 }
-            for (const product of await migration.linkedProducts(store, source)) {
+            for (const product of await migration.linkedProducts(store, source, schema, db)) {
                 const ids = Finishing.ids(product.finishing_ids).flatMap((id) =>
                     id === source ? (deleting ? [] : [target]) : [id]
                 );

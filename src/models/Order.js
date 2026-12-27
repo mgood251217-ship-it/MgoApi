@@ -12,8 +12,8 @@ const Order = {
         return schemas.get(pool);
     },
 
-    async createOrder(data) {
-        const [result] = await pool.query(
+    async createOrder(data, db = pool) {
+        const [result] = await db.query(
             'INSERT INTO orders (store_id, nomorator, customer_name, nomor, total, deadline, user_id, system, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 data.store_id,
@@ -30,8 +30,8 @@ const Order = {
         return result.insertId;
     },
 
-    async updateOrder(data) {
-        await pool.query(
+    async updateOrder(data, db = pool) {
+        await db.query(
             'UPDATE orders SET customer_name=?,nomor=?,deadline=?,user_id=?,date=?,system=? WHERE order_id=? AND store_id=?',
             [
                 data.customer_name,
@@ -109,7 +109,7 @@ const Order = {
         return rows[0] || null;
     },
 
-    async getOneValue(id, column) {
+    async getOneValue(id, column, db = pool) {
         const allowedColumns = [
             'store_id',
             'nomorator',
@@ -124,14 +124,14 @@ const Order = {
         if (!allowedColumns.includes(column)) {
             return '';
         }
-        const [rows] = await pool.query(`SELECT \`${column}\` FROM orders WHERE order_id = ?`, [
+        const [rows] = await db.query(`SELECT \`${column}\` FROM orders WHERE order_id = ?`, [
             id,
         ]);
         return rows[0] ? rows[0][column] : '';
     },
 
-    async getNoteOrder(data) {
-        const [rows] = await pool.query(
+    async getNoteOrder(data, db = pool) {
+        const [rows] = await db.query(
             'SELECT * FROM note_orders WHERE order_id = ? AND note_for = ? ORDER BY note_order_id DESC LIMIT 1',
             [data.order_id, data.note_for]
         );
@@ -147,24 +147,24 @@ const Order = {
         return rows;
     },
 
-    async getLatestCustomerNote(orderId) {
-        const [rows] = await pool.query(
+    async getLatestCustomerNote(orderId, db = pool) {
+        const [rows] = await db.query(
             "SELECT * FROM note_orders WHERE order_id = ? AND note_for = 'CTM' ORDER BY note_order_id DESC LIMIT 1",
             [orderId]
         );
         return rows[0] || {};
     },
 
-    async updateNote(noteOrderId, note) {
-        await pool.query('UPDATE note_orders SET note = ? WHERE note_order_id = ?', [
+    async updateNote(noteOrderId, note, db = pool) {
+        await db.query('UPDATE note_orders SET note = ? WHERE note_order_id = ?', [
             note,
             noteOrderId,
         ]);
         return true;
     },
 
-    async updateNoteAndSession(noteOrderId, session, note) {
-        await pool.query('UPDATE note_orders SET note = ?, session = ? WHERE note_order_id = ?', [
+    async updateNoteAndSession(noteOrderId, session, note, db = pool) {
+        await db.query('UPDATE note_orders SET note = ?, session = ? WHERE note_order_id = ?', [
             note,
             session,
             noteOrderId,
@@ -172,8 +172,8 @@ const Order = {
         return true;
     },
 
-    async createNote(orderId, note, noteFor) {
-        await pool.query('INSERT INTO note_orders (order_id, note, note_for) VALUES (?, ?, ?)', [
+    async createNote(orderId, note, noteFor, db = pool) {
+        await db.query('INSERT INTO note_orders (order_id, note, note_for) VALUES (?, ?, ?)', [
             orderId,
             note,
             noteFor,
@@ -181,8 +181,8 @@ const Order = {
         return true;
     },
 
-    async getOrderItem(id, store, lock = false) {
-        const [[row]] = await pool.query(
+    async getOrderItem(id, store, lock = false, db = pool) {
+        const [[row]] = await db.query(
             'SELECT * FROM order_items WHERE order_item_id=? AND store_id=?' +
                 (lock ? ' FOR UPDATE' : ''),
             [id, store]
@@ -190,15 +190,15 @@ const Order = {
         return row || null;
     },
 
-    async deleteOrderItem(orderItemId, storeId) {
-        await pool.query('DELETE FROM order_items WHERE order_item_id = ? AND store_id = ?', [
+    async deleteOrderItem(orderItemId, storeId, db = pool) {
+        await db.query('DELETE FROM order_items WHERE order_item_id = ? AND store_id = ?', [
             orderItemId,
             storeId,
         ]);
         return true;
     },
 
-    async updateMaklun(d, schema = Order.schemaFor()) {
+    async updateMaklun(d, db = pool, schema = Order.schemaFor()) {
         const reset = await schema.has('order_items', 'maklun_process');
         const values = [
             ...(reset ? [d.store_id_maklun] : []),
@@ -209,14 +209,14 @@ const Order = {
             d.store_id_maklun,
             d.store_id_maklun,
         ];
-        const [result] = await pool.query(
+        const [result] = await db.query(
             `UPDATE order_items SET ${reset ? "maklun_process=CASE WHEN maklun=? THEN maklun_process ELSE 'BELUM' END," : ''}maklun=? WHERE order_item_id=? AND order_id=? AND store_id=? AND EXISTS(SELECT 1 FROM orders o WHERE o.order_id=order_items.order_id AND o.store_id=order_items.store_id) AND (?=0 OR EXISTS(SELECT 1 FROM stores s WHERE s.store_id=?))`,
             values
         );
         return result.affectedRows > 0;
     },
 
-    async getOrderItemsWithDetails(orderId, schema = Order.schemaFor()) {
+    async getOrderItemsWithDetails(orderId, schema = Order.schemaFor(), db = pool) {
         const hasVariants = await ProductVariant.isAvailable(schema);
         const hasMaterial = await schema.has('order_items', 'laser_product_id');
         const fields = hasVariants
@@ -225,7 +225,7 @@ const Order = {
         const joins = hasVariants
             ? 'LEFT JOIN product_variants v ON v.id=oi.product_variant_id AND v.product_id=oi.product_id AND v.store_id=oi.store_id'
             : '';
-        const [rows] = await pool.query(
+        const [rows] = await db.query(
             `SELECT oi.*,${hasMaterial ? 'laser.name' : 'NULL'} AS laser_material_name${fields},COALESCE(p.name,oi.judul) AS product_name,p.category_id,UPPER(COALESCE(c.name,'')) AS category,p.unit_type,p.price,
     COALESCE(d.diskon,0) AS diskon,COALESCE(s.name,'') AS maklun_store,
     COALESCE((SELECT GROUP_CONCAT(f.name SEPARATOR ' ') FROM finishings f WHERE FIND_IN_SET(f.finishing_id,REPLACE(oi.finishing,' ',''))>0),'-') AS finishing_names
@@ -247,7 +247,8 @@ const Order = {
         unit = 0,
         matchPrice = false,
         material = null,
-        schema = Order.schemaFor()
+        schema = Order.schemaFor(),
+        db = pool
     ) {
         let sql =
                 'SELECT order_item_id,quantity,unit,amount FROM order_items WHERE order_id=? AND judul=? AND finishing=? AND size=?',
@@ -268,11 +269,11 @@ const Order = {
             sql += ' AND laser_product_id <=> ?';
             values.push(material);
         }
-        const [[row]] = await pool.query(sql, values);
+        const [[row]] = await db.query(sql, values);
         return row || null;
     },
 
-    async createOrderItem(data, schema = Order.schemaFor()) {
+    async createOrderItem(data, schema = Order.schemaFor(), db = pool) {
         const fields = [
             'store_id',
             'order_id',
@@ -302,50 +303,50 @@ const Order = {
             fields.push('product_finishing_price_id');
             values.push(data.product_finishing_price_id);
         }
-        const [result] = await pool.query(
+        const [result] = await db.query(
             `INSERT INTO order_items (${fields.join(',')}) VALUES (${fields.map(() => '?').join(',')})`,
             values
         );
         return result.insertId;
     },
 
-    async updateOrderItem(data) {
-        await pool.query(
+    async updateOrderItem(data, db = pool) {
+        await db.query(
             'UPDATE order_items SET quantity = ?, unit = ?, amount = ? WHERE order_item_id = ?',
             [data.quantity, data.unit, data.amount, data.id]
         );
         return true;
     },
 
-    async updateOrderTotal(id, value) {
-        await pool.query('UPDATE orders SET total = ? WHERE order_id = ?', [value, id]);
+    async updateOrderTotal(id, value, db = pool) {
+        await db.query('UPDATE orders SET total = ? WHERE order_id = ?', [value, id]);
         return true;
     },
 
-    async checkDiscount(orderId, productId) {
-        const [rows] = await pool.query(
+    async checkDiscount(orderId, productId, db = pool) {
+        const [rows] = await db.query(
             'SELECT 1 FROM diskon_order_items WHERE order_id = ? AND product_id = ?',
             [orderId, productId]
         );
         return rows.length > 0;
     },
 
-    async updateDiscount(orderId, productId, value) {
-        await pool.query(
+    async updateDiscount(orderId, productId, value, db = pool) {
+        await db.query(
             'UPDATE diskon_order_items SET diskon = ? WHERE order_id = ? AND product_id = ?',
             [value, orderId, productId]
         );
     },
 
-    async createDiscount(orderId, productId, value) {
-        await pool.query(
+    async createDiscount(orderId, productId, value, db = pool) {
+        await db.query(
             'INSERT INTO diskon_order_items (order_id, product_id, diskon) VALUES (?, ?, ?)',
             [orderId, productId, value]
         );
     },
 
-    async getDiscount(orderId, productId) {
-        const [rows] = await pool.query(
+    async getDiscount(orderId, productId, db = pool) {
+        const [rows] = await db.query(
             'SELECT diskon FROM diskon_order_items WHERE order_id = ? AND product_id = ?',
             [orderId, productId]
         );

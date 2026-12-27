@@ -21,9 +21,9 @@ const ProductPriceTier = {
         return rows.map(({ product_id, ...row }) => row);
     },
 
-    async getItems(store, order, product = 0, schema = ProductPriceTier.schemaFor()) {
+    async getItems(store, order, product = 0, schema = ProductPriceTier.schemaFor(), db = pool) {
         if (!(await ProductPriceTier.isAvailable(schema))) return [];
-        const [rows] = await pool.query(
+        const [rows] = await db.query(
             'SELECT * FROM order_items WHERE store_id=? AND order_id=? AND (?=0 OR product_id=?) AND tier_price_data IS NOT NULL ORDER BY order_item_id',
             [store, order, product, product]
         );
@@ -46,7 +46,15 @@ const ProductPriceTier = {
         return row || null;
     },
 
-    async saveItem(store, order, id, item, update, schema = ProductPriceTier.schemaFor()) {
+    async saveItem(
+        store,
+        order,
+        id,
+        item,
+        update,
+        schema = ProductPriceTier.schemaFor(),
+        db = pool
+    ) {
         const fields = [
             'product_id',
             'judul',
@@ -80,12 +88,12 @@ const ProductPriceTier = {
             values.push(item.laser_product_id ?? null);
         }
         if (update)
-            await pool.query(
+            await db.query(
                 `UPDATE order_items SET ${fields.map((field) => field + '=?').join(',')} WHERE order_item_id=? AND store_id=?`,
                 [...values, id, store]
             );
         else
-            await pool.query(
+            await db.query(
                 `INSERT INTO order_items (${fields.join(',')},store_id,order_id) VALUES (${fields.map(() => '?').join(',')},?,?)`,
                 [...values, store, order]
             );

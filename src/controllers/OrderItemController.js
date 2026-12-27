@@ -166,14 +166,14 @@ class OrderItemController {
             discount =
                 discount > 0
                     ? discount
-                    : Number(await this.orders.getDiscount(order, productId));
+                    : Number(await this.orders.getDiscount(order, productId, this.db));
         else {
             if (discount > 0) {
-                if (await this.orders.checkDiscount(order, productId))
-                    await this.orders.updateDiscount(order, productId, discount);
-                else await this.orders.createDiscount(order, productId, discount);
+                if (await this.orders.checkDiscount(order, productId, this.db))
+                    await this.orders.updateDiscount(order, productId, discount, this.db);
+                else await this.orders.createDiscount(order, productId, discount, this.db);
             }
-            discount = Number(await this.orders.getDiscount(order, productId));
+            discount = Number(await this.orders.getDiscount(order, productId, this.db));
         }
         if (Tier.isWeightMaterial(product)) {
             weight = Tier.weightInput(product, weight, size);
@@ -279,7 +279,8 @@ class OrderItemController {
             ? await this.orders.getOrderItem(
                   integer(input.order_item_id),
                   this.store,
-                  false
+                  false,
+                  this.db
               )
             : null;
         let previous =
@@ -370,7 +371,8 @@ class OrderItemController {
             ? await this.orders.getOrderItem(
                   integer(input.order_item_id),
                   this.store,
-                  false
+                  false,
+                  this.db
               )
             : null;
         const saved =
@@ -510,7 +512,8 @@ class OrderItemController {
         return (
             !!(await this.bundles.model.find(this.store, product, this.schema)) ||
             (await this.tiers.rules(this.store, product)).length > 0 ||
-            (await this.tiers.model.getItems(this.store, order, product, this.schema)).length > 0 ||
+            (await this.tiers.model.getItems(this.store, order, product, this.schema, this.db))
+                .length > 0 ||
             (await Promotion.rulesForProducts(this.store, [product], this.schema)).length > 0 ||
             !!Number(input.product_variant_id) ||
             (await this.variants.getByProduct(this.store, product)).length > 0
@@ -520,7 +523,7 @@ class OrderItemController {
     async total(order) {
         let total = 0;
         const groups = {};
-        for (const row of await this.orders.getOrderItemsWithDetails(order, this.schema)) {
+        for (const row of await this.orders.getOrderItemsWithDetails(order, this.schema, this.db)) {
             const outdoor =
                 (row.category === 'OUTDOOR' ||
                     (row.category === 'SUBLIM' && productUnitType(row) === 'M2')) &&
@@ -548,7 +551,7 @@ class OrderItemController {
                     : group.amount;
         const cents = moneyCents(total) || 0n;
         const result = Number(cents < 0n ? -((-cents + 49999n) / 50000n) : cents / 50000n) * 500;
-        await this.orders.updateOrderTotal(order, result);
+        await this.orders.updateOrderTotal(order, result, this.db);
         return result;
     }
 
@@ -557,10 +560,11 @@ class OrderItemController {
             'SELECT COALESCE(SUM(nominal),0) AS total FROM payment WHERE order_id=?',
             [order]
         );
-        const total = Number(await this.orders.getOneValue(order, 'total'));
+        const total = Number(await this.orders.getOneValue(order, 'total', this.db));
         await require('../models/Payment').updateLastStatusPayment(
             order,
-            Number(paid.total) >= total ? 'LUNAS' : 'DP'
+            Number(paid.total) >= total ? 'LUNAS' : 'DP',
+            this.db
         );
     }
 
@@ -573,7 +577,7 @@ class OrderItemController {
         const order = integer(input.order_id),
             id = integer(input.order_item_id);
         await this.ownedOrder(order, true);
-        let old = id ? await this.orders.getOrderItem(id, this.store, true) : null;
+        let old = id ? await this.orders.getOrderItem(id, this.store, true, this.db) : null;
         if (id && (!old || Number(old.order_id) !== order))
             throw new BusinessError('Item tidak ditemukan pada nota ini.');
         const modern = editing || input.item_type === 'finishing' || (await this.handles(input));
@@ -591,7 +595,8 @@ class OrderItemController {
                     this.store,
                     order,
                     integer(item.product_id),
-                    this.schema
+                    this.schema,
+                    this.db
                 )) {
                     if (
                         row.judul === item.judul &&
@@ -658,7 +663,8 @@ class OrderItemController {
             item.unit,
             item.is_laser_variant,
             item.laser_product_id,
-            this.schema
+            this.schema,
+            this.db
         );
         if (existing)
             await this.orders.updateOrderItem(
@@ -667,7 +673,8 @@ class OrderItemController {
                     quantity: Number(existing.quantity) + item.quantity,
                     unit: round(item.unit),
                     amount: round(item.unit * (Number(existing.quantity) + item.quantity)),
-                }
+                },
+                this.db
             );
         else
             await this.orders.createOrderItem(
@@ -677,7 +684,8 @@ class OrderItemController {
                     unit: round(item.unit),
                     amount: round(item.amount),
                 },
-                this.schema
+                this.schema,
+                this.db
             );
         await this.tiers.adjustStock(this.store, null, item);
         await this.finish(order);
@@ -689,14 +697,14 @@ class OrderItemController {
     }
 
     async delete(id) {
-        let row = await this.orders.getOrderItem(id, this.store, false);
+        let row = await this.orders.getOrderItem(id, this.store, false, this.db);
         if (!row) {
             const e = new BusinessError('Item tidak ditemukan.');
             e.status = 404;
             throw e;
         }
         await this.ownedOrder(row.order_id, true);
-        row = await this.orders.getOrderItem(id, this.store, true);
+        row = await this.orders.getOrderItem(id, this.store, true, this.db);
         if (!row) {
             const e = new BusinessError('Item tidak ditemukan.');
             e.status = 404;
@@ -718,7 +726,7 @@ class OrderItemController {
                     [entry.qty * Number(row.quantity), entry.finishing_id, this.store]
                 );
         } else await this.tiers.adjustStock(this.store, row, null);
-        await this.orders.deleteOrderItem(id, this.store);
+        await this.orders.deleteOrderItem(id, this.store, this.db);
         if (modern) {
             await this.tiers.refresh(this.store, row.order_id);
             await this.finish(row.order_id);

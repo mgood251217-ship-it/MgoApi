@@ -1,8 +1,8 @@
 const pool = require('../config/db');
 const { setTimeout: delay } = require('node:timers/promises');
 
-const conflicts = new Set(['ER_CHECKREAD', 'ER_LOCK_DEADLOCK']);
-const isConflict = (error) => conflicts.has(error.code) || [1020, 1213].includes(error.errno);
+const conflicts = new Set(['ER_CHECKREAD', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+const isConflict = (error) => conflicts.has(error.code) || [1020, 1205, 1213].includes(error.errno);
 
 // Callback hanya menjalankan SQL; kirim response/cache/realtime setelah commit berhasil.
 module.exports = async function retryTransaction(work) {

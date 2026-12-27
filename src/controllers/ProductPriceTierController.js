@@ -196,7 +196,13 @@ class ProductPriceTierController {
         const measure = ProductPriceTierController.measure(product),
             weight = number(input.kiloan) || ProductPriceTierController.weightFromSize(item.size),
             weightBased = ProductPriceTierController.isWeightMaterial(product) && weight > 0;
-        let rows = await this.model.getItems(store, item.order_id, item.product_id, this.schema),
+        let rows = await this.model.getItems(
+                store,
+                item.order_id,
+                item.product_id,
+                this.schema,
+                this.db
+            ),
             migrated = null,
             migrationSources = [];
         for (const row of rows)
@@ -417,7 +423,7 @@ class ProductPriceTierController {
 
     async refresh(store, order) {
         const groups = {};
-        for (const row of await this.model.getItems(store, order, 0, this.schema)) {
+        for (const row of await this.model.getItems(store, order, 0, this.schema, this.db)) {
             const data = ProductPriceTierController.snapshot(row);
             if (
                 data.standalone_finishing ||

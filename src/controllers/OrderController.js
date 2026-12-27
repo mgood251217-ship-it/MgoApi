@@ -179,11 +179,11 @@ const create = endpoint(async (req, res) => {
             [data.user_id, items.store]
         );
         if (!operator) throw new BusinessError('Operator tidak valid');
-        const id = await items.orders.createOrder(data);
+        const id = await items.orders.createOrder(data, items.db);
         await Project.createProject({
             ...data,
             order_id: id,
-        });
+        }, items.db);
         return id;
     });
     updateStoreCache(req.user.store_id, 'orders');
@@ -202,7 +202,7 @@ const update = endpoint(async (req, res) => {
             [data.user_id, items.store]
         );
         if (!operator) throw new BusinessError('Operator tidak valid');
-        await items.orders.updateOrder(data);
+        await items.orders.updateOrder(data, items.db);
     });
     updateStoreCache(req.user.store_id, 'orders');
     return reply(req, res, true, 'Berhasil edit order');
@@ -324,9 +324,9 @@ const createNote = endpoint(async (req, res) => {
     }
     await transaction(req, async (items) => {
         await items.ownedOrder(order, true);
-        const old = await items.orders.getLatestCustomerNote(order);
-        if (old.note_order_id) await items.orders.updateNote(old.note_order_id, note);
-        else await items.orders.createNote(order, note, 'CTM');
+        const old = await items.orders.getLatestCustomerNote(order, items.db);
+        if (old.note_order_id) await items.orders.updateNote(old.note_order_id, note, items.db);
+        else await items.orders.createNote(order, note, 'CTM', items.db);
     });
     updateOrderTrigger(req.user.store_id, order);
     return reply(req, res, true, 'Note saved successfully.', {
@@ -345,7 +345,7 @@ const createNoteDetail = endpoint(async (req, res) => {
         const old = await items.orders.getNoteOrder({
             order_id: order,
             note_for: 'OP',
-        });
+        }, items.db);
         if (old?.note_order_id) {
             if (Number(old.session) > 0 && String(req.body.access ?? '').trim() !== 'all')
                 return {
@@ -356,7 +356,8 @@ const createNoteDetail = endpoint(async (req, res) => {
             await items.orders.updateNoteAndSession(
                 old.note_order_id,
                 Number(old.session) + 1,
-                note
+                note,
+                items.db
             );
             return {
                 ok: true,
@@ -366,7 +367,7 @@ const createNoteDetail = endpoint(async (req, res) => {
                 },
             };
         }
-        await items.orders.createNote(order, note, 'OP');
+        await items.orders.createNote(order, note, 'OP', items.db);
         return {
             ok: true,
             message: 'Note berhasil ditambahkan',
@@ -383,12 +384,12 @@ const updateProject = endpoint(async (req, res) => {
         for (const id of ids) {
             await items.ownedOrder(integer(id), true);
             await Project.updateProject({
-                status: await Project.getLastProjectStatusByOrderId(id),
+                status: await Project.getLastProjectStatusByOrderId(id, items.db),
                 process: req.body.status ?? '',
                 user_id: integer(req.body.user_id),
                 order_id: integer(id),
                 date: dateTime(),
-            });
+            }, items.db);
         }
     });
     updateStoreCache(req.user.store_id, 'orders');

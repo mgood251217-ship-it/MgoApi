@@ -55,8 +55,8 @@ const Payment = {
         return true;
     },
 
-    async updateLastStatusPayment(orderId, value) {
-        await pool.query(
+    async updateLastStatusPayment(orderId, value, db = pool) {
+        await db.query(
             'UPDATE payment SET status=? WHERE order_id=? ORDER BY date DESC,payment_id DESC LIMIT 1',
             [value, orderId]
         );

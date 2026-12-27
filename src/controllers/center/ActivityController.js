@@ -48,9 +48,9 @@ function describe(row) {
     delete row.type_title;
     return row;
 }
-async function archives(store, ids, connection) {
-    const rows = await ActivityReport.archives(store, ids, connection),
-        items = Tier.describe(await ActivityReport.archiveItems(store, ids, connection), 4);
+async function archives(store, ids) {
+    const rows = await ActivityReport.archives(store, ids),
+        items = Tier.describe(await ActivityReport.archiveItems(store, ids), 4);
     return rows.map((r) => ({
         ...r,
         items: items.filter((i) => Number(i.order_id) === Number(r.order_id)),
@@ -87,8 +87,7 @@ const index = asyncHandler(async (req, res) =>
                 ).map(describe),
                 saved = await archives(
                     store,
-                    data.events.filter((e) => e.type === 'archive').map((e) => e.id),
-                    db
+                    data.events.filter((e) => e.type === 'archive').map((e) => e.id)
                 ),
                 byId = new Map([
                     ...activities.map((r) => ['activity:' + r.activity_id, r]),

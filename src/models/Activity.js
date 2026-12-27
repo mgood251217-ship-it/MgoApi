@@ -1,8 +1,8 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 const Activity = {
-    async createActivity(data, connection = db) {
-        const [result] = await connection.query(
+    async createActivity(data) {
+        const [result] = await pool.query(
             'INSERT INTO activity (store_id, title, message, information, date, order_id, done, administrator_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 data.store_id,
@@ -18,16 +18,16 @@ const Activity = {
         return result.affectedRows > 0;
     },
 
-    async updateActivity(data, connection = db) {
-        const [result] = await connection.query(
-            'UPDATE activity SET done = ? WHERE activity_id = ?',
-            [data.done, data.id]
-        );
+    async updateActivity(data) {
+        const [result] = await pool.query('UPDATE activity SET done = ? WHERE activity_id = ?', [
+            data.done,
+            data.id,
+        ]);
         return result.affectedRows > 0;
     },
 
-    async getActivitiesByStoreId(id, startDate, endDate, connection = db) {
-        const [rows] = await connection.query(
+    async getActivitiesByStoreId(id, startDate, endDate) {
+        const [rows] = await pool.query(
             `SELECT
         a.activity_id,
         a.title,

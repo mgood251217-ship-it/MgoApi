@@ -16,7 +16,7 @@ function fail(message, status = 400) {
 
 async function requireStock(ctx, id, store = ctx.store) {
     const stock = GlobalStockRequest.positive(id)
-        ? await ctx.model.getGlobalStocksByStoreId(Number(id), store, false, ctx.db)
+        ? await ctx.model.getGlobalStocksByStoreId(Number(id), store, false)
         : null;
     if (!stock) fail('Barang tidak ditemukan di cabang ini.', 404);
     return stock;
@@ -114,25 +114,25 @@ const endpoint = (work, write = false) =>
     });
 
 const getAvailableStores = endpoint(async (req, ctx) => ({
-    data: await ctx.model.getAvailableStores(ctx.store, ctx.db),
+    data: await ctx.model.getAvailableStores(ctx.store),
 }));
 const getOtherStoresStocks = endpoint(async (req, ctx) => ({
-    data: await ctx.model.getOtherStoresStocks(ctx.store, ctx.db),
+    data: await ctx.model.getOtherStoresStocks(ctx.store),
 }));
 const getDeliveries = endpoint(async (req, ctx) => ({
     data: ctx.report.numeric(
-        await ctx.model.getDeliveries(ctx.store, GlobalStockRequest.month(req) + '%', ctx.db),
+        await ctx.model.getDeliveries(ctx.store, GlobalStockRequest.month(req) + '%'),
         ['qty']
     ),
 }));
 const getCategories = endpoint(async (req, ctx) => ({
-    data: await ctx.model.getCategories(ctx.store, ctx.db),
+    data: await ctx.model.getCategories(ctx.store),
 }));
 const getStockByStoreId = endpoint(async (req, ctx) => {
     const target = GlobalStockRequest.positive(req.query.store_id);
     if (!target) fail('Cabang tujuan tidak ditemukan.', 404);
     return {
-        data: await ctx.model.getStockByStoreId(target, ctx.db),
+        data: await ctx.model.getStockByStoreId(target),
     };
 });
 const getGroupedStocks = endpoint(async (req, ctx) => {
@@ -153,10 +153,10 @@ const index = endpoint(async (req, ctx) => {
                     Date.UTC(Number(selected.slice(0, 4)), Number(selected.slice(5, 7)), 0)
                 ).getUTCDate()
             ),
-            available_stores: await ctx.model.getAvailableStores(ctx.store, ctx.db),
-            other_stores_stocks: await ctx.model.getOtherStoresStocks(ctx.store, ctx.db),
+            available_stores: await ctx.model.getAvailableStores(ctx.store),
+            other_stores_stocks: await ctx.model.getOtherStoresStocks(ctx.store),
             deliveries: ctx.report.numeric(
-                await ctx.model.getDeliveries(ctx.store, selected + '%', ctx.db),
+                await ctx.model.getDeliveries(ctx.store, selected + '%'),
                 ['qty']
             ),
             ...data,
@@ -170,7 +170,7 @@ async function recalculate(model, id, store, month, connection) {
     if (!(await model.getMonthlyValue(id, store, month, connection)))
         await model.createMonthlyValue(id, store, month, prev, connection);
     let running = previous ? N.read(previous.final_stock) : null;
-    for (const row of await model.getMonthlyValuesFrom(id, store, month, connection)) {
+    for (const row of await model.getMonthlyValuesFrom(id, store, month)) {
         let initial;
         if (running !== null) {
             initial = N.sum(running, N.read(row.opening_adjustment));
@@ -196,11 +196,11 @@ const updateDailyStock = endpoint(async (req, ctx) => {
     const id = Number((await requireStock(ctx, body.global_stock_id)).id);
     await ctx.begin();
     if (
-        (await ctx.model.lockTransferStores(ctx.store, ctx.store, ctx.db)).length !== 1 ||
-        !(await ctx.model.getGlobalStocksByStoreId(id, ctx.store, true, ctx.db))
+        (await ctx.model.lockTransferStores(ctx.store, ctx.store)).length !== 1 ||
+        !(await ctx.model.getGlobalStocksByStoreId(id, ctx.store, true))
     )
         throw Error('Barang sudah tidak tersedia.');
-    const transfer = await ctx.model.getTransferTotals(id, ctx.store, date, ctx.db),
+    const transfer = await ctx.model.getTransferTotals(id, ctx.store, date),
         transferIn = N.read(transfer.stock_in),
         transferOut = N.read(transfer.stock_out);
     if (mode === 'manual') {
@@ -210,22 +210,15 @@ const updateDailyStock = endpoint(async (req, ctx) => {
         throw N.conflict(
             'Total stok tidak boleh lebih kecil dari jumlah pengiriman antar cabang. Muat ulang data dan ubah stok manual saja.'
         );
-    const daily = await ctx.model.getDailyStock(id, ctx.store, date, null, ctx.db);
-    if (daily)
-        await ctx.model.updateDailyStock(
-            daily.id,
-            N.decimal(incoming),
-            N.decimal(outgoing),
-            ctx.db
-        );
+    const daily = await ctx.model.getDailyStock(id, ctx.store, date, null);
+    if (daily) await ctx.model.updateDailyStock(daily.id, N.decimal(incoming), N.decimal(outgoing));
     else
         await ctx.model.createDailyStock(
             id,
             ctx.store,
             N.decimal(incoming),
             N.decimal(outgoing),
-            date,
-            ctx.db
+            date
         );
     await recalculate(ctx.model, id, ctx.store, date.slice(0, 7), ctx.db);
     return {
@@ -239,8 +232,7 @@ const sendStock = endpoint(async (req, ctx) => {
     const { id, destinationInput, automatic, quantity, date } = GlobalStockRequest.send(body);
     const source = await requireStock(ctx, id),
         target = GlobalStockRequest.positive(body.to_store_id);
-    if (!target || !(await ctx.model.getStore(target, ctx.db)))
-        fail('Cabang tujuan tidak ditemukan.', 404);
+    if (!target || !(await ctx.model.getStore(target))) fail('Cabang tujuan tidak ditemukan.', 404);
     if (target === ctx.store) fail('Cabang tujuan harus berbeda dari cabang pengirim.');
     if (!automatic && !Number(source.global_stock_master_id)) {
         if (destinationInput === 'NEW')
@@ -250,9 +242,9 @@ const sendStock = endpoint(async (req, ctx) => {
         await requireStock(ctx, destinationInput, target);
     }
     await ctx.begin();
-    if ((await ctx.model.lockTransferStores(ctx.store, target, ctx.db)).length !== 2)
+    if ((await ctx.model.lockTransferStores(ctx.store, target)).length !== 2)
         throw Error('Cabang pengiriman berubah.');
-    const item = await ctx.model.getGlobalStocksByStoreId(id, ctx.store, true, ctx.db);
+    const item = await ctx.model.getGlobalStocksByStoreId(id, ctx.store, true);
     if (!item) throw Error('Barang pengirim sudah tidak tersedia.');
     const master = Number(item.global_stock_master_id || 0);
     if (automatic && !master)
@@ -260,7 +252,7 @@ const sendStock = endpoint(async (req, ctx) => {
             'Barang pengirim belum terhubung ke Master Stok Opname. Hubungkan melalui Center terlebih dahulu.'
         );
     const destinationId = master
-        ? await ctx.model.getMasterDestination(target, master, ctx.db)
+        ? await ctx.model.getMasterDestination(target, master)
         : Number(destinationInput);
     if (
         master &&
@@ -271,12 +263,7 @@ const sendStock = endpoint(async (req, ctx) => {
         throw N.conflict(
             'Barang tujuan berbeda dengan hubungan Master Stok Opname. Muat ulang data dan pilih barang yang terhubung.'
         );
-    const destination = await ctx.model.getGlobalStocksByStoreId(
-        destinationId,
-        target,
-        true,
-        ctx.db
-    );
+    const destination = await ctx.model.getGlobalStocksByStoreId(destinationId, target, true);
     if (!destination) throw Error('Barang tujuan sudah tidak tersedia.');
     if (item.unit_type !== destination.unit_type)
         throw N.conflict(
@@ -287,26 +274,24 @@ const sendStock = endpoint(async (req, ctx) => {
                 '). Sesuaikan satuannya di Center terlebih dahulu.'
         );
     const qty = N.decimal(quantity);
-    await ctx.model.createDelivery(ctx.store, target, id, destinationId, qty, date, ctx.db);
-    const sender = await ctx.model.getDailyStock(id, ctx.store, date, 'out', ctx.db);
+    await ctx.model.createDelivery(ctx.store, target, id, destinationId, qty, date);
+    const sender = await ctx.model.getDailyStock(id, ctx.store, date, 'out');
     if (sender)
         await ctx.model.updateDailyStockOut(
             sender.id,
-            N.decimal(N.sum(N.read(sender.stock_out), quantity)),
-            ctx.db
+            N.decimal(N.sum(N.read(sender.stock_out), quantity))
         );
-    else await ctx.model.createDailyStockOut(id, ctx.store, qty, date, ctx.db);
-    const receiver = await ctx.model.getDailyStock(destinationId, target, date, 'in', ctx.db);
+    else await ctx.model.createDailyStockOut(id, ctx.store, qty, date);
+    const receiver = await ctx.model.getDailyStock(destinationId, target, date, 'in');
     if (receiver)
         await ctx.model.updateDailyStockIn(
             receiver.id,
-            N.decimal(N.sum(N.read(receiver.stock_in), quantity)),
-            ctx.db
+            N.decimal(N.sum(N.read(receiver.stock_in), quantity))
         );
-    else await ctx.model.createDailyStockIn(destinationId, target, qty, date, ctx.db);
+    else await ctx.model.createDailyStockIn(destinationId, target, qty, date);
     await recalculate(ctx.model, id, ctx.store, date.slice(0, 7), ctx.db);
     await recalculate(ctx.model, destinationId, target, date.slice(0, 7), ctx.db);
-    const notified = await new Notification(ctx.db, new Schema(ctx.db)).stockTransferReceived(
+    const notified = await new Notification(ctx.db, Schema).stockTransferReceived(
         ctx.store,
         target,
         item,

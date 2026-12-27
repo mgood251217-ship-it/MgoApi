@@ -8,13 +8,12 @@ class ProductFinishingController {
     }
 
     async getByProduct(store, product, item = 0) {
-        const rows = await this.model.getByProduct(store, product, this.db, this.schema);
-        const previous = await this.model.previousIds(store, product, item, this.db);
+        const rows = await this.model.getByProduct(store, product, this.schema);
+        const previous = await this.model.previousIds(store, product, item);
         return rows.concat(
             await this.model.finishingsByIds(
                 store,
-                previous.filter((id) => !rows.some((row) => Number(row.finishing_id) === id)),
-                this.db
+                previous.filter((id) => !rows.some((row) => Number(row.finishing_id) === id))
             )
         );
     }
@@ -22,7 +21,7 @@ class ProductFinishingController {
     async validate(store, product, value, item = 0) {
         const ids = require('./ProductLaserConversionController').finishingIds(value),
             BusinessError = require('../utils/BusinessError');
-        if ((await this.model.finishingsByIds(store, ids, this.db)).length !== ids.length)
+        if ((await this.model.finishingsByIds(store, ids)).length !== ids.length)
             throw new BusinessError(
                 'Ada finishing yang sudah dihapus atau tidak tersedia. Muat ulang data produk.'
             );

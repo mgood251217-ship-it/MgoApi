@@ -1,15 +1,15 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const Schema = require('./Schema');
 
 const schemas = new WeakMap();
 
 const ProductVariant = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
-    async isAvailable(connection = db, schema = ProductVariant.schemaFor(connection)) {
+    async isAvailable(schema = ProductVariant.schemaFor()) {
         return (
             (await schema.has('product_variants')) &&
             (await schema.has('product_variant_components')) &&
@@ -17,14 +17,9 @@ const ProductVariant = {
         );
     },
 
-    async getByProducts(
-        store,
-        ids,
-        connection = db,
-        schema = ProductVariant.schemaFor(connection)
-    ) {
-        if (!ids.length || !(await ProductVariant.isAvailable(connection, schema))) return [];
-        const [rows] = await connection.query(
+    async getByProducts(store, ids, schema = ProductVariant.schemaFor()) {
+        if (!ids.length || !(await ProductVariant.isAvailable(schema))) return [];
+        const [rows] = await pool.query(
             `SELECT v.* FROM product_variants v JOIN products p ON p.product_id=v.product_id AND p.store_id=?
       WHERE v.store_id=? AND v.product_id IN (?) ORDER BY v.id`,
             [store, store, ids]
@@ -32,11 +27,11 @@ const ProductVariant = {
         return rows;
     },
 
-    async getComponentsByProducts(store, ids, masters, connection = db) {
+    async getComponentsByProducts(store, ids, masters) {
         const fields = masters
             ? 'c.id AS recipe_id,c.variant_id,c.component_id,COALESCE(m.name,c.name) AS name,c.quantity'
             : 'c.id AS recipe_id,c.variant_id,c.name,c.quantity';
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `SELECT ${fields} FROM product_variant_components c JOIN product_variants v ON v.id=c.variant_id
       ${masters ? 'LEFT JOIN production_components m ON m.id=c.component_id AND m.store_id=?' : ''}
       WHERE v.store_id=? AND v.product_id IN (?) ORDER BY c.id`,
@@ -57,12 +52,12 @@ const ProductVariant = {
         return `LEFT JOIN product_variants variant_master ON variant_master.id=${alias}.product_variant_id AND variant_master.product_id=${alias}.product_id AND variant_master.store_id=${alias}.store_id LEFT JOIN products variant_product ON variant_product.product_id=${alias}.product_id AND variant_product.store_id=${alias}.store_id LEFT JOIN categories variant_category ON variant_category.category_id=variant_product.category_id AND variant_category.store_id=${alias}.store_id`;
     },
 
-    async getProductionRows(store, start, end, withUnitType, connection = db) {
+    async getProductionRows(store, start, end, withUnitType) {
         const fields = withUnitType ? ',p.unit_type AS current_unit_type' : '',
             join = withUnitType
                 ? 'LEFT JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id'
                 : '';
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `SELECT oi.product_id,oi.product_variant_id,oi.quantity,oi.product_variant_data,${ProductVariant.orderFields()}${fields} FROM order_items oi JOIN orders o ON o.order_id=oi.order_id AND o.store_id=oi.store_id ${join} ${ProductVariant.orderJoins()} WHERE oi.store_id=? AND o.date BETWEEN ? AND ? AND ${ProductVariant.productionSnapshotFilter()}`,
             [store, start, end]
         );

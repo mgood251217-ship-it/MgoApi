@@ -138,7 +138,7 @@ function change(deleting) {
             await recalculate(order, store, row.total, db);
             const notified =
                 (deleting || Object.keys(changes).length > 0) &&
-                (await new Notification(db, new Schema(db)).centerChanged(
+                (await new Notification(db, Schema).centerChanged(
                     code,
                     store,
                     req.administrator.administrator_id,

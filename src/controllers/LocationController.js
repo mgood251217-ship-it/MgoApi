@@ -14,7 +14,7 @@ function headers(req, res) {
 }
 
 const index = asyncHandler(async (req, res) => {
-    const locations = await Location.getAllLocation(pool);
+    const locations = await Location.getAllLocation();
     headers(req, res);
     return success(res, locations);
 });

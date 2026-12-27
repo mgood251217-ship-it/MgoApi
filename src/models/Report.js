@@ -1,19 +1,22 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const { integer } = require('../utils/orderValues');
 const Schema = require('./Schema');
 
 const schemas = new WeakMap();
 
 const Report = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
     toText(rows) {
         return rows.map((row) =>
             Object.fromEntries(
-                Object.entries(row).map(([key, value]) => [key, value == null ? null : String(value)])
+                Object.entries(row).map(([key, value]) => [
+                    key,
+                    value == null ? null : String(value),
+                ])
             )
         );
     },
@@ -48,17 +51,17 @@ const Report = {
         };
     },
 
-    async getMaklun(connection, store, start, end, incoming, schema) {
+    async getMaklun(store, start, end, incoming, schema) {
         const pricing = await Report.getMaklunPricing(schema);
         const process = (await schema.has('order_items', 'maklun_process'))
             ? 'oi.maklun_process'
             : 'NULL';
         const sql = `SELECT oi.order_item_id,oi.order_id,o.nomorator,o.customer_name,u.initial AS operator_initial,${process} AS maklun_process,oi.judul,${incoming ? '' : 'oi.maklun,'}oi.product_id,oi.size,oi.quantity,oi.finishing,${incoming ? 'o.store_id,' : ''}o.date,o.deadline,${pricing.fields},COALESCE(p.name,oi.judul) AS product_name,p.unit_type,${pricing.price} AS reasonable_price,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category,s.name AS branch_name FROM order_items oi JOIN orders o ON o.order_id=oi.order_id LEFT JOIN users u ON u.user_id=o.user_id AND u.store_id=o.store_id LEFT JOIN products p ON p.product_id=oi.product_id ${pricing.joins} LEFT JOIN categories c ON c.category_id=p.category_id LEFT JOIN stores s ON s.store_id=${incoming ? 'o.store_id' : 'oi.maklun'} WHERE ${incoming ? 'oi.maklun=?' : 'o.store_id=? AND oi.maklun!=0'} AND o.date BETWEEN ? AND ? ORDER BY o.date ASC`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [store, start, end]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [store, start, end]);
         return rows;
     },
 
-    async getPaymentSummary(connection = db, storeId, today, startMonth, endMonth) {
+    async getPaymentSummary(storeId, today, startMonth, endMonth) {
         const sql = `SELECT
                 SUM(CASE WHEN DATE(p.date) = ? THEN 1 ELSE 0 END) AS jml_harian,
                 SUM(CASE WHEN DATE(p.date) = ? THEN p.nominal ELSE 0 END) AS nom_harian,
@@ -69,7 +72,7 @@ const Report = {
             FROM payment p
             JOIN orders o ON p.order_id = o.order_id
             WHERE o.store_id = ? AND p.date BETWEEN ? AND ?`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             today,
             today,
             storeId,
@@ -79,41 +82,41 @@ const Report = {
         return rows[0] || null;
     },
 
-    async getProductSales(connection = db, storeId, start, end) {
+    async getProductSales(storeId, start, end) {
         const sql = `SELECT p.product_id,p.name,SUM(oi.quantity) AS total_qty,SUM(CASE WHEN p.track_stock=1 THEN oi.amount ELSE 0 END) AS total_omset FROM order_items oi JOIN orders o ON oi.order_id=o.order_id JOIN products p ON p.product_id=oi.product_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? GROUP BY p.product_id,p.name`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId, start, end]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, start, end]);
         return rows;
     },
 
-    async getUnusedProducts(connection = db, storeId, ids) {
+    async getUnusedProducts(storeId, ids) {
         const sql = 'SELECT name FROM products WHERE store_id=? AND product_id NOT IN (?) LIMIT 3';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             ids.length ? ids.map(integer) : [0],
         ]);
         return rows;
     },
 
-    async getDebtSummary(connection = db, storeId) {
+    async getDebtSummary(storeId) {
         const sql = `SELECT COUNT(CASE WHEN IFNULL(p.lunas,0)=0 AND o.total>IFNULL(p.total_dp,0) THEN 1 END) AS count,SUM(CASE WHEN IFNULL(p.lunas,0)=0 AND o.total>IFNULL(p.total_dp,0) THEN o.total-IFNULL(p.total_dp,0) ELSE 0 END) AS amount FROM orders o LEFT JOIN (SELECT order_id,SUM(CASE WHEN status='DP' THEN nominal ELSE 0 END) AS total_dp,MAX(CASE WHEN status='LUNAS' THEN 1 ELSE 0 END) AS lunas FROM payment GROUP BY order_id) p ON p.order_id=o.order_id WHERE o.store_id=?`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows[0] || null;
     },
 
-    async getLatestFinance(connection = db, storeId) {
+    async getLatestFinance(storeId) {
         const sql =
             'SELECT omset_offline, omset_online FROM finance WHERE store_id=? ORDER BY date DESC LIMIT 1';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows[0] || null;
     },
 
-    async getTopPickupUser(connection = db, storeId, startMonth, endMonth) {
+    async getTopPickupUser(storeId, startMonth, endMonth) {
         const sql = `SELECT u.name FROM projects p
             JOIN users u ON p.user_id = u.user_id
             WHERE u.store_id=? AND p.process='DIAMBIL' AND p.date BETWEEN ? AND ?
             GROUP BY p.user_id
             ORDER BY COUNT(*) DESC LIMIT 1`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             startMonth,
             endMonth,
@@ -121,13 +124,13 @@ const Report = {
         return rows[0] || null;
     },
 
-    async getTopOrderUser(connection = db, storeId, startMonth, endMonth) {
+    async getTopOrderUser(storeId, startMonth, endMonth) {
         const sql = `SELECT u.name FROM orders o
             JOIN users u ON o.user_id=u.user_id
             WHERE u.store_id=? AND o.date BETWEEN ? AND ?
             GROUP BY o.user_id
             ORDER BY COUNT(*) DESC LIMIT 1`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             startMonth,
             endMonth,
@@ -135,7 +138,7 @@ const Report = {
         return rows[0] || null;
     },
 
-    async getReceivables(connection = db, storeId) {
+    async getReceivables(storeId) {
         const sql = `SELECT
                 o.order_id,
                 o.customer_name AS nama,
@@ -162,11 +165,11 @@ const Report = {
             WHERE o.store_id = ?
             HAVING hutang > 0
             ORDER BY o.order_id DESC, o.nomor DESC`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows;
     },
 
-    async getPaymentsByIntervalDate(connection = db, storeId, startDate, endDate) {
+    async getPaymentsByIntervalDate(storeId, startDate, endDate) {
         const sql = `SELECT
                 p.order_id,
                 o.nomorator,
@@ -181,22 +184,18 @@ const Report = {
             JOIN orders o ON p.order_id = o.order_id
             WHERE o.store_id = ? AND p.date BETWEEN ? AND ?
             ORDER BY o.system ASC, p.date ASC`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
-            storeId,
-            startDate,
-            endDate,
-        ]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
         return rows;
     },
 
-    async getFirstPayments(connection = db, ids) {
+    async getFirstPayments(ids) {
         if (!ids.length) return [];
         const sql = `WITH ranked_payments AS (SELECT order_id,nominal,payment_method,date,ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date ASC) AS rn,COUNT(*) OVER(PARTITION BY order_id) AS total_frekuensi_bayar FROM payment WHERE order_id IN (?)) SELECT order_id,nominal AS dp_nominal,payment_method AS dp_method,date AS dp_date,total_frekuensi_bayar FROM ranked_payments WHERE rn=1`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return rows;
     },
 
-    async getOrderChart30(connection = db, storeId) {
+    async getOrderChart30(storeId) {
         const sql = `SELECT
                 DATE(o.date) AS tanggal,
                 COUNT(DISTINCT o.order_id) AS jumlah_order,
@@ -207,11 +206,11 @@ const Report = {
                 AND o.date >= CURDATE() - INTERVAL 30 DAY
             GROUP BY tanggal
             ORDER BY tanggal ASC`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows;
     },
 
-    async getPaymentChart365(connection = db, storeId) {
+    async getPaymentChart365(storeId) {
         const sql = `SELECT
                 DATE_FORMAT(p.date, '%Y-%m') AS bulan,
                 COUNT(DISTINCT o.order_id) AS jumlah_order,
@@ -222,22 +221,22 @@ const Report = {
                 AND p.date >= CURDATE() - INTERVAL 1 YEAR
             GROUP BY bulan
             ORDER BY bulan ASC`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows;
     },
 
-    async getPaymentTotals(connection = db, storeId) {
+    async getPaymentTotals(storeId) {
         const sql = `SELECT
                 SUM(CASE WHEN p.date >= CURDATE() - INTERVAL 30 DAY THEN p.nominal ELSE 0 END ) AS total30,
                 SUM(CASE WHEN DATE(p.date) = CURDATE() THEN p.nominal ELSE 0 END ) AS total_today
             FROM payment p
             JOIN orders o ON o.order_id = p.order_id
             WHERE o.store_id = ?`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows[0] || null;
     },
 
-    async getTopCustomer(connection = db, storeId) {
+    async getTopCustomer(storeId) {
         const sql = `SELECT
                 o.customer_name,
                 SUM(p.nominal) AS total
@@ -248,75 +247,67 @@ const Report = {
             GROUP BY o.customer_name
             ORDER BY total DESC
             LIMIT 1`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [storeId]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId]);
         return rows[0] || null;
     },
 
-    async getTransactionOrders(connection = db, storeId, start, end, search) {
+    async getTransactionOrders(storeId, start, end, search) {
         const filter = search !== '' ? 'AND (o.nomorator=? OR o.customer_name LIKE ?)' : '';
         const sql = `SELECT o.order_id,o.nomorator,o.nomor,o.customer_name,o.date,o.total,o.system,u.name AS operator FROM orders o LEFT JOIN users u ON o.user_id=u.user_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? ${filter} ORDER BY o.system ASC,o.order_id DESC`;
         const values = [storeId, start, end];
         if (search !== '') values.push(search, '%' + search + '%');
-        const [rows] = await connection.query({ sql, dateStrings: true }, values);
+        const [rows] = await pool.query({ sql, dateStrings: true }, values);
         return rows;
     },
 
-    async getTransactionItems(connection = db, ids) {
+    async getTransactionItems(ids) {
         if (!ids.length) return [];
         const sql = `SELECT oi.order_id,oi.maklun,oi.judul,oi.finishing,oi.size,oi.quantity,oi.unit,oi.amount,oi.product_id,(SELECT GROUP_CONCAT(fp.name SEPARATOR ', ') FROM finishings fp WHERE FIND_IN_SET(fp.finishing_id,REPLACE(oi.finishing,' ',''))) AS finishing_names,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category FROM order_items oi LEFT JOIN products p ON oi.product_id=p.product_id LEFT JOIN categories c ON p.category_id=c.category_id WHERE oi.order_id IN (?)`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return Report.toText(rows);
     },
 
-    async getOrderPayments(connection = db, ids) {
+    async getOrderPayments(ids) {
         if (!ids.length) return [];
         const sql = 'SELECT * FROM payment WHERE order_id IN (?)';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return Report.toText(rows);
     },
 
-    async getOrderTransfers(connection = db, ids) {
+    async getOrderTransfers(ids) {
         if (!ids.length) return [];
         const sql = 'SELECT order_id,transfer_id,img,date FROM transfers WHERE order_id IN (?)';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return Report.toText(rows);
     },
 
-    async getOrderNotes(connection = db, ids) {
+    async getOrderNotes(ids) {
         if (!ids.length) return [];
         const sql = "SELECT order_id,note FROM note_orders WHERE note_for='OP' AND order_id IN (?)";
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return Report.toText(rows);
     },
 
-    async getReceiverCounts(connection = db, storeId, startDate, endDate) {
+    async getReceiverCounts(storeId, startDate, endDate) {
         const sql = `SELECT o.user_id, COUNT(*) as total
             FROM orders o
             WHERE o.store_id = ? AND o.date BETWEEN ? AND ?
             GROUP BY o.user_id`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
-            storeId,
-            startDate,
-            endDate,
-        ]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
         return rows;
     },
 
-    async getPickupCounts(connection = db, storeId, startDate, endDate) {
+    async getPickupCounts(storeId, startDate, endDate) {
         const sql = `SELECT p.user_id, COUNT(*) as total
             FROM projects p
             JOIN users u ON p.user_id = u.user_id
             WHERE u.store_id = ? AND p.date BETWEEN ? AND ? AND p.process = 'DIAMBIL'
             GROUP BY p.user_id`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
-            storeId,
-            startDate,
-            endDate,
-        ]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
         return rows;
     },
 
-    async getSettingCounts(connection = db, storeId, startDate, endDate) {
+    async getSettingCounts(storeId, startDate, endDate) {
         const sql = `SELECT o.user_id, COUNT(DISTINCT o.order_id) AS total
             FROM orders o
             JOIN order_items oi ON oi.order_id = o.order_id
@@ -326,7 +317,7 @@ const Report = {
             AND p.name = 'SETTING'
             AND o.date BETWEEN ? AND ?
             GROUP BY o.user_id`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             storeId,
             startDate,
@@ -335,7 +326,7 @@ const Report = {
         return rows;
     },
 
-    async getEmployeeActivityCounts(connection = db, storeId, startDate, endDate) {
+    async getEmployeeActivityCounts(storeId, startDate, endDate) {
         const sql = `SELECT 'receiver' AS activity,o.user_id,COUNT(*) AS total
                 FROM orders o
                 WHERE o.store_id=? AND o.date BETWEEN ? AND ?
@@ -355,7 +346,7 @@ const Report = {
                 WHERE o.store_id=? AND p.store_id=? AND p.name='SETTING'
                     AND o.date BETWEEN ? AND ?
                 GROUP BY o.user_id`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             startDate,
             endDate,
@@ -370,12 +361,12 @@ const Report = {
         return rows;
     },
 
-    async getUserPayments(connection = db, storeId, startDate, endDate) {
+    async getUserPayments(storeId, startDate, endDate) {
         const sql = `SELECT p.nominal,p.order_id,o.order_id,o.user_id
             FROM payment p
             JOIN orders o ON FIND_IN_SET(o.order_id,p.order_id)
             WHERE p.store_id=? AND o.store_id=? AND p.date BETWEEN ? AND ?`;
-        const [rows] = await connection.query({ sql, dateStrings: true }, [
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             storeId,
             startDate,
@@ -384,10 +375,10 @@ const Report = {
         return rows;
     },
 
-    async getUserPaymentsFast(connection = db, storeId, startDate, endDate) {
+    async getUserPaymentsFast(storeId, startDate, endDate) {
         const sql =
             'SELECT nominal,order_id FROM payment WHERE store_id=? AND date BETWEEN ? AND ?';
-        const [payments] = await connection.query({ sql, dateStrings: true }, [
+        const [payments] = await pool.query({ sql, dateStrings: true }, [
             storeId,
             startDate,
             endDate,
@@ -405,7 +396,7 @@ const Report = {
         const orderSql = 'SELECT order_id,user_id FROM orders WHERE store_id=? AND order_id IN (?)';
         for (let offset = 0; offset < orderIds.length; offset += 500) {
             const batch = orderIds.slice(offset, offset + 500);
-            const [orders] = await connection.query({ sql: orderSql, dateStrings: true }, [
+            const [orders] = await pool.query({ sql: orderSql, dateStrings: true }, [
                 storeId,
                 batch,
             ]);
@@ -428,33 +419,33 @@ const Report = {
         return result;
     },
 
-    async getMaklunFileCounts(connection = db, ids, schema = Report.schemaFor(connection)) {
+    async getMaklunFileCounts(ids, schema = Report.schemaFor()) {
         if (!ids.length || !(await schema.has('order_maklun_files'))) return null;
         const sql =
             'SELECT order_id,SUM(ready=1) AS file_count,SUM(ready=0) AS pending_count FROM order_maklun_files WHERE order_id IN (?) GROUP BY order_id';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids]);
         return rows;
     },
 
-    async getMaklunIn(connection = db, storeId, start, end, schema = Report.schemaFor(connection)) {
-        return Report.getMaklun(connection, storeId, start, end, true, schema);
+    async getMaklunIn(storeId, start, end, schema = Report.schemaFor()) {
+        return Report.getMaklun(storeId, start, end, true, schema);
     },
 
-    async getMaklunOut(connection = db, storeId, start, end, schema = Report.schemaFor(connection)) {
-        return Report.getMaklun(connection, storeId, start, end, false, schema);
+    async getMaklunOut(storeId, start, end, schema = Report.schemaFor()) {
+        return Report.getMaklun(storeId, start, end, false, schema);
     },
 
-    async getMaklunFinishingNames(connection = db, ids) {
+    async getMaklunFinishingNames(ids) {
         if (!ids.length) return [];
         const sql = 'SELECT finishing_id,name FROM finishings WHERE finishing_id IN (?)';
-        const [rows] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [rows] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
         return rows;
     },
 
-    async getMaklunFinishingPrices(connection = db, ids, schema = Report.schemaFor(connection)) {
+    async getMaklunFinishingPrices(ids, schema = Report.schemaFor()) {
         if (!ids.length) return [];
         const sql = 'SELECT finishing_id,unit_type FROM finishings WHERE finishing_id IN (?)';
-        const [finishings] = await connection.query({ sql, dateStrings: true }, [ids.map(integer)]);
+        const [finishings] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
 
         const available =
             (await schema.has('global_finishings')) &&
@@ -463,9 +454,7 @@ const Report = {
         if (available) {
             const priceSql =
                 'SELECT f.finishing_id,g.maklun_price FROM finishings f JOIN global_finishings g ON g.id=f.global_finishing_id WHERE f.finishing_id IN (?)';
-            [prices] = await connection.query({ sql: priceSql, dateStrings: true }, [
-                ids.map(integer),
-            ]);
+            [prices] = await pool.query({ sql: priceSql, dateStrings: true }, [ids.map(integer)]);
         }
 
         const map = new Map(prices.map((row) => [row.finishing_id, row.maklun_price]));

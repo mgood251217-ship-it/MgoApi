@@ -6,7 +6,7 @@ const schemas = new WeakMap();
 
 const ActivityReport = {
     schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, new Schema(pool));
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
         return schemas.get(pool);
     },
 
@@ -67,7 +67,7 @@ const ActivityReport = {
         if (!ids.length) return [];
         const columns = await schema.columns('deleted_order_items'),
             variants =
-                columns.has('product_variant_id') && (await Variant.isAvailable(pool, schema)),
+                columns.has('product_variant_id') && (await Variant.isAvailable(schema)),
             material = columns.has('laser_product_id'),
             sort = columns.has('deleted_order_item_id')
                 ? 'i.deleted_order_item_id'

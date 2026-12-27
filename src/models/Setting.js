@@ -1,4 +1,4 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 // bind_param('i') PHP mengubah nilai menjadi bilangan bulat sebelum query.
 function integer(value) {
@@ -11,7 +11,7 @@ function integer(value) {
 
 const Setting = {
     async create(data) {
-        await db.query(
+        await pool.query(
             'INSERT INTO user_setting (user_id, mode, preview_print, customer_limit) VALUES (?, ?, ?, ?)',
             [
                 data.user_id,
@@ -28,7 +28,7 @@ const Setting = {
 
         if (!allowedColumns.includes(column)) return '';
 
-        await db.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [
+        await pool.query(`UPDATE user_setting SET \`${column}\` = ? WHERE user_id = ?`, [
             integer(value),
             id,
         ]);
@@ -36,12 +36,12 @@ const Setting = {
     },
 
     async getUserSettingByUserId(id) {
-        const [rows] = await db.query('SELECT * FROM user_setting WHERE user_id = ?', [id]);
+        const [rows] = await pool.query('SELECT * FROM user_setting WHERE user_id = ?', [id]);
         return rows[0] || [];
     },
 
     async cekUserSetting(id) {
-        const [rows] = await db.query('SELECT 1 FROM user_setting WHERE user_id = ?', [id]);
+        const [rows] = await pool.query('SELECT 1 FROM user_setting WHERE user_id = ?', [id]);
         return rows.length > 0;
     },
 
@@ -50,7 +50,10 @@ const Setting = {
 
         if (!allowedColumns.includes(column)) return '';
 
-        const [rows] = await db.query(`SELECT \`${column}\` FROM user_setting WHERE user_id = ?`, [id]);
+        const [rows] = await pool.query(
+            `SELECT \`${column}\` FROM user_setting WHERE user_id = ?`,
+            [id]
+        );
         return rows[0] ? rows[0][column] : '';
     },
 };

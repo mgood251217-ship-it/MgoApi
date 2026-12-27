@@ -14,24 +14,24 @@ class ProductVariantController {
     }
 
     isAvailable() {
-        return this.model.isAvailable(this.db, this.schema);
+        return this.model.isAvailable(this.schema);
     }
 
     async getByProducts(store, ids) {
         ids = [...new Set(ids.map(Number))];
         if (!ids.length || !(await this.isAvailable())) return {};
-        const rows = await this.model.getByProducts(store, ids, this.db, this.schema);
-        const masters = await this.components.isAvailable(this.db, this.schema);
+        const rows = await this.model.getByProducts(store, ids, this.schema);
+        const masters = await this.components.isAvailable(this.schema);
         const names = new Map(
             masters
-                ? (await this.components.getByStore(store, this.db, this.schema)).map((row) => [
+                ? (await this.components.getByStore(store, this.schema)).map((row) => [
                       Number(row.id),
                       row.name,
                   ])
                 : []
         );
         const byVariant = {};
-        for (const row of await this.model.getComponentsByProducts(store, ids, masters, this.db)) {
+        for (const row of await this.model.getComponentsByProducts(store, ids, masters)) {
             const component = {
                 name: names.get(Number(row.component_id)) ?? row.name,
                 quantity: Number(row.quantity),
@@ -145,11 +145,7 @@ class ProductVariantController {
         }
         if (Number(input.order_item_id)) {
             const old = (
-                await Order.getOrderItemsWithDetails(
-                    Number(input.order_id || 0),
-                    this.db,
-                    this.schema
-                )
+                await Order.getOrderItemsWithDetails(Number(input.order_id || 0), this.schema)
             ).find(
                 (row) =>
                     Number(row.order_item_id) === Number(input.order_item_id) &&
@@ -196,9 +192,9 @@ class ProductVariantController {
         unitTypes = null
     ) {
         if (!(await this.isAvailable())) return [];
-        const hasMasters = await this.components.isAvailable(this.db, this.schema),
+        const hasMasters = await this.components.isAvailable(this.schema),
             masters = new Map(
-                (await this.components.getByStore(store, this.db, this.schema)).map((row) => [
+                (await this.components.getByStore(store, this.schema)).map((row) => [
                     Number(row.id),
                     row.name,
                 ])
@@ -212,13 +208,7 @@ class ProductVariantController {
                     ? null
                     : [unitTypes].flat().map((unit) => String(unit).trim().toUpperCase()),
             totals = new Map();
-        for (const row of await this.model.getProductionRows(
-            store,
-            start,
-            end,
-            units !== null,
-            this.db
-        )) {
+        for (const row of await this.model.getProductionRows(store, start, end, units !== null)) {
             const saved = ProductVariantController.snapshot(row);
             let savedCategory = String(saved.category).trim().toUpperCase();
             if (['JERSEY', 'PAKAIAN'].includes(savedCategory)) savedCategory = 'TEKSTIL';

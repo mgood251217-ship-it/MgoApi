@@ -136,9 +136,7 @@ const finance = endpoint(async (req, res) => {
         await connection.beginTransaction();
         const ctx = context(connection, req),
             name = await storeName(req, ctx);
-        const rows = (
-            await ctx.model.getFinanceByIntervalDate(ctx.store, start, end, ctx.db)
-        ).map(
+        const rows = (await ctx.model.getFinanceByIntervalDate(ctx.store, start, end)).map(
             (row) => ({
                 ...row,
                 total_omset: Number(row.omset_offline) + Number(row.omset_online),
@@ -147,7 +145,7 @@ const finance = endpoint(async (req, res) => {
             })
         );
         const expenditure = (
-            await ctx.model.getExpenditureByIntervalDate(ctx.store, start, end, ctx.db)
+            await ctx.model.getExpenditureByIntervalDate(ctx.store, start, end)
         ).map((row) => ({
             ...row,
             img_link:
@@ -155,12 +153,7 @@ const finance = endpoint(async (req, res) => {
                     ? files.datedFolder(env.uploadUrl + '/image/bukti/', name, row.date) + row.img
                     : '',
         }));
-        const income = await ctx.model.getIncomeByIntervalDate(
-            ctx.store,
-            start,
-            end,
-            ctx.db
-        );
+        const income = await ctx.model.getIncomeByIntervalDate(ctx.store, start, end);
         await connection.commit();
         return reply(req, res, true, 'Success', {
             finance: rows,
@@ -175,27 +168,18 @@ const finance = endpoint(async (req, res) => {
     }
 });
 const expenditureCategories = endpoint(async (req, res) =>
-    reply(
-        req,
-        res,
-        true,
-        'Sukses Mengambil data',
-        await Finance.getExpenditureCategories(database(pool))
-    )
+    reply(req, res, true, 'Sukses Mengambil data', await Finance.getExpenditureCategories())
 );
 const createIncome = endpoint(async (req, res) => {
     const body = req.body || {};
     const { amount, date, info } = FinanceRequest.input(body);
     await transaction(req, async (ctx) => {
-        await ctx.model.createIncome(
-            {
-                store_id: ctx.store,
-                information: info,
-                nominal: amount,
-                date,
-            },
-            ctx.db
-        );
+        await ctx.model.createIncome({
+            store_id: ctx.store,
+            information: info,
+            nominal: amount,
+            date,
+        });
         await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
     });
     return reply(
@@ -223,17 +207,14 @@ const createExpenditure = endpoint(async (req, res) => {
                     file: img,
                 };
             }
-            await ctx.model.createExpenditure(
-                {
-                    store_id: ctx.store,
-                    information: info,
-                    nominal: amount,
-                    img,
-                    date,
-                    expenditure_category_id: integer(body.expenditure_category_id),
-                },
-                ctx.db
-            );
+            await ctx.model.createExpenditure({
+                store_id: ctx.store,
+                information: info,
+                nominal: amount,
+                img,
+                date,
+                expenditure_category_id: integer(body.expenditure_category_id),
+            });
             await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
         });
     } catch (error) {
@@ -269,15 +250,12 @@ const createTf = endpoint(async (req, res) => {
                 date,
                 file: saved.file,
             };
-            await ctx.model.createTf(
-                {
-                    order_id: order,
-                    store_id: ctx.store,
-                    pictureName: saved.file,
-                    date,
-                },
-                ctx.db
-            );
+            await ctx.model.createTf({
+                order_id: order,
+                store_id: ctx.store,
+                pictureName: saved.file,
+                date,
+            });
         });
     } catch (error) {
         await discard(pending);
@@ -288,7 +266,7 @@ const createTf = endpoint(async (req, res) => {
 const deleteTf = endpoint(async (req, res) => {
     const id = integer(req.body.transfer_id);
     const result = await transaction(req, async (ctx) => {
-        const row = await ctx.model.getTfById(id, ctx.store, ctx.db);
+        const row = await ctx.model.getTfById(id, ctx.store);
         if (!row) {
             const error = new BusinessError('Bukti transfer tidak ditemukan pada toko ini.');
             error.status = 404;
@@ -297,7 +275,7 @@ const deleteTf = endpoint(async (req, res) => {
         if (row.img && !files.validFile(row.img))
             throw new BusinessError('Nama berkas bukti tidak valid.');
         const name = await storeName(req, ctx);
-        await ctx.model.deleteTf(id, ctx.store, ctx.db);
+        await ctx.model.deleteTf(id, ctx.store);
         return {
             row,
             name,
@@ -319,13 +297,9 @@ const syncFinanceInterval = endpoint(async (req, res) => {
         start_date: req.body.start_date,
         end_date: req.body.end_date,
     });
-    const dates = getDatesFromRange(
-        start,
-        end
-    );
+    const dates = getDatesFromRange(start, end);
     await transaction(req, async (ctx) => {
-        for (const date of dates)
-            await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
+        for (const date of dates) await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
     });
     return reply(
         req,

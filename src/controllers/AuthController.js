@@ -86,27 +86,15 @@ async function issue(person, administrator = null, activity = null) {
             administrator_id: administrator,
         }),
         expires = verifyToken(token).exp;
-    const connection = await db.getConnection();
-    try {
-        await connection.beginTransaction();
-        const auth = Auth.forConnection(connection);
-        await auth.createSession(sid, person, expires, administrator);
-        if (activity)
-            await LoginActivity.logLogin(
-                person,
-                activity.address,
-                dateTime(),
-                activity.source,
-                administrator,
-                connection
-            );
-        await connection.commit();
-    } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
-    }
+    await Auth.createSession(sid, person, expires, administrator);
+    if (activity)
+        await LoginActivity.logLogin(
+            person,
+            activity.address,
+            dateTime(),
+            activity.source,
+            administrator
+        );
     return { token, expires };
 }
 

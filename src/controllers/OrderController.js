@@ -100,7 +100,6 @@ const index = endpoint(async (req, res, items) => {
             end,
             system,
             categories,
-            items.db,
             items.schema
         ),
         payment = {},
@@ -180,8 +179,8 @@ const create = endpoint(async (req, res) => {
             [data.user_id, items.store]
         );
         if (!operator) throw new BusinessError('Operator tidak valid');
-        const id = await items.orders.createOrder(data, items.db);
-        await Project.createProject(items.db, {
+        const id = await items.orders.createOrder(data);
+        await Project.createProject({
             ...data,
             order_id: id,
         });
@@ -203,7 +202,7 @@ const update = endpoint(async (req, res) => {
             [data.user_id, items.store]
         );
         if (!operator) throw new BusinessError('Operator tidak valid');
-        await items.orders.updateOrder(data, items.db);
+        await items.orders.updateOrder(data);
     });
     updateStoreCache(req.user.store_id, 'orders');
     return reply(req, res, true, 'Berhasil edit order');
@@ -261,9 +260,9 @@ const deleteItem = endpoint(async (req, res) => {
 const orderDetail = endpoint(async (req, res, items) => {
     const order = integer(req.query.order_id);
     await items.ownedOrder(order);
-    const record = await items.orders.getOrderById(order, items.db),
-        raw = await items.orders.getOrderItemsWithDetails(order, items.db, items.schema),
-        note = await items.orders.getLatestCustomerNote(order, items.db),
+    const record = await items.orders.getOrderById(order),
+        raw = await items.orders.getOrderItemsWithDetails(order, items.schema),
+        note = await items.orders.getLatestCustomerNote(order),
         discounts = {};
     for (const row of raw) if (Number(row.diskon) > 0) discounts[row.judul] = Number(row.diskon);
     const rows = raw.map((row) => ({
@@ -276,7 +275,7 @@ const orderDetail = endpoint(async (req, res, items) => {
     const described = Tier.describe(rows, integer(req.query.unit_schema));
     return reply(req, res, true, 'Berhasil mengambil data item', {
         order: record,
-        total: await items.orders.getOneValue(order, 'total', items.db),
+        total: await items.orders.getOneValue(order, 'total'),
         items: described.map((row) => {
             const unit = String(row.unit_type || '')
                 .trim()
@@ -293,7 +292,7 @@ const orderDetail = endpoint(async (req, res, items) => {
             };
         }),
         diskon_per_produk: Object.keys(discounts).length ? discounts : [],
-        discounts: await Discount.getByOrder(order, items.store, items.db, items.schema),
+        discounts: await Discount.getByOrder(order, items.store, items.schema),
         note: note.note ?? '',
     });
 });
@@ -304,7 +303,6 @@ const deleteDiscount = endpoint(async (req, res) => {
                 integer(req.body.order_id),
                 integer(req.body.product_id),
                 items.store,
-                items.db,
                 items.schema
             )
         );
@@ -326,9 +324,9 @@ const createNote = endpoint(async (req, res) => {
     }
     await transaction(req, async (items) => {
         await items.ownedOrder(order, true);
-        const old = await items.orders.getLatestCustomerNote(order, items.db);
-        if (old.note_order_id) await items.orders.updateNote(old.note_order_id, note, items.db);
-        else await items.orders.createNote(order, note, 'CTM', items.db);
+        const old = await items.orders.getLatestCustomerNote(order);
+        if (old.note_order_id) await items.orders.updateNote(old.note_order_id, note);
+        else await items.orders.createNote(order, note, 'CTM');
     });
     updateOrderTrigger(req.user.store_id, order);
     return reply(req, res, true, 'Note saved successfully.', {
@@ -344,13 +342,10 @@ const createNoteDetail = endpoint(async (req, res) => {
     }
     const result = await transaction(req, async (items) => {
         await items.ownedOrder(order, true);
-        const old = await items.orders.getNoteOrder(
-            {
-                order_id: order,
-                note_for: 'OP',
-            },
-            items.db
-        );
+        const old = await items.orders.getNoteOrder({
+            order_id: order,
+            note_for: 'OP',
+        });
         if (old?.note_order_id) {
             if (Number(old.session) > 0 && String(req.body.access ?? '').trim() !== 'all')
                 return {
@@ -361,8 +356,7 @@ const createNoteDetail = endpoint(async (req, res) => {
             await items.orders.updateNoteAndSession(
                 old.note_order_id,
                 Number(old.session) + 1,
-                note,
-                items.db
+                note
             );
             return {
                 ok: true,
@@ -372,7 +366,7 @@ const createNoteDetail = endpoint(async (req, res) => {
                 },
             };
         }
-        await items.orders.createNote(order, note, 'OP', items.db);
+        await items.orders.createNote(order, note, 'OP');
         return {
             ok: true,
             message: 'Note berhasil ditambahkan',
@@ -388,8 +382,8 @@ const updateProject = endpoint(async (req, res) => {
     await transaction(req, async (items) => {
         for (const id of ids) {
             await items.ownedOrder(integer(id), true);
-            await Project.updateProject(items.db, {
-                status: await Project.getLastProjectStatusByOrderId(items.db, id),
+            await Project.updateProject({
+                status: await Project.getLastProjectStatusByOrderId(id),
                 process: req.body.status ?? '',
                 user_id: integer(req.body.user_id),
                 order_id: integer(id),
@@ -411,13 +405,10 @@ const getHistoryNameAndNomor = endpoint(async (req, res, items) => {
             : 'History retrieved successfully.',
         name !== '' && Buffer.byteLength(name) < 3
             ? []
-            : await items.orders.getHistoryNameAndNomor(
-                  {
-                      name,
-                      store_id: items.store,
-                  },
-                  items.db
-              )
+            : await items.orders.getHistoryNameAndNomor({
+                  name,
+                  store_id: items.store,
+              })
     );
 });
 const triggerOrderUpdate = endpoint(async (req, res, items) => {
@@ -433,7 +424,7 @@ const updateMaklun = endpoint(async (req, res, items) => {
     const data = OrderRequest.maklun(req.body);
     const { itemId, order } = data;
     let { target } = data;
-    const item = await items.orders.getOrderItem(itemId, items.store, false, items.db);
+    const item = await items.orders.getOrderItem(itemId, items.store, false);
     if (!item || Number(item.order_id) !== order)
         return reply(req, res, false, 'Item tidak ditemukan pada order dan toko ini.', [], 404);
     if (target === items.store) target = 0;

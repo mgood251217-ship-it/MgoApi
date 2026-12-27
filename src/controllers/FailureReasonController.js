@@ -15,19 +15,19 @@ class FailureReasonController {
     }
 
     index() {
-        return Model.getAll(this.db);
+        return Model.getAll();
     }
 
     async resolve(data) {
         const ids = [...data.failure_reason_ids];
-        if ((await Model.getByIds(ids, this.db)).length !== ids.length)
+        if ((await Model.getByIds(ids)).length !== ids.length)
             throw new BusinessError('Pilihan alasan kegagalan tidak tersedia.');
         for (const [field, type] of Object.entries(fields)) {
             if (type === 'cause') continue;
             for (const value of String(data[field] || '').split(',')) {
                 const name = FailureReasonRequest.name(value);
                 if (!name) continue;
-                ids.push(await Model.findOrCreate(type, name, this.db));
+                ids.push(await Model.findOrCreate(type, name));
             }
         }
         return [...new Set(ids.map(Number))];
@@ -44,7 +44,7 @@ class FailureReasonController {
             all.push(...item.failure_reason_ids);
         }
         const masters = new Map(
-            (await Model.getByIds([...new Set(all)], this.db)).map((row) => [
+            (await Model.getByIds([...new Set(all)])).map((row) => [
                 Number(row.failure_reason_id),
                 {
                     ...row,

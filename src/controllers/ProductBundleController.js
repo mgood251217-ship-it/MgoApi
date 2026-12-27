@@ -14,7 +14,7 @@ class ProductBundleController {
     }
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids, this.db, this.schema);
+        return this.model.countsForProducts(store, ids, this.schema);
     }
 
     compile(bundle, context) {
@@ -82,7 +82,7 @@ class ProductBundleController {
     }
 
     async getCatalog(store) {
-        const bundles = await this.model.getByStore(store, this.db, this.schema);
+        const bundles = await this.model.getByStore(store, this.schema);
         if (!bundles.length) return [];
         const ids = [
             ...new Set(
@@ -91,7 +91,7 @@ class ProductBundleController {
         ];
         const context = {
             products: new Map(
-                (await this.model.productsByIds(store, ids, this.db)).map((row) => [
+                (await this.model.productsByIds(store, ids)).map((row) => [
                     Number(row.product_id),
                     row,
                 ])
@@ -125,13 +125,13 @@ class ProductBundleController {
     }
 
     isAvailable() {
-        return this.model.isAvailable(this.db, this.schema);
+        return this.model.isAvailable(this.schema);
     }
 
     async orderItems(store, start, end) {
         if (!(await this.isAvailable())) return [];
         const items = [];
-        for (const row of await this.model.orderItems(store, start, end, this.db)) {
+        for (const row of await this.model.orderItems(store, start, end)) {
             const bundle = JSON.parse(row.tier_price_data).bundle;
             for (const item of bundle?.items || [])
                 items.push({
@@ -146,9 +146,10 @@ class ProductBundleController {
         const ProductionComponent = require('../models/ProductionComponent'),
             masters = ProductionComponent;
         const names = new Map(
-                (await masters.getByStore(store, this.variants.db, this.variants.schema)).map(
-                    (row) => [Number(row.id), row.name]
-                )
+                (await masters.getByStore(store, this.variants.schema)).map((row) => [
+                    Number(row.id),
+                    row.name,
+                ])
             ),
             totals = new Map();
         for (const item of await this.orderItems(store, start, end)) {

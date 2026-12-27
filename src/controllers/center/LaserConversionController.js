@@ -21,7 +21,6 @@ const index = read(async ({ db, model, schema, stores, store }) => {
             ? await FinishingModel.allowedIdsByProducts(
                   store,
                   products.map((p) => p.product_id),
-                  db,
                   schema
               )
             : [],

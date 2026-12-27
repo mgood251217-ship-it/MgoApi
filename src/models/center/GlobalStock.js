@@ -14,7 +14,7 @@ const GlobalStock = {
     core: Core,
 
     schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, new Schema(pool));
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
         return schemas.get(pool);
     },
 

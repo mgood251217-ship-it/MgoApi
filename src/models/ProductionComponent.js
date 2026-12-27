@@ -1,24 +1,24 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const Schema = require('./Schema');
 
 const schemas = new WeakMap();
 
 const ProductionComponent = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
-    async isAvailable(connection = db, schema = ProductionComponent.schemaFor(connection)) {
+    async isAvailable(schema = ProductionComponent.schemaFor()) {
         return (
             (await schema.has('production_components')) &&
             (await schema.has('product_variant_components', 'component_id'))
         );
     },
 
-    async getByStore(store, connection = db, schema = ProductionComponent.schemaFor(connection)) {
-        if (!(await ProductionComponent.isAvailable(connection, schema))) return [];
-        const [rows] = await connection.query(
+    async getByStore(store, schema = ProductionComponent.schemaFor()) {
+        if (!(await ProductionComponent.isAvailable(schema))) return [];
+        const [rows] = await pool.query(
             'SELECT id,name FROM production_components WHERE store_id=? ORDER BY name,id',
             [store]
         );

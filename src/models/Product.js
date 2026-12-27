@@ -1,10 +1,10 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const Schema = require('./Schema');
 const { saveStockTracking } = require('../utils/productStock');
 
 const Product = {
     async writeCatalog(table, key, data, updating) {
-        const connection = await db.getConnection();
+        const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
             const id = table === 'products' ? data.id : data.finishing_id;
@@ -21,19 +21,13 @@ const Product = {
                     `UPDATE ${table} SET category_id=?,name=?,price=?,unit_type=? WHERE ${key}=? AND store_id=?`,
                     [data.category_id, data.name, data.price, data.unit, id, data.store_id]
                 );
-                await saveStockTracking(connection, new Schema(connection), table, id, data);
+                await saveStockTracking(connection, Schema, table, id, data);
             } else {
                 const [result] = await connection.query(
                     `INSERT INTO ${table} (store_id,category_id,name,price,unit_type) VALUES (?,?,?,?,?)`,
                     [data.store_id, data.category_id, data.name, data.price, data.unit]
                 );
-                await saveStockTracking(
-                    connection,
-                    new Schema(connection),
-                    table,
-                    result.insertId,
-                    data
-                );
+                await saveStockTracking(connection, Schema, table, result.insertId, data);
             }
             await connection.commit();
             return true;
@@ -62,7 +56,7 @@ const Product = {
     },
 
     async getProductById(id) {
-        const [rows] = await db.query(
+        const [rows] = await pool.query(
             `SELECT
             p.*,
             c.name AS category
@@ -77,7 +71,7 @@ const Product = {
     },
 
     async getFinishingByStoreId(storeId) {
-        const [rows] = await db.query(
+        const [rows] = await pool.query(
             `SELECT
             f.*,
             c.name AS category
@@ -91,20 +85,20 @@ const Product = {
     },
 
     async getCategoryByStoreId(storeId) {
-        const [rows] = await db.query('SELECT * FROM categories WHERE store_id = ?', [storeId]);
+        const [rows] = await pool.query('SELECT * FROM categories WHERE store_id = ?', [storeId]);
         return rows;
     },
 
     async getProductByCategoryId(categoryId, storeId) {
-        const [rows] = await db.query('SELECT * FROM products WHERE category_id = ? AND store_id = ?', [
-            categoryId,
-            storeId,
-        ]);
+        const [rows] = await pool.query(
+            'SELECT * FROM products WHERE category_id = ? AND store_id = ?',
+            [categoryId, storeId]
+        );
         return rows;
     },
 
     async getFinishingByCategoryId(categoryId, storeId) {
-        const [rows] = await db.query(
+        const [rows] = await pool.query(
             'SELECT * FROM finishings WHERE category_id = ? AND store_id = ?',
             [categoryId, storeId]
         );
@@ -112,7 +106,7 @@ const Product = {
     },
 
     async getProductByNameAndStore(name, storeId) {
-        const [rows] = await db.query(
+        const [rows] = await pool.query(
             'SELECT p.*, c.name AS category FROM products p LEFT JOIN categories c ON c.category_id = p.category_id WHERE p.name = ? AND p.store_id = ? LIMIT 1',
             [name, storeId]
         );
@@ -120,15 +114,15 @@ const Product = {
     },
 
     async deleteProductById(data) {
-        const [result] = await db.query(
+        const [result] = await pool.query(
             'DELETE FROM products WHERE product_id = ? AND store_id = ? LIMIT 1',
             [data.id, data.store_id]
         );
         return result.affectedRows > 0;
     },
 
-    async getMaterialUsageByIntervalDate(storeId, startDate, endDate, connection = db) {
-        const [rows] = await connection.query(
+    async getMaterialUsageByIntervalDate(storeId, startDate, endDate) {
+        const [rows] = await pool.query(
             `SELECT
             p.product_id,
             p.name AS nama_barang,
@@ -161,14 +155,15 @@ const Product = {
             return [];
         }
 
-        const [rows] = await db.query('SELECT product_id, name FROM products WHERE product_id IN (?)', [
-            ids,
-        ]);
+        const [rows] = await pool.query(
+            'SELECT product_id, name FROM products WHERE product_id IN (?)',
+            [ids]
+        );
         return rows;
     },
 
     async updateStock(id, quantity, storeId) {
-        const [result] = await db.query(
+        const [result] = await pool.query(
             'UPDATE products SET stock = ? WHERE product_id = ? AND store_id = ?',
             [quantity, id, storeId]
         );
@@ -176,7 +171,7 @@ const Product = {
     },
 
     async updateStockFinishing(id, quantity, storeId) {
-        const [result] = await db.query(
+        const [result] = await pool.query(
             'UPDATE finishings SET stock = ? WHERE finishing_id = ? AND store_id = ?',
             [quantity, id, storeId]
         );
@@ -184,29 +179,30 @@ const Product = {
     },
 
     async getStockByProductId(productId) {
-        const [rows] = await db.query('SELECT stock FROM products WHERE product_id = ? LIMIT 1', [
+        const [rows] = await pool.query('SELECT stock FROM products WHERE product_id = ? LIMIT 1', [
             productId,
         ]);
         return rows[0] ? Number(rows[0].stock) : 0;
     },
 
     async getFinishingStockByProductId(finishingId) {
-        const [rows] = await db.query('SELECT stock FROM finishings WHERE finishing_id = ? LIMIT 1', [
-            finishingId,
-        ]);
+        const [rows] = await pool.query(
+            'SELECT stock FROM finishings WHERE finishing_id = ? LIMIT 1',
+            [finishingId]
+        );
         return rows[0] ? Number(rows[0].stock) : 0;
     },
 
     async reduceStock(quantity, productId) {
-        const [result] = await db.query('UPDATE products SET stock = stock - ? WHERE product_id = ?', [
-            quantity,
-            productId,
-        ]);
+        const [result] = await pool.query(
+            'UPDATE products SET stock = stock - ? WHERE product_id = ?',
+            [quantity, productId]
+        );
         return result.affectedRows > 0;
     },
 
     async reduceFinishingStock(quantity, finishingId) {
-        const [result] = await db.query(
+        const [result] = await pool.query(
             'UPDATE finishings SET stock = stock - ? WHERE finishing_id = ?',
             [quantity, finishingId]
         );
@@ -214,15 +210,15 @@ const Product = {
     },
 
     async addStock(quantity, productId) {
-        const [result] = await db.query('UPDATE products SET stock = stock + ? WHERE product_id = ?', [
-            quantity,
-            productId,
-        ]);
+        const [result] = await pool.query(
+            'UPDATE products SET stock = stock + ? WHERE product_id = ?',
+            [quantity, productId]
+        );
         return result.affectedRows > 0;
     },
 
     async addFinishingStock(quantity, finishingId) {
-        const [result] = await db.query(
+        const [result] = await pool.query(
             'UPDATE finishings SET stock = stock + ? WHERE finishing_id = ?',
             [quantity, finishingId]
         );
@@ -249,7 +245,7 @@ const Product = {
 
     async countProducts(storeId, search, categoryId = 0, withVariants = false) {
         const [filter, params] = Product.productSearch(storeId, search, withVariants);
-        const [[row]] = await db.query(
+        const [[row]] = await pool.query(
             `SELECT COUNT(*) AS total FROM products p WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?)`,
             [storeId, ...params, categoryId, categoryId]
         );
@@ -265,7 +261,7 @@ const Product = {
         withVariants = false
     ) {
         const [filter, params] = Product.productSearch(storeId, search, withVariants);
-        const [rows] = await db.query(
+        const [rows] = await pool.query(
             `SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON p.category_id=c.category_id AND c.store_id=?
         WHERE p.store_id=? AND ${filter} AND (?=0 OR p.category_id=?) ORDER BY p.product_id DESC LIMIT ? OFFSET ?`,
             [storeId, storeId, ...params, categoryId, categoryId, limit, (page - 1) * limit]

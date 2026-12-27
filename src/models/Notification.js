@@ -1,4 +1,4 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const { dateTime } = require('../utils/orderValues');
 const Schema = require('./Schema');
 
@@ -6,9 +6,9 @@ const schemas = new WeakMap();
 const typeCache = new WeakMap();
 
 const Notification = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
     parseData(value) {
@@ -20,35 +20,33 @@ const Notification = {
         }
     },
 
-    async isAvailable(connection = db, schema = Notification.schemaFor(connection)) {
+    async isAvailable(schema = Notification.schemaFor()) {
         return (
             (await schema.has('notification_types')) && (await schema.has('store_notifications'))
         );
     },
 
-    async getType(code, connection = db) {
-        if (!typeCache.has(connection)) typeCache.set(connection, new Map());
-        const types = typeCache.get(connection);
+    async getType(code) {
+        if (!typeCache.has(pool)) typeCache.set(pool, new Map());
+        const types = typeCache.get(pool);
         if (types.has(code)) return types.get(code);
-        const [[row]] = await connection.query('SELECT id FROM notification_types WHERE code=?', [
-            code,
-        ]);
+        const [[row]] = await pool.query('SELECT id FROM notification_types WHERE code=?', [code]);
         if (row) types.set(code, row);
         return row || null;
     },
 
-    async create(code, store, source, order, item, data = null, connection = db) {
-        const type = await Notification.getType(code, connection);
+    async create(code, store, source, order, item, data = null) {
+        const type = await Notification.getType(code);
         if (!type) throw Error('Jenis notifikasi belum tersedia. Jalankan notifications.sql.');
-        const [row] = await connection.query(
+        const [row] = await pool.query(
             'INSERT INTO store_notifications (notification_type_id,store_id,source_store_id,order_id,order_item_id,data,created_at) VALUES (?,?,?,?,?,?,?)',
             [type.id, store, source, order, item, data ? JSON.stringify(data) : null, dateTime()]
         );
         return row.insertId;
     },
 
-    async summary(store, connection = db) {
-        const [[row]] = await connection.query(
+    async summary(store) {
+        const [[row]] = await pool.query(
             `SELECT COUNT(CASE WHEN read_at IS NULL THEN 1 END) AS unread_count,
       COALESCE(MAX(id),0) AS latest_id FROM store_notifications WHERE store_id=?`,
             [store]
@@ -56,8 +54,8 @@ const Notification = {
         return { unread_count: Number(row.unread_count), latest_id: Number(row.latest_id) };
     },
 
-    async listing(store, before, limit, connection = db) {
-        const [rows] = await connection.query(
+    async listing(store, before, limit) {
+        const [rows] = await pool.query(
             {
                 sql: `SELECT n.*,t.code,t.title,t.message_template,
       s.name AS source_store,o.nomorator,o.date AS order_date,
@@ -80,7 +78,7 @@ const Notification = {
     },
 
     // Nama diambil sekaligus per halaman, bukan per notifikasi.
-    async centerContext(rows, connection = db) {
+    async centerContext(rows) {
         const ids = {},
             context = {};
         for (const row of rows) {
@@ -101,7 +99,7 @@ const Notification = {
         };
         for (const [key, [table, column]] of Object.entries(tables)) {
             if (!ids[key]?.size) continue;
-            const [records] = await connection.query(
+            const [records] = await pool.query(
                 `SELECT ${column} AS id,name FROM ${table} WHERE ${column} IN (?)`,
                 [[...ids[key]]]
             );
@@ -110,7 +108,7 @@ const Notification = {
         context.order = {};
         for (const table of ['orders', 'deleted_orders']) {
             if (!ids.order?.size) break;
-            const [records] = await connection.query(
+            const [records] = await pool.query(
                 `SELECT order_id,store_id,nomorator FROM ${table} WHERE order_id IN (?)${table === 'deleted_orders' ? ' ORDER BY deleted_at DESC' : ''}`,
                 [[...ids.order]]
             );
@@ -122,13 +120,13 @@ const Notification = {
         return context;
     },
 
-    async markRead(store, id, all, connection = db) {
-        await connection.query(
+    async markRead(store, id, all) {
+        await pool.query(
             `UPDATE store_notifications SET read_at=COALESCE(read_at,?) WHERE store_id=? AND id ${all ? '<=' : '='} ?`,
             [dateTime(), store, id]
         );
         if (all) return true;
-        const [[row]] = await connection.query(
+        const [[row]] = await pool.query(
             'SELECT id FROM store_notifications WHERE store_id=? AND id=?',
             [store, id]
         );

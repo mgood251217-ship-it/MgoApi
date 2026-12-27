@@ -20,10 +20,7 @@ class GlobalStockReportController {
         categories =
             categories ??
             (await this.model.getCategories(store, ...(this.connection ? [this.connection] : [])));
-        const stocks_list = await this.model.getStocks(
-                store,
-                ...(this.connection ? [this.connection] : [])
-            ),
+        const stocks_list = await this.model.getStocks(store),
             stocks = new Map();
         for (const row of stocks_list) {
             const daily = {};

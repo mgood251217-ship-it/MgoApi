@@ -112,7 +112,7 @@ const index = endpoint('products', false, async ({ req, db, model, schema }) => 
         sources = new Map(),
         variantChoices = Object.create(null);
     if (variants.length && tab === 'prices')
-        for (const row of await model.recipes(globalId, await Components.isAvailable(db, schema))) {
+        for (const row of await model.recipes(globalId, await Components.isAvailable(schema))) {
             const id = Number(row.global_variant_id);
             if (!sources.has(id)) sources.set(id, Number(row.variant_id));
             if (sources.get(id) === Number(row.variant_id))

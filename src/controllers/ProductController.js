@@ -21,7 +21,7 @@ const BusinessError = require('../utils/BusinessError');
 const reply = (data = [], message = 'Success') => ({ success: true, message, data });
 
 function catalog(req) {
-    const schema = new Schema(db);
+    const schema = Schema;
     return {
         store: req.user.store_id,
         schema,
@@ -72,7 +72,6 @@ async function clientFinishingUnits(rows, req, context) {
     const prices = await GlobalFinishing.pricesForFinishings(
         rows.map((row) => row.finishing_id),
         context.store,
-        db,
         context.schema
     );
     const byId = new Map(prices.map((row) => [String(row.finishing_id), row]));
@@ -97,9 +96,10 @@ async function addProductDetails(rows, context) {
         : {};
     const tiers = groupBy(await context.tiers.rulesForProducts(context.store, ids), 'product_id');
     const promotions = new Map(
-        (await ProductPromotion.rulesForProducts(context.store, ids, db, context.schema)).map(
-            (row) => [String(row.product_id), row]
-        )
+        (await ProductPromotion.rulesForProducts(context.store, ids, context.schema)).map((row) => [
+            String(row.product_id),
+            row,
+        ])
     );
     const packages = await context.packages.countsForProducts(context.store, ids),
         lasers = await context.laser.countsForProducts(context.store, ids),

@@ -24,7 +24,7 @@ function respond(req, res, ok, message = 'Success', data = []) {
 const endpoint = (handler) =>
     asyncHandler(async (req, res) => {
         try {
-            return await handler(req, res, new Schema(db));
+            return await handler(req, res, Schema);
         } catch (e) {
             if (!e.business) throw e;
             return respond(req, res, false, e.message);

@@ -1,15 +1,15 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const Schema = require('./Schema');
 
 const schemas = new WeakMap();
 
 const ProductFinishingPrice = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
-    async table(connection = db, schema = ProductFinishingPrice.schemaFor(connection)) {
+    async table(schema = ProductFinishingPrice.schemaFor()) {
         if (!(await schema.has('order_items', 'product_finishing_price_id'))) return null;
         for (const name of ['product_package', 'product_finishing_prices'])
             if (
@@ -28,25 +28,15 @@ const ProductFinishingPrice = {
         return null;
     },
 
-    async countsForProducts(
-        store,
-        ids,
-        connection = db,
-        schema = ProductFinishingPrice.schemaFor(connection)
-    ) {
-        const table = await ProductFinishingPrice.table(connection, schema);
+    async countsForProducts(store, ids, schema = ProductFinishingPrice.schemaFor()) {
+        const table = await ProductFinishingPrice.table(schema);
         return table ? schema.counts(table, store, ids) : {};
     },
 
-    async getByStore(
-        store,
-        category = 0,
-        connection = db,
-        schema = ProductFinishingPrice.schemaFor(connection)
-    ) {
-        const table = await ProductFinishingPrice.table(connection, schema);
+    async getByStore(store, category = 0, schema = ProductFinishingPrice.schemaFor()) {
+        const table = await ProductFinishingPrice.table(schema);
         if (!table) return [];
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `SELECT r.*,p.name AS product_name,p.category_id,c.name AS category,f.name AS finishing_name,
       f.unit_type AS finishing_unit_type,(f.track_stock=1) AS finishing_track_stock,
       (c.name IN ('INDOOR','OUTDOOR') AND p.unit_type='M') AS uses_area,

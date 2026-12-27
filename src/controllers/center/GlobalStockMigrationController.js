@@ -101,7 +101,7 @@ const migrate = write(async ({ model, schema, store, input, db }) => {
         daily.set(date, { in: N.decimal(row.in), out: N.decimal(row.out) });
     await model.replaceHistory(store, ids, target, daily, monthly);
     await model.moveDeliveries(store, sources, target);
-    await GlobalStock.core.updateCurrentStock(target, store, db);
+    await GlobalStock.core.updateCurrentStock(target, store);
     const savedDaily = await model.daily(store, [target]),
         savedMonthly = await model.monthly(store, [target]);
     if (savedDaily.length !== daily.size || savedMonthly.length !== monthly.size)

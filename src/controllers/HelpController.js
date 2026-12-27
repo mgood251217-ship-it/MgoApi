@@ -22,7 +22,7 @@ function respond(req, res, success, message, data = []) {
 }
 
 const index = asyncHandler(async (req, res) => {
-    const rows = await Model.getHelps(req.user.user_id, db),
+    const rows = await Model.getHelps(req.user.user_id),
         base = env.uploadUrl.replace(/\/+$/, '');
     for (const row of rows)
         row.picture_link =
@@ -61,7 +61,7 @@ const create = asyncHandler(async (req, res) => {
         picture = await upload(req.file);
         uploading = false;
         const data = HelpRequest.input(req, picture);
-        await Model.createHelp(data, db);
+        await Model.createHelp(data);
         saved = true;
         return respond(req, res, true, 'Berhasil mengirim pengajuan');
     } catch (error) {

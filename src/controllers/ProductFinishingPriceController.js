@@ -11,7 +11,7 @@ class ProductFinishingPriceController {
     }
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids, this.db, this.schema);
+        return this.model.countsForProducts(store, ids, this.schema);
     }
 
     static requiresDimensions(product) {
@@ -35,11 +35,10 @@ class ProductFinishingPriceController {
     }
 
     async getByStore(store, category = 0, validOnly = true) {
-        const rows = await this.model.getByStore(store, category, this.db, this.schema);
+        const rows = await this.model.getByStore(store, category, this.schema);
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
             rows.map((row) => row.product_id),
-            this.db,
             this.schema
         );
         for (const row of rows)
@@ -73,7 +72,7 @@ class ProductFinishingPriceController {
             ),
         ];
         if (!ids.length) return null;
-        if ((await this.finishings.finishingsByIds(store, ids, this.db)).length !== ids.length)
+        if ((await this.finishings.finishingsByIds(store, ids)).length !== ids.length)
             throw new BusinessError('Finishing tidak ditemukan pada toko ini.');
         const rules = (await this.getByStore(store, 0, false)).filter((row) =>
             ids.includes(Number(row.finishing_id))

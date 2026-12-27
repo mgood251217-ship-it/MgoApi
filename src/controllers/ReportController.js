@@ -81,7 +81,8 @@ const index = endpoint(async (req) => {
             salesName = row.name;
         }
     }
-    const unused = await Report.getUnusedProducts(req.report,
+    const unused = await Report.getUnusedProducts(
+        req.report,
         store,
         products.map((row) => row.product_id)
     );
@@ -147,7 +148,8 @@ const piutang = endpoint(async (req) => {
 });
 const transactionsCapture = endpoint(async (req) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
-        rawPayments = await Report.getPaymentsByIntervalDate(req.report,
+        rawPayments = await Report.getPaymentsByIntervalDate(
+            req.report,
             req.user.store_id,
             startDate,
             endDate
@@ -301,7 +303,13 @@ const orderAnalysis = endpoint(async (req) => {
 });
 const transactionsDetail = endpoint(async (req, db) => {
     const { startDate, endDate, search } = ReportRequest.dateRange(req);
-    const orders = await Report.getTransactionOrders(req.report, req.user.store_id, startDate, endDate, search),
+    const orders = await Report.getTransactionOrders(
+            req.report,
+            req.user.store_id,
+            startDate,
+            endDate,
+            search
+        ),
         ids = orders.map((row) => row.order_id);
     const itemsByOrder = Object.create(null),
         paymentsByOrder = Object.create(null),
@@ -321,7 +329,8 @@ const transactionsDetail = endpoint(async (req, db) => {
             (transfersByOrder[transfer.order_id] ??= []).push(transfer);
         }
     }
-    for (const note of await Report.getOrderNotes(req.report, ids)) notesByOrder[note.order_id] = note.note;
+    for (const note of await Report.getOrderNotes(req.report, ids))
+        notesByOrder[note.order_id] = note.note;
     return {
         orders,
         itemsByOrder: phpMap(itemsByOrder),
@@ -359,12 +368,12 @@ const omsetItem = endpoint(async (req) => {
 });
 const productUsed = endpoint(async (req, db) => {
     const { startDate, endDate } = ReportRequest.dateRange(req);
-    return Product.getMaterialUsageByIntervalDate(req.user.store_id, startDate, endDate, db);
+    return Product.getMaterialUsageByIntervalDate(req.user.store_id, startDate, endDate);
 });
 const statistics = endpoint(async (req, db) => {
     const { startDate, endDate } = ReportRequest.dateRange(req),
         store = req.user.store_id,
-        users = await User.getUsersInitial(store, db);
+        users = await User.getUsersInitial(store);
     const receiverCounts = Object.create(null),
         pickupCounts = Object.create(null),
         settingCounts = Object.create(null),
@@ -374,7 +383,12 @@ const statistics = endpoint(async (req, db) => {
         pickup: pickupCounts,
         setting: settingCounts,
     };
-    for (const row of await Report.getEmployeeActivityCounts(req.report, store, startDate, endDate)) {
+    for (const row of await Report.getEmployeeActivityCounts(
+        req.report,
+        store,
+        startDate,
+        endDate
+    )) {
         const target = counters[row.activity];
         if (target && users?.[row.user_id] != null) {
             target[row.user_id] = Number(row.total);

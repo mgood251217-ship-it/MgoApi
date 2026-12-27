@@ -1,13 +1,13 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 const Location = {
-    async checkLocation(id, connection = db) {
-        const [rows] = await connection.query('SELECT 1 FROM locations WHERE store_id = ?', [id]);
+    async checkLocation(id) {
+        const [rows] = await pool.query('SELECT 1 FROM locations WHERE store_id = ?', [id]);
         return rows.length > 0;
     },
 
-    async getAllLocation(connection = db) {
-        const [rows] = await connection.query({
+    async getAllLocation() {
+        const [rows] = await pool.query({
             sql: 'SELECT l.*, s.name FROM locations l JOIN stores s ON l.store_id = s.store_id',
             dateStrings: true,
         });
@@ -22,24 +22,26 @@ const Location = {
         );
     },
 
-    async createLocation(data, connection = db) {
-        await connection.query(
-            'INSERT INTO locations (store_id, latitude, longitude) VALUES (?, ?, ?)',
-            [data.store_id, data.latitude, data.longitude]
-        );
+    async createLocation(data) {
+        await pool.query('INSERT INTO locations (store_id, latitude, longitude) VALUES (?, ?, ?)', [
+            data.store_id,
+            data.latitude,
+            data.longitude,
+        ]);
         return true;
     },
 
-    async updateLocation(data, connection = db) {
-        await connection.query(
-            'UPDATE locations SET latitude = ?, longitude = ? WHERE store_id = ?',
-            [data.latitude, data.longitude, data.store_id]
-        );
+    async updateLocation(data) {
+        await pool.query('UPDATE locations SET latitude = ?, longitude = ? WHERE store_id = ?', [
+            data.latitude,
+            data.longitude,
+            data.store_id,
+        ]);
         return true;
     },
 
-    async deleteLocation(id, connection = db) {
-        await connection.query('DELETE FROM locations WHERE store_id = ?', [id]);
+    async deleteLocation(id) {
+        await pool.query('DELETE FROM locations WHERE store_id = ?', [id]);
         return true;
     },
 };

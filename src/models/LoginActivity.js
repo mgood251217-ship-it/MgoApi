@@ -1,8 +1,8 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 const LoginActivity = {
-    async logLogin(person, address, date, source, administrator = null, connection = db) {
-        await connection.query(
+    async logLogin(person, address, date, source, administrator = null) {
+        await pool.query(
             'INSERT INTO login_activity(user_id,store_id,address,date,source,administrator_id) VALUES(?,?,?,?,?,?)',
             [person.user_id, person.store_id, address, date, source, administrator]
         );

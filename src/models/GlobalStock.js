@@ -1,13 +1,13 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 const Schema = require('./Schema');
 const { conflict } = require('../utils/globalStockNumbers');
 
 const schemas = new WeakMap();
 
 const GlobalStock = {
-    schemaFor(connection) {
-        if (!schemas.has(connection)) schemas.set(connection, new Schema(connection));
-        return schemas.get(connection);
+    schemaFor() {
+        if (!schemas.has(pool)) schemas.set(pool, Schema);
+        return schemas.get(pool);
     },
 
     monthRange(pattern) {
@@ -22,18 +22,13 @@ const GlobalStock = {
         ];
     },
 
-    async catalogColumns(
-        alias,
-        prefix = '',
-        connection = db,
-        schema = GlobalStock.schemaFor(connection)
-    ) {
+    async catalogColumns(alias, prefix = '', schema = GlobalStock.schemaFor()) {
         return (await schema.has('global_stocks', 'variant', 'unit_type'))
             ? `${alias}.variant AS ${prefix}variant,${alias}.unit_type AS ${prefix}unit_type`
             : `${alias}.size AS ${prefix}size`;
     },
 
-    async masterColumn(connection = db, schema = GlobalStock.schemaFor(connection)) {
+    async masterColumn(schema = GlobalStock.schemaFor()) {
         return (await schema.has('global_stocks', 'global_stock_master_id'))
             ? 'gs.global_stock_master_id'
             : 'NULL AS global_stock_master_id';
@@ -74,63 +69,52 @@ const GlobalStock = {
         return data;
     },
 
-    async getGlobalStocksByStoreId(
-        id,
-        store,
-        lock = false,
-        connection = db,
-        schema = GlobalStock.schemaFor(connection)
-    ) {
-        const [rows] = await connection.query(
-            `SELECT gs.id,gs.name,${await GlobalStock.catalogColumns('gs', '', connection, schema)},${await GlobalStock.masterColumn(connection, schema)},gs.price,gsc.name AS cat_name FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.id=? AND gs.store_id=?${lock ? ' FOR UPDATE' : ''}`,
+    async getGlobalStocksByStoreId(id, store, lock = false, schema = GlobalStock.schemaFor()) {
+        const [rows] = await pool.query(
+            `SELECT gs.id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gs.price,gsc.name AS cat_name FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.id=? AND gs.store_id=?${lock ? ' FOR UPDATE' : ''}`,
             [id, store]
         );
         return GlobalStock.catalogRows(rows)[0] || null;
     },
 
-    async getOtherStoresStocks(store, connection = db, schema = GlobalStock.schemaFor(connection)) {
-        const [rows] = await connection.query(
-            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', connection, schema)},${await GlobalStock.masterColumn(connection, schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id!=? ORDER BY gsc.name ASC,gs.name ASC`,
+    async getOtherStoresStocks(store, schema = GlobalStock.schemaFor()) {
+        const [rows] = await pool.query(
+            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id!=? ORDER BY gsc.name ASC,gs.name ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getStockByStoreId(store, connection = db, schema = GlobalStock.schemaFor(connection)) {
-        const [rows] = await connection.query(
-            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', connection, schema)},${await GlobalStock.masterColumn(connection, schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC`,
+    async getStockByStoreId(store, schema = GlobalStock.schemaFor()) {
+        const [rows] = await pool.query(
+            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getStocks(store, connection = db, schema = GlobalStock.schemaFor(connection)) {
+    async getStocks(store, schema = GlobalStock.schemaFor()) {
         const variant = (await schema.has('global_stocks', 'variant', 'unit_type'))
             ? 'gs.variant'
             : 'gs.size';
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `SELECT gs.*,gsc.name AS category_name FROM global_stocks gs JOIN global_stock_categories gsc ON gsc.id=gs.global_stock_category_id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC,${variant} ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getDeliveries(
-        store,
-        pattern,
-        connection = db,
-        schema = GlobalStock.schemaFor(connection)
-    ) {
+    async getDeliveries(store, pattern, schema = GlobalStock.schemaFor()) {
         const [start, end] = GlobalStock.monthRange(pattern);
-        const [rows] = await connection.query(
-            `SELECT d.id,d.qty,d.date,s_from.name AS from_store,s_to.name AS to_store,d.to_store_id,gs_from.name AS item_name,${await GlobalStock.catalogColumns('gs_from', 'item_', connection, schema)},gs_from.price,d.store_id AS sender_id FROM global_stock_deliveries d JOIN stores s_from ON d.store_id=s_from.store_id JOIN stores s_to ON d.to_store_id=s_to.store_id JOIN global_stocks gs_from ON d.global_stock_id=gs_from.id WHERE (d.store_id=? OR d.to_store_id=?) AND d.date>=? AND d.date<=? ORDER BY d.date ASC,d.id ASC`,
+        const [rows] = await pool.query(
+            `SELECT d.id,d.qty,d.date,s_from.name AS from_store,s_to.name AS to_store,d.to_store_id,gs_from.name AS item_name,${await GlobalStock.catalogColumns('gs_from', 'item_', schema)},gs_from.price,d.store_id AS sender_id FROM global_stock_deliveries d JOIN stores s_from ON d.store_id=s_from.store_id JOIN stores s_to ON d.to_store_id=s_to.store_id JOIN global_stocks gs_from ON d.global_stock_id=gs_from.id WHERE (d.store_id=? OR d.to_store_id=?) AND d.date>=? AND d.date<=? ORDER BY d.date ASC,d.id ASC`,
             [store, store, start, end]
         );
         return GlobalStock.catalogRows(rows, 'item_');
     },
 
-    async getMasterDestination(store, master, connection = db) {
-        const [data] = await connection.query(
+    async getMasterDestination(store, master) {
+        const [data] = await pool.query(
             'SELECT id FROM global_stocks WHERE store_id=? AND global_stock_master_id=? ORDER BY id FOR UPDATE',
             [store, master]
         );
@@ -141,10 +125,10 @@ const GlobalStock = {
         return Number(data[0].id);
     },
 
-    async getDailyStock(stock, store, date, direction = null, connection = db) {
+    async getDailyStock(stock, store, date, direction = null) {
         const columns =
             direction === 'in' ? 'id,stock_in' : direction === 'out' ? 'id,stock_out' : 'id';
-        const [data] = await connection.query(
+        const [data] = await pool.query(
             `SELECT ${columns} FROM global_stock_daily_values WHERE global_stock_id=? AND store_id=? AND date=?`,
             [stock, store, date]
         );
@@ -155,23 +139,21 @@ const GlobalStock = {
         return data[0] || null;
     },
 
-    async getStore(id, connection = db) {
-        const [[row]] = await connection.query('SELECT store_id FROM stores WHERE store_id = ?', [
-            id,
-        ]);
+    async getStore(id) {
+        const [[row]] = await pool.query('SELECT store_id FROM stores WHERE store_id = ?', [id]);
         return row || null;
     },
 
-    async getAvailableStores(store_id, connection = db) {
-        const [rows] = await connection.query(
+    async getAvailableStores(store_id) {
+        const [rows] = await pool.query(
             'SELECT store_id, name FROM stores WHERE store_id != ? ORDER BY name ASC',
             [store_id]
         );
         return rows;
     },
 
-    async getCategories(store_id, connection = db) {
-        const [rows] = await connection.query(
+    async getCategories(store_id) {
+        const [rows] = await pool.query(
             `
             SELECT *
             FROM global_stock_categories
@@ -183,8 +165,8 @@ const GlobalStock = {
         return rows;
     },
 
-    async getMonthlyValues(store_id, selected_month, connection = db) {
-        const [rows] = await connection.query(
+    async getMonthlyValues(store_id, selected_month) {
+        const [rows] = await pool.query(
             `SELECT m.global_stock_id, m.month_year,
             CASE WHEN m.month_year = ? THEN m.initial_stock ELSE m.final_stock END AS initial_stock, m.final_stock
             FROM global_stock_monthly_values m
@@ -197,9 +179,9 @@ const GlobalStock = {
         return rows;
     },
 
-    async getDailyValues(store_id, selected_month_param, connection = db) {
+    async getDailyValues(store_id, selected_month_param) {
         const [start, end] = GlobalStock.monthRange(selected_month_param);
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `
             SELECT global_stock_id, DAY(date) as day_date, stock_in, stock_out
             FROM global_stock_daily_values
@@ -210,9 +192,9 @@ const GlobalStock = {
         return rows;
     },
 
-    async getTransferDailyTotals(store_id, month_pattern, connection = db) {
+    async getTransferDailyTotals(store_id, month_pattern) {
         const [start, end] = GlobalStock.monthRange(month_pattern);
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             `SELECT global_stock_id, DAY(date) AS day_date, 0 AS stock_in, SUM(CAST(qty AS DECIMAL(18,4))) AS stock_out
             FROM global_stock_deliveries WHERE store_id = ? AND date >= ? AND date <= ? GROUP BY global_stock_id, DAY(date)
             UNION ALL
@@ -223,8 +205,8 @@ const GlobalStock = {
         return rows;
     },
 
-    async getTransferTotals(stock_id, store_id, date, connection = db) {
-        const [[row]] = await connection.query(
+    async getTransferTotals(stock_id, store_id, date) {
+        const [[row]] = await pool.query(
             `SELECT
             COALESCE(SUM(CASE WHEN to_store_id = ? AND to_global_stock_id = ? THEN CAST(qty AS DECIMAL(18,4)) ELSE 0 END), 0) AS stock_in,
             COALESCE(SUM(CASE WHEN store_id = ? AND global_stock_id = ? THEN CAST(qty AS DECIMAL(18,4)) ELSE 0 END), 0) AS stock_out
@@ -235,135 +217,129 @@ const GlobalStock = {
         return row || null;
     },
 
-    async lockTransferStores(source, destination, connection = db) {
-        const [rows] = await connection.query(
+    async lockTransferStores(source, destination) {
+        const [rows] = await pool.query(
             `SELECT store_id FROM stores WHERE store_id IN (?, ?) ORDER BY store_id FOR UPDATE`,
             [source, destination]
         );
         return rows;
     },
 
-    async createDelivery(store_id, to_store_id, stock_id, to_stock_id, qty, date, connection = db) {
-        await connection.query(
+    async createDelivery(store_id, to_store_id, stock_id, to_stock_id, qty, date) {
+        await pool.query(
             `INSERT INTO global_stock_deliveries (store_id, to_store_id, global_stock_id, to_global_stock_id, qty, date) VALUES (?, ?, ?, ?, ?, ?)`,
             [store_id, to_store_id, stock_id, to_stock_id, qty, date]
         );
         return true;
     },
 
-    async updateDailyStockIn(id, quantity, connection = db) {
-        await connection.query(`UPDATE global_stock_daily_values SET stock_in = ? WHERE id = ?`, [
+    async updateDailyStockIn(id, quantity) {
+        await pool.query(`UPDATE global_stock_daily_values SET stock_in = ? WHERE id = ?`, [
             quantity,
             id,
         ]);
         return true;
     },
 
-    async createDailyStockIn(stock_id, store_id, quantity, date, connection = db) {
-        await connection.query(
+    async createDailyStockIn(stock_id, store_id, quantity, date) {
+        await pool.query(
             `INSERT INTO global_stock_daily_values (global_stock_id, store_id, stock_in, stock_out, date) VALUES (?, ?, ?, 0, ?)`,
             [stock_id, store_id, quantity, date]
         );
         return true;
     },
 
-    async updateDailyStockOut(id, quantity, connection = db) {
-        await connection.query(`UPDATE global_stock_daily_values SET stock_out = ? WHERE id = ?`, [
+    async updateDailyStockOut(id, quantity) {
+        await pool.query(`UPDATE global_stock_daily_values SET stock_out = ? WHERE id = ?`, [
             quantity,
             id,
         ]);
         return true;
     },
 
-    async createDailyStockOut(stock_id, store_id, quantity, date, connection = db) {
-        await connection.query(
+    async createDailyStockOut(stock_id, store_id, quantity, date) {
+        await pool.query(
             `INSERT INTO global_stock_daily_values (global_stock_id, store_id, stock_in, stock_out, date) VALUES (?, ?, 0, ?, ?)`,
             [stock_id, store_id, quantity, date]
         );
         return true;
     },
 
-    async updateDailyStock(id, stock_in, stock_out, connection = db) {
-        await connection.query(
+    async updateDailyStock(id, stock_in, stock_out) {
+        await pool.query(
             `UPDATE global_stock_daily_values SET stock_in = ?, stock_out = ? WHERE id = ?`,
             [stock_in, stock_out, id]
         );
         return true;
     },
 
-    async createDailyStock(stock_id, store_id, stock_in, stock_out, date, connection = db) {
-        await connection.query(
+    async createDailyStock(stock_id, store_id, stock_in, stock_out, date) {
+        await pool.query(
             `INSERT INTO global_stock_daily_values (global_stock_id, store_id, stock_in, stock_out, date) VALUES (?, ?, ?, ?, ?)`,
             [stock_id, store_id, stock_in, stock_out, date]
         );
         return true;
     },
 
-    async getPreviousMonthlyValue(stock_id, store_id, month, connection = db) {
-        const [[row]] = await connection.query(
+    async getPreviousMonthlyValue(stock_id, store_id, month) {
+        const [[row]] = await pool.query(
             `SELECT final_stock FROM global_stock_monthly_values WHERE global_stock_id = ? AND store_id = ? AND month_year < ? ORDER BY month_year DESC LIMIT 1`,
             [stock_id, store_id, month]
         );
         return row || null;
     },
 
-    async getMonthlyValue(stock_id, store_id, month, connection = db) {
-        const [[row]] = await connection.query(
+    async getMonthlyValue(stock_id, store_id, month) {
+        const [[row]] = await pool.query(
             `SELECT id FROM global_stock_monthly_values WHERE global_stock_id = ? AND store_id = ? AND month_year = ?`,
             [stock_id, store_id, month]
         );
         return row || null;
     },
 
-    async createMonthlyValue(stock_id, store_id, month, initial, connection = db) {
-        await connection.query(
+    async createMonthlyValue(stock_id, store_id, month, initial) {
+        await pool.query(
             `INSERT INTO global_stock_monthly_values (global_stock_id, store_id, month_year, initial_stock, final_stock) VALUES (?, ?, ?, ?, ?)`,
             [stock_id, store_id, month, initial, initial]
         );
         return true;
     },
 
-    async getMonthlyValuesFrom(
-        stock_id,
-        store_id,
-        month,
-        connection = db,
-        schema = GlobalStock.schemaFor(connection)
-    ) {
-        const [rows] = await connection.query(
+    async getMonthlyValuesFrom(stock_id, store_id, month, schema = GlobalStock.schemaFor()) {
+        const [rows] = await pool.query(
             `SELECT id, month_year, initial_stock, ${(await schema.has('global_stock_monthly_values', 'opening_adjustment')) ? 'opening_adjustment' : '0 AS opening_adjustment'} FROM global_stock_monthly_values WHERE global_stock_id = ? AND store_id = ? AND month_year >= ? ORDER BY month_year ASC`,
             [stock_id, store_id, month]
         );
         return rows;
     },
 
-    async updateMonthlyInitial(id, initial, connection = db) {
-        await connection.query(
-            `UPDATE global_stock_monthly_values SET initial_stock = ? WHERE id = ?`,
-            [initial, id]
-        );
+    async updateMonthlyInitial(id, initial) {
+        await pool.query(`UPDATE global_stock_monthly_values SET initial_stock = ? WHERE id = ?`, [
+            initial,
+            id,
+        ]);
         return true;
     },
 
-    async getMonthlyMovementTotals(stock_id, store_id, month_pattern, connection = db) {
+    async getMonthlyMovementTotals(stock_id, store_id, month_pattern) {
         const [start, end] = GlobalStock.monthRange(month_pattern);
-        const [[row]] = await connection.query(
+        const [[row]] = await pool.query(
             `SELECT SUM(CAST(stock_in AS DECIMAL(18,4))) as sm, SUM(CAST(stock_out AS DECIMAL(18,4))) as sk FROM global_stock_daily_values WHERE global_stock_id = ? AND store_id = ? AND date >= ? AND date <= ?`,
             [stock_id, store_id, start, end]
         );
         return row || null;
     },
 
-    async updateMonthlyFinal(id, final, connection = db) {
-        await connection.query(
-            `UPDATE global_stock_monthly_values SET final_stock = ? WHERE id = ?`,
-            [final, id]
-        );
+    async updateMonthlyFinal(id, final) {
+        await pool.query(`UPDATE global_stock_monthly_values SET final_stock = ? WHERE id = ?`, [
+            final,
+            id,
+        ]);
         return true;
     },
 
-    async updateCurrentStock(id, store_id, connection = db) {
-        await connection.query(
+    async updateCurrentStock(id, store_id) {
+        await pool.query(
             `UPDATE global_stocks SET current_stock = (SELECT final_stock FROM global_stock_monthly_values
             WHERE global_stock_id = ? AND store_id = ? ORDER BY month_year DESC LIMIT 1) WHERE id = ? AND store_id = ?`,
             [id, store_id, id, store_id]

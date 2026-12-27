@@ -1,4 +1,3 @@
-const pool = require('../../config/db');
 const Base = require('../FinishingMigration');
 
 const FinishingMigration = {
@@ -6,12 +5,12 @@ const FinishingMigration = {
 
     async rows(table, store, source, csv, snapshot, schema = null) {
         schema ??= Base.schemaFor();
-        return Base.rows(table, store, source, csv, snapshot, pool, schema);
+        return Base.rows(table, store, source, csv, snapshot, schema);
     },
 
     async linkedProducts(store, id, schema = null) {
         schema ??= Base.schemaFor();
-        return Base.linkedProducts(store, id, pool, schema);
+        return Base.linkedProducts(store, id, schema);
     },
 
     async updateRow(table, row, data, schema = null) {

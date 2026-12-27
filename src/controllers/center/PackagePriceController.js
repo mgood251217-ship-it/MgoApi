@@ -39,7 +39,7 @@ async function assign(model, store, product, id, db, schema) {
     await model.find('finishings', store, id, true);
     await model.find('products', store, product, true);
     const allowed =
-        (await Finishings.allowedIdsByProducts(store, [product], db, schema))[product] || [];
+        (await Finishings.allowedIdsByProducts(store, [product], schema))[product] || [];
     if (!allowed.includes(id)) {
         if (!(await schema.has('products', 'finishing_ids')))
             throw new BusinessError('Pengaturan finishing produk belum tersedia.');

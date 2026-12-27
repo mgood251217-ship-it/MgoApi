@@ -82,7 +82,7 @@ function save(creating) {
                     : [];
                 const notified =
                     !!fields.length &&
-                    (await new Notification(db, new Schema(db)).centerChanged(
+                    (await new Notification(db, Schema).centerChanged(
                         'STORE_UPDATE',
                         store,
                         admin,

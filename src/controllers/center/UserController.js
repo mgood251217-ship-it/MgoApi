@@ -95,7 +95,7 @@ function save(creating) {
                 const user = id ? await model.save(data, id) : await model.save(data);
                 const notified =
                     creating &&
-                    (await new Notification(db, new Schema(db)).centerChanged(
+                    (await new Notification(db, Schema).centerChanged(
                         'USER_CREATE',
                         data.store_id,
                         admin,
@@ -152,7 +152,7 @@ const move = asyncHandler(async (req, res) => {
                 await stores.authorize(store, admin, true);
             if (Number(row.store_id) === target) return { stores: [], notified: false };
             await model.move(id, target);
-            const notification = new Notification(db, new Schema(db)),
+            const notification = new Notification(db, Schema),
                 data = { user_id: id, from_store_id: row.store_id, to_store_id: target };
             const notified = await notification.centerChanged('USER_MOVE', target, admin, data);
             await notification.centerChanged('USER_MOVE', row.store_id, admin, data);

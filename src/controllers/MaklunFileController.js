@@ -131,7 +131,7 @@ const complete = handler(async (req, res) => {
         throw new BusinessError('Isi unggahan belum sesuai. Silakan lanjutkan upload.');
     if (!row.ready) {
         await Model.complete(row.id);
-        const notification = new Notification(pool, new Schema(pool));
+        const notification = new Notification(pool, Schema);
         let destinations = [];
         try {
             destinations = await Model.destinations(order, scope.store_id);

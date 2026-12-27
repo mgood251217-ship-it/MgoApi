@@ -65,7 +65,6 @@ const index = read(async ({ req, db, schema, stores, store }) => {
                       await Promotions.rulesForProducts(
                           store,
                           products.map((p) => p.product_id),
-                          db,
                           schema
                       )
                   ).map((r) => [r.product_id, r])

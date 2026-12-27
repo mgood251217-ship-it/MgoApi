@@ -74,8 +74,7 @@ function action(deleting) {
                     source,
                     csv,
                     snapshot,
-                    schema,
-                    db
+                    schema
                 )) {
                     const data =
                         snapshot && row[snapshot]
@@ -110,11 +109,11 @@ function action(deleting) {
                             changes[snapshot] = JSON.stringify(data);
                     }
                     if (Object.keys(changes).length) {
-                        await migration.updateRow(table, row, changes, schema, db);
+                        await migration.updateRow(table, row, changes, schema);
                         counts[table] = (counts[table] || 0) + 1;
                     }
                 }
-            for (const product of await migration.linkedProducts(store, source, schema, db)) {
+            for (const product of await migration.linkedProducts(store, source, schema)) {
                 const ids = Finishing.ids(product.finishing_ids).flatMap((id) =>
                     id === source ? (deleting ? [] : [target]) : [id]
                 );

@@ -1,8 +1,8 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 const FailureReason = {
-    async getAll(connection = db) {
-        const [rows] = await connection.query(
+    async getAll() {
+        const [rows] = await pool.query(
             "SELECT failure_reason_id,type,name FROM failure_reasons WHERE type IN ('design','print','finishing') ORDER BY type,name"
         );
         return rows.map((row) => ({
@@ -11,17 +11,17 @@ const FailureReason = {
         }));
     },
 
-    async getByIds(ids, connection = db) {
+    async getByIds(ids) {
         if (!ids.length) return [];
-        const [rows] = await connection.query(
+        const [rows] = await pool.query(
             'SELECT failure_reason_id,type,name FROM failure_reasons WHERE failure_reason_id IN (?)',
             [ids]
         );
         return rows;
     },
 
-    async findOrCreate(type, name, connection = db) {
-        const [result] = await connection.query(
+    async findOrCreate(type, name) {
+        const [result] = await pool.query(
             'INSERT INTO failure_reasons(type,name) VALUES(?,?) ON DUPLICATE KEY UPDATE failure_reason_id=LAST_INSERT_ID(failure_reason_id)',
             [type, name]
         );

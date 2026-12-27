@@ -1,7 +1,7 @@
-const db = require('../config/db');
+const pool = require('../config/db');
 
 async function getTutorials() {
-    const [rows] = await db.query({
+    const [rows] = await pool.query({
         sql: 'SELECT * FROM tutorials ORDER BY created_at DESC,id DESC',
         dateStrings: true,
     });

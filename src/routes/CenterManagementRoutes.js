@@ -16,6 +16,8 @@ router.post('/users', form.single('picture'), users.create);
 router.post('/users/migrate', permit('migrate_user'), users.migrate);
 router.post('/users/:id/update', form.single('picture'), users.update);
 router.post('/users/:id/delete', users.delete);
+router.put('/users/:id', form.single('picture'), users.update);
+router.delete('/users/:id', users.delete);
 router.post('/users/:id/restore', users.restore);
 router.post('/users/:id/move', users.move);
 router.get('/stores', stores.index);
@@ -24,6 +26,7 @@ router.get('/context', stores.context);
 router.post('/stores', permit('add_store'), form.single('logo'), stores.create);
 router.post('/stores/copy-catalog', permit('copy_store_catalog'), stores.copy);
 router.post('/stores/:storeId/update', store, permit('edit_store'), stores.update);
+router.put('/stores/:storeId', store, permit('edit_store'), form.single('logo'), stores.update);
 router.post('/stores/:storeId/desktop-login', store, permit('set_session'), stores.desktop);
 router.post(
     '/stores/:storeId/users/:id/desktop-login',

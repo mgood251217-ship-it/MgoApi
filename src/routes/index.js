@@ -1,6 +1,7 @@
 const express = require('express');
 const asyncHandler = require('../middleware/asyncHandler');
 const { error } = require('../utils/response');
+const resourceRoutes = require('./ResourceRoutes');
 const authActions = require('./AuthRoutes');
 const userActions = require('./UserRoutes');
 const helpActions = require('./HelpRoutes');
@@ -51,6 +52,31 @@ const handlers = new Map(
 );
 
 const router = express.Router();
+const bindParams = (route) => (req, res, next) => {
+    for (const [param, key] of Object.entries(route.body || {})) {
+        req.body = { ...(req.body || {}), [key]: req.params[param] };
+    }
+    for (const [param, key] of Object.entries(route.query || {})) {
+        req.query = { ...(req.query || {}), [key]: req.params[param] };
+    }
+    return next();
+};
+
+const registeredResourceRoutes = new Set();
+for (const route of resourceRoutes) {
+    const action = actions[route.action];
+    if (!action) throw new Error(`Route resource tidak punya action lama: ${route.action}`);
+    const key = `${route.method.toUpperCase()} ${route.path}`;
+    if (registeredResourceRoutes.has(key)) throw new Error(`Route resource duplikat: ${key}`);
+    registeredResourceRoutes.add(key);
+    router[route.method](
+        route.path,
+        ...action.middlewares,
+        bindParams(route),
+        asyncHandler(action.handler)
+    );
+}
+
 router.all('/', (req, res, next) => {
     const action = req.query.action;
     const route =

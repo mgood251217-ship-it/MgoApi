@@ -25,10 +25,13 @@ const Payment = {
 
     async find(id, store) {
         return (
-            await pool.query('SELECT * FROM payment WHERE payment_id=? AND store_id=? FOR UPDATE', [
-                id,
-                store,
-            ])
+            await pool.query(
+                {
+                    sql: 'SELECT * FROM payment WHERE payment_id=? AND store_id=? FOR UPDATE',
+                    dateStrings: true,
+                },
+                [id, store]
+            )
         )[0][0];
     },
 

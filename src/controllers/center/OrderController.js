@@ -1,4 +1,4 @@
-const Model = require('../../models/center/Order');
+const Order = require('../../models/center/Order');
 const Stores = require('../../models/center/Store');
 const Payments = require('../../models/center/Payment');
 const Products = require('../../models/center/Product');
@@ -26,9 +26,7 @@ const index = asyncHandler(async (req, res) => {
                         ? Input.id(req.query.store_id)
                         : (stores[0]?.store_id ?? null);
             if (store) await Stores.authorize(store, req.administrator.administrator_id, db);
-            const result = store
-                ? await new Model(db).listing(store, input)
-                : { orders: [], total: 0 };
+            const result = store ? await Order.listing(store, input, db) : { orders: [], total: 0 };
             const payments = new Map((result.payments || []).map((row) => [row.order_id, row])),
                 projects = new Map((result.projects || []).map((row) => [row.order_id, row])),
                 users = new Map((result.users || []).map((row) => [row.user_id, row.initial]));
@@ -119,10 +117,9 @@ const deleteOrder = asyncHandler(async (req, res) => {
     const notified = await transaction(async (db) => {
         await Stores.authorize(store, req.administrator.administrator_id, db, true);
         const items = new Items(db, store),
-            row = await items.ownedOrder(order, true),
-            model = new Model(db);
-        const dates = await model.paymentDates(order, store);
-        await model.clearDependencies(order);
+            row = await items.ownedOrder(order, true);
+        const dates = await Order.paymentDates(order, store, db);
+        await Order.clearDependencies(order, db);
         await new Activity(db).record(
             store,
             'ORDER_DELETE',
@@ -132,7 +129,7 @@ const deleteOrder = asyncHandler(async (req, res) => {
             req.administrator.administrator_id
         );
         await items.orders.archiveOrder(row, req.administrator.administrator_id, dateTime(), db);
-        await model.archiveItems(order, store);
+        await Order.archiveItems(order, store, db);
         await items.orders.deleteOrderAndItems(order, db);
         if (dates.length)
             for (const date of new Set([...dates, dateTime().slice(0, 10)]))
@@ -160,8 +157,7 @@ const clear = asyncHandler(async (req, res) => {
         await Stores.authorize(store, req.administrator.administrator_id, db, true);
         const items = new Items(db, store);
         await items.ownedOrder(order, true);
-        const model = new Model(db);
-        const rows = await model.items(order, store);
+        const rows = await Order.items(order, store, db);
         for (const row of rows) {
             if (
                 !row.tier_price_data &&
@@ -175,14 +171,15 @@ const clear = asyncHandler(async (req, res) => {
                     pack ? 0 : Number(size?.[2] || 0)
                 );
                 for (const entry of finishing.stocks)
-                    await model.restoreFinishing(
+                    await Order.restoreFinishing(
                         entry.finishing_id,
                         store,
-                        entry.qty * Number(row.quantity)
+                        entry.qty * Number(row.quantity),
+                        db
                     );
             } else await items.tiers.adjustStock(store, row, null);
         }
-        await model.clearItems(order, store);
+        await Order.clearItems(order, store, db);
     });
     return success(
         res,

@@ -10,7 +10,7 @@ const transaction = require('../../utils/centerTransaction');
 const publish = require('../../utils/centerCache');
 const { tracksStock, productUnitType } = require('../../utils/productStock');
 const { dateTime } = require('../../utils/orderValues');
-const asyncHandler = require('../../middleware/asyncHandler');
+
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const fold = (value) => String(value).trim().toUpperCase();
@@ -36,7 +36,10 @@ async function finishing(model, source, target, id, map, strict = true, db, sche
     const row = (await model.finishings(source)).find((f) => Number(f.finishing_id) === id);
     if (!row) throw new BusinessError('Finishing sumber tidak tersedia.');
     const cat = await category(model, target, row.category, db, schema),
-        old = await model.matching('finishings', target, { category_id: cat, name: row.name });
+        old = await model.matching('finishings', target, {
+            category_id: cat,
+            name: row.name,
+        });
     if (old && strict && productUnitType(old) !== productUnitType(row))
         throw new BusinessError('Satuan finishing berbeda di cabang tujuan.');
     const next =
@@ -133,7 +136,7 @@ async function variants(model, core, source, target, product, next, map, configu
     }
 }
 function copy(onlyFinishings) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         const source = req.centerStore,
             input = req.body,
             ids = Input.ids(input[onlyFinishings ? 'finishing_ids' : 'product_ids']),
@@ -144,10 +147,10 @@ function copy(onlyFinishings) {
             const model = Model,
                 schema = Model.schemaFor(),
                 stores = Stores,
-                core = new Variants(db, schema),
-                bundles = new Bundles(db, schema),
-                laser = new Laser(db, schema),
-                packages = new Packages(db, schema),
+                core = Variants.create(db, schema),
+                bundles = Bundles.create(db, schema),
+                laser = Laser.create(db, schema),
+                packages = Packages.create(db, schema),
                 allowed = Finishings;
             for (const store of [source, ...targets].sort((a, b) => a - b))
                 await stores.authorize(store, req.administrator.administrator_id, true);
@@ -437,6 +440,15 @@ function copy(onlyFinishings) {
             ...counts,
             cache_updated: await publish(targets, require('./ProductController').modules),
         });
-    });
+    };
 }
-module.exports = { products: copy(false), finishings: copy(true) };
+const ProductCopyController = {
+    async products(req, res, next) {
+        return copy(false)(req, res, next);
+    },
+    async finishings(req, res, next) {
+        return copy(true)(req, res, next);
+    },
+};
+
+module.exports = ProductCopyController;

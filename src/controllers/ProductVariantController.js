@@ -5,17 +5,21 @@ const ProductionComponent = require('../models/ProductionComponent');
 const BusinessError = require('../utils/BusinessError');
 const { json, round } = require('../utils/orderValues');
 
-class ProductVariantController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductVariant;
-        this.components = ProductionComponent;
-    }
+const ProductVariantController = {
+    create(db, schema) {
+        const controller = Object.create(ProductVariantController);
+        Object.assign(controller, {
+            db,
+            schema,
+            model: ProductVariant,
+            components: ProductionComponent,
+        });
+        return controller;
+    },
 
     isAvailable() {
         return this.model.isAvailable(this.schema);
-    }
+    },
 
     async getByProducts(store, ids) {
         ids = [...new Set(ids.map(Number))];
@@ -53,13 +57,13 @@ class ProductVariantController {
             (result[row.product_id] ||= []).push(row);
         }
         return result;
-    }
+    },
 
     async getByProduct(store, product) {
         return (await this.getByProducts(store, [product]))[product] || [];
-    }
+    },
 
-    static usesLegacyHourlyRate(row, data = json(row.product_variant_data || 'null')) {
+    usesLegacyHourlyRate(row, data = json(row.product_variant_data || 'null')) {
         return (
             (row.variant_unit_type ?? row.unit_type) === 'MENIT' &&
             ['PCS', '~'].includes(data?.unit_type) &&
@@ -68,9 +72,9 @@ class ProductVariantController {
                 .trim()
                 .toUpperCase() === 'SETTING'
         );
-    }
+    },
 
-    static snapshot(row) {
+    snapshot(row) {
         if (!row.product_variant_data) return null;
         const data = json(row.product_variant_data);
         if (!Array.isArray(data?.components))
@@ -106,9 +110,9 @@ class ProductVariantController {
                 : (data.unit_type ?? row.current_unit_type ?? row.unit_type ?? 'PCS'),
             _legacy_options: data.legacy_options ?? data.options ?? options,
         };
-    }
+    },
 
-    static productionData(variant) {
+    productionData(variant) {
         const data = {
             components: variant.components,
             category: variant.category,
@@ -117,9 +121,9 @@ class ProductVariantController {
         if (variant.components.some((row) => !row.component_id))
             data.legacy_options = variant._legacy_options ?? variant.options;
         return data;
-    }
+    },
 
-    static describe(rows) {
+    describe(rows) {
         return rows.map((row) => {
             row.variant = this.snapshot(row);
             row.product_variant_id ??= null;
@@ -135,7 +139,7 @@ class ProductVariantController {
                 delete row[field];
             return row;
         });
-    }
+    },
 
     async resolve(store, product, input) {
         const id = ProductVariantRequest.validate(input);
@@ -181,7 +185,7 @@ class ProductVariantController {
             category: product.category,
             unit_type: product.unit_type || 'PCS',
         };
-    }
+    },
 
     async productionRows(
         store,
@@ -255,7 +259,7 @@ class ProductVariantController {
             }
         }
         return [...totals.values()];
-    }
-}
+    },
+};
 
 module.exports = ProductVariantController;

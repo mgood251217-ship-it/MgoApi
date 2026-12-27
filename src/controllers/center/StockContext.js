@@ -3,12 +3,12 @@ const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/StockRequest');
 const transaction = require('../../utils/centerTransaction');
 const publish = require('../../utils/centerCache');
-const asyncHandler = require('../../middleware/asyncHandler');
+
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const { read } = require('./CatalogContext');
 function write(handler, all = false) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         if (all && req.administrator.access !== 'ALL') {
             const e = new BusinessError('Halaman ini hanya untuk akun dengan akses ALL.');
             e.status = 403;
@@ -29,7 +29,10 @@ function write(handler, all = false) {
             });
         });
         const { _stores = [store], ...data } = result ?? {};
-        return success(res, { ...data, cache_updated: await publish(_stores, ['global_stocks']) });
-    });
+        return success(res, {
+            ...data,
+            cache_updated: await publish(_stores, ['global_stocks']),
+        });
+    };
 }
 module.exports = { read, write, Input };

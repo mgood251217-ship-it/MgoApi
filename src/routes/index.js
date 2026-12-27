@@ -1,4 +1,5 @@
 const express = require('express');
+const asyncHandler = require('../middleware/asyncHandler');
 const { error } = require('../utils/response');
 const authActions = require('./AuthRoutes');
 const userActions = require('./UserRoutes');
@@ -45,7 +46,7 @@ const actions = {
 const handlers = new Map(
     Object.entries(actions).map(([action, route]) => [
         action,
-        express.Router().all('/', ...route.middlewares, route.handler),
+        express.Router().all('/', ...route.middlewares, asyncHandler(route.handler)),
     ])
 );
 

@@ -173,7 +173,10 @@ function group(rows, categoryKey) {
             products.get(name).rows.push(row);
         }
         g.products = [...products.values()].sort((a, b) =>
-            a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+            a.name.localeCompare(b.name, undefined, {
+                numeric: true,
+                sensitivity: 'base',
+            })
         );
         for (const p of g.products)
             p.rows.sort(
@@ -188,4 +191,15 @@ function group(rows, categoryKey) {
     }
     return groups;
 }
-module.exports = { identity, hash, fold, match, category, create, autoLink, apply, provide, group };
+module.exports = {
+    identity,
+    hash,
+    fold,
+    match,
+    category,
+    create,
+    autoLink,
+    apply,
+    provide,
+    group,
+};

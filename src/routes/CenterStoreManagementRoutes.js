@@ -1,4 +1,5 @@
-const router = require('express').Router({ mergeParams: true });
+const asyncRouter = require('./asyncRouter');
+const router = asyncRouter(require('express').Router({ mergeParams: true }));
 const orders = require('../controllers/center/OrderController');
 const payments = require('../controllers/center/PaymentController');
 const finance = require('../controllers/center/FinanceController');

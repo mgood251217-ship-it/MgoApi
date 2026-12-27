@@ -18,19 +18,23 @@ const { number, integer, round, json, phpJson, key } = require('../utils/orderVa
 const BusinessError = require('../utils/BusinessError');
 const { isDeepStrictEqual } = require('util');
 
-class OrderItemController {
-    constructor(db, store) {
-        this.db = db;
-        this.store = Number(store);
-        this.schema = Schema;
-        this.orders = Order;
-        this.tiers = new Tier(db, this.schema);
-        this.variants = new Variant(db, this.schema);
-        this.packages = new Package(db, this.schema);
-        this.laser = new Laser(db, this.schema);
-        this.finishings = new Finishing(db, this.schema);
-        this.bundles = new Bundle(db, this.schema);
-    }
+const OrderItemController = {
+    create(db, store) {
+        const controller = Object.create(OrderItemController);
+        Object.assign(controller, {
+            db,
+            store: Number(store),
+            schema: Schema,
+            orders: Order,
+            tiers: Tier.create(db, Schema),
+            variants: Variant.create(db, Schema),
+            packages: Package.create(db, Schema),
+            laser: Laser.create(db, Schema),
+            finishings: Finishing.create(db, Schema),
+            bundles: Bundle.create(db, Schema),
+        });
+        return controller;
+    },
 
     async ownedOrder(order, lock = false) {
         const [[row]] = await this.db.query(
@@ -39,7 +43,7 @@ class OrderItemController {
         );
         if (!row) throw new BusinessError('Nota tidak ditemukan pada toko ini.');
         return row;
-    }
+    },
 
     async finishingData(value, length, width) {
         const ids = OrderItemRequest.finishingIds(value);
@@ -52,7 +56,7 @@ class OrderItemController {
                 qty: length > 0 && width > 0 ? length * width : 1,
             })),
         };
-    }
+    },
 
     requiredStock(product, qty, length, width, weight, pack) {
         if (pack && !Package.requiresDimensions(product)) return qty;
@@ -60,7 +64,7 @@ class OrderItemController {
         if (length > 0 && width > 0) return length * width * qty;
         if (weight > 0) return weight * qty;
         return qty;
-    }
+    },
 
     calculate(product, base, finishing, qty, length, width, time, weight, size) {
         let unit = base + finishing;
@@ -107,7 +111,7 @@ class OrderItemController {
             size,
             amount,
         };
-    }
+    },
 
     async prepare(data, preview = false) {
         if (data.item_type === 'finishing') {
@@ -264,7 +268,7 @@ class OrderItemController {
             !!pack || !!(laser && laser.price !== null)
         );
         return item;
-    }
+    },
 
     async prepareFinishing(input) {
         const [[column]] = await this.db.query(
@@ -363,7 +367,7 @@ class OrderItemController {
             laser_product_id: null,
             tier_price_data: JSON.stringify(snapshot),
         };
-    }
+    },
 
     async prepareBundle(product, input) {
         if (!(await this.bundles.model.isAvailable(this.schema))) return null;
@@ -503,7 +507,7 @@ class OrderItemController {
             bundle_stock: snapshot.stock,
             tier_price_data: JSON.stringify(data),
         };
-    }
+    },
 
     async handles(input) {
         if (!(await this.tiers.isAvailable())) return false;
@@ -518,7 +522,7 @@ class OrderItemController {
             !!Number(input.product_variant_id) ||
             (await this.variants.getByProduct(this.store, product)).length > 0
         );
-    }
+    },
 
     async total(order) {
         let total = 0;
@@ -553,7 +557,7 @@ class OrderItemController {
         const result = Number(cents < 0n ? -((-cents + 49999n) / 50000n) : cents / 50000n) * 500;
         await this.orders.updateOrderTotal(order, result, this.db);
         return result;
-    }
+    },
 
     async paymentStatus(order) {
         const [[paid]] = await this.db.query(
@@ -566,12 +570,12 @@ class OrderItemController {
             Number(paid.total) >= total ? 'LUNAS' : 'DP',
             this.db
         );
-    }
+    },
 
     async finish(order) {
         await this.total(order);
         await this.paymentStatus(order);
-    }
+    },
 
     async save(input, editing = false) {
         const order = integer(input.order_id),
@@ -694,7 +698,7 @@ class OrderItemController {
             modern: false,
             order,
         };
-    }
+    },
 
     async delete(id) {
         let row = await this.orders.getOrderItem(id, this.store, false, this.db);
@@ -738,7 +742,7 @@ class OrderItemController {
                 ? 'Item dihapus, stok dan harga bertingkat diperbarui.'
                 : 'Item berhasil dihapus dan stok dikembalikan.',
         };
-    }
-}
+    },
+};
 
 module.exports = OrderItemController;

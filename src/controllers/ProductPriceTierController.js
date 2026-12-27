@@ -11,30 +11,30 @@ const {
 const { round, json, key, number, integer } = require('../utils/orderValues');
 const BusinessError = require('../utils/BusinessError');
 
-class ProductPriceTierController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductPriceTier;
-    }
+const ProductPriceTierController = {
+    create(db, schema) {
+        const controller = Object.create(ProductPriceTierController);
+        Object.assign(controller, { db, schema, model: ProductPriceTier });
+        return controller;
+    },
 
     isAvailable() {
         return this.model.isAvailable(this.schema);
-    }
+    },
 
     rulesForProducts(store, ids) {
         return this.model.rulesForProducts(store, ids, this.schema);
-    }
+    },
 
     rulesForVariants(store, product) {
         return this.model.rulesForVariants(store, product, this.schema);
-    }
+    },
 
     rules(store, product, variant = 0) {
         return this.model.rules(store, product, variant, this.schema);
-    }
+    },
 
-    static isWeightMaterial(product) {
+    isWeightMaterial(product) {
         const unit = productUnitType(product);
         return (
             unit === 'KG' ||
@@ -43,9 +43,9 @@ class ProductPriceTierController {
                     .toUpperCase()
                     .includes('BAHAN'))
         );
-    }
+    },
 
-    static usesTime(product) {
+    usesTime(product) {
         return (
             productUnitType(product) === 'MENIT' ||
             (['PCS', '~'].includes(productUnitType(product)) &&
@@ -58,9 +58,9 @@ class ProductPriceTierController {
                         .toUpperCase()
                 ))
         );
-    }
+    },
 
-    static measure(product) {
+    measure(product) {
         const unit = productUnitType(product);
         if (this.usesTime(product)) return null;
         if (['PCS', '~'].includes(unit)) return 'pcs';
@@ -75,9 +75,9 @@ class ProductPriceTierController {
         )
             return 'm2';
         return null;
-    }
+    },
 
-    static choose(rules, quantity) {
+    choose(rules, quantity) {
         return rules.reduce(
             (selected, rule) =>
                 round(quantity, 8) > Number(rule.quantity_above) &&
@@ -86,16 +86,16 @@ class ProductPriceTierController {
                     : selected,
             null
         );
-    }
+    },
 
-    static weightFromSize(size) {
+    weightFromSize(size) {
         const m = String(size)
             .trim()
             .match(/^(\d+(?:\.\d+)?)(?:\s*KG)?$/i);
         return m ? Number(m[1]) : 0;
-    }
+    },
 
-    static weightInput(product, value, size) {
+    weightInput(product, value, size) {
         const weight = number(value) > 0 ? number(value) : this.weightFromSize(size);
         if (
             String(product.unit_type).trim().toUpperCase() === 'KG' &&
@@ -103,9 +103,9 @@ class ProductPriceTierController {
         )
             throw new BusinessError('Berat harus lebih dari 0 kg.');
         return weight;
-    }
+    },
 
-    static timeFromSize(size) {
+    timeFromSize(size) {
         const both = String(size)
             .trim()
             .match(/^(\d+(?:\.\d+)?)\s*Jam\s+(\d+(?:\.\d+)?)\s*Menit$/i);
@@ -114,9 +114,9 @@ class ProductPriceTierController {
             .trim()
             .match(/^(\d+(?:\.\d+)?)(?:\s*Menit)?$/i);
         return m ? Number(m[1]) : 0;
-    }
+    },
 
-    static unitLabel(measure) {
+    unitLabel(measure) {
         return (
             {
                 m2: 'm²',
@@ -124,16 +124,16 @@ class ProductPriceTierController {
                 pcs: 'pcs',
             }[measure] || 'pcs'
         );
-    }
+    },
 
-    static minimumAmount(product) {
+    minimumAmount(product) {
         return String(product.category).trim().toUpperCase() === 'AKRILIK' &&
             String(product.name).trim().toUpperCase() === 'PRINT UV'
             ? 7500
             : 0;
-    }
+    },
 
-    static snapshot(row) {
+    snapshot(row) {
         if (!row?.tier_price_data) return null;
         const data = json(row.tier_price_data);
         if (
@@ -148,13 +148,13 @@ class ProductPriceTierController {
         )
             throw Error('Data aturan harga pada item tidak lengkap.');
         return data;
-    }
+    },
 
-    static hasPromotion(row) {
+    hasPromotion(row) {
         return !!this.snapshot(row)?.promotion;
-    }
+    },
 
-    static stock(item) {
+    stock(item) {
         if (item.bundle_stock) return item.bundle_stock;
         const products = {},
             finishings = {},
@@ -166,9 +166,9 @@ class ProductPriceTierController {
             products: Object.keys(products).length ? products : [],
             finishings: Object.keys(finishings).length ? finishings : [],
         };
-    }
+    },
 
-    static unit(data, rule) {
+    unit(data, rule) {
         return round(
             Math.max(
                 0,
@@ -176,20 +176,20 @@ class ProductPriceTierController {
                     (rule ? Number(data.factor) * (Number(rule.price) - Number(data.base)) : 0)
             )
         );
-    }
+    },
 
-    static amount(data, unit, qty) {
+    amount(data, unit, qty) {
         if (data.promotion) qty = Promotion.calculate(data.promotion, qty).paid_quantity;
         return round(Math.max(unit * qty, Number(data.minimum_amount || 0)));
-    }
+    },
 
-    static group(row, data) {
+    group(row, data) {
         return (
             row.product_id +
             ':' +
             (data.variant_tiers ? Number(row.product_variant_id ?? data.variant) : 0)
         );
-    }
+    },
 
     async preview(item, product, store, input, discount, special = false) {
         if (!(await this.isAvailable())) return;
@@ -349,7 +349,7 @@ class ProductPriceTierController {
             quantity_above: rule?.quantity_above ?? null,
             price: rule?.price ?? null,
         };
-    }
+    },
 
     async legacyStock(row) {
         const product = await this.model.getProduct(row.store_id, row.product_id),
@@ -383,7 +383,7 @@ class ProductPriceTierController {
             products: Object.keys(products).length ? products : [],
             finishings: Object.keys(finishings).length ? finishings : [],
         };
-    }
+    },
 
     async adjustStock(store, old, item) {
         const delta = {
@@ -419,7 +419,7 @@ class ProductPriceTierController {
                     [value, id, store]
                 );
             }
-    }
+    },
 
     async refresh(store, order) {
         const groups = {};
@@ -469,9 +469,9 @@ class ProductPriceTierController {
                 );
             }
         }
-    }
+    },
 
-    static describe(items, unitSchema = 0) {
+    describe(items, unitSchema = 0) {
         const totals = {};
         for (const row of items) {
             const saved = this.snapshot(row);
@@ -524,7 +524,7 @@ class ProductPriceTierController {
             delete row.tier_price_data;
         }
         return Variant.describe(items);
-    }
-}
+    },
+};
 
 module.exports = ProductPriceTierController;

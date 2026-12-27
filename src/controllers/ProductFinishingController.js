@@ -1,11 +1,11 @@
 const ProductFinishing = require('../models/ProductFinishing');
 
-class ProductFinishingController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductFinishing;
-    }
+const ProductFinishingController = {
+    create(db, schema) {
+        const controller = Object.create(ProductFinishingController);
+        Object.assign(controller, { db, schema, model: ProductFinishing });
+        return controller;
+    },
 
     async getByProduct(store, product, item = 0) {
         const rows = await this.model.getByProduct(store, product, this.schema);
@@ -16,7 +16,7 @@ class ProductFinishingController {
                 previous.filter((id) => !rows.some((row) => Number(row.finishing_id) === id))
             )
         );
-    }
+    },
 
     async validate(store, product, value, item = 0) {
         const ids = require('./ProductLaserConversionController').finishingIds(value),
@@ -33,7 +33,7 @@ class ProductFinishingController {
             throw new BusinessError(
                 'Finishing tidak tersedia untuk produk ini. Lepas finishing tersebut atau perbarui aplikasi.'
             );
-    }
-}
+    },
+};
 
 module.exports = ProductFinishingController;

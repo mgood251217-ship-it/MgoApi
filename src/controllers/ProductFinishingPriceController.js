@@ -2,19 +2,23 @@ const ProductFinishingPrice = require('../models/ProductFinishingPrice');
 const ProductFinishing = require('../models/ProductFinishing');
 const { productUnitType } = require('../utils/productStock');
 
-class ProductFinishingPriceController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductFinishingPrice;
-        this.finishings = ProductFinishing;
-    }
+const ProductFinishingPriceController = {
+    create(db, schema) {
+        const controller = Object.create(ProductFinishingPriceController);
+        Object.assign(controller, {
+            db,
+            schema,
+            model: ProductFinishingPrice,
+            finishings: ProductFinishing,
+        });
+        return controller;
+    },
 
     countsForProducts(store, ids) {
         return this.model.countsForProducts(store, ids, this.schema);
-    }
+    },
 
-    static requiresDimensions(product) {
+    requiresDimensions(product) {
         return (
             ['INDOOR', 'OUTDOOR'].includes(
                 String(product.category || '')
@@ -22,9 +26,9 @@ class ProductFinishingPriceController {
                     .toUpperCase()
             ) && productUnitType(product) === 'M2'
         );
-    }
+    },
 
-    static supportsDimensions(product) {
+    supportsDimensions(product) {
         return (
             this.requiresDimensions(product) ||
             (String(product.category || '')
@@ -32,7 +36,7 @@ class ProductFinishingPriceController {
                 .toUpperCase() === 'LASER A3' &&
                 ['PCS', '~'].includes(product.unit_type))
         );
-    }
+    },
 
     async getByStore(store, category = 0, validOnly = true) {
         const rows = await this.model.getByStore(store, category, this.schema);
@@ -47,9 +51,9 @@ class ProductFinishingPriceController {
                     (allowed[row.product_id] || []).includes(Number(row.finishing_id))
             );
         return validOnly ? rows.filter((row) => row.valid) : rows;
-    }
+    },
 
-    static calculate(rule, quantity, discount = 0) {
+    calculate(rule, quantity, discount = 0) {
         const unit = Math.max(0, Number(rule.price) - Math.max(0, discount));
         return {
             unit,
@@ -59,7 +63,7 @@ class ProductFinishingPriceController {
                     ? Number(rule.panjang) + 'x' + Number(rule.lebar)
                     : '-',
         };
-    }
+    },
 
     async resolve(store, product, finishing, length, width) {
         const BusinessError = require('../utils/BusinessError');
@@ -104,7 +108,7 @@ class ProductFinishingPriceController {
                 'Paket belum tersedia untuk bahan dan ukuran ini. Pilih ukuran paket yang tersedia.'
             );
         return rule;
-    }
-}
+    },
+};
 
 module.exports = ProductFinishingPriceController;

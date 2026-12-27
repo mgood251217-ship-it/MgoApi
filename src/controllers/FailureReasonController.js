@@ -9,14 +9,10 @@ const fields = {
     failure_cause: 'cause',
 };
 
-class FailureReasonController {
-    constructor(db) {
-        this.db = db;
-    }
-
+const FailureReasonController = {
     index() {
         return Model.getAll();
-    }
+    },
 
     async resolve(data) {
         const ids = [...data.failure_reason_ids];
@@ -31,7 +27,7 @@ class FailureReasonController {
             }
         }
         return [...new Set(ids.map(Number))];
-    }
+    },
 
     async attach(items) {
         const all = [];
@@ -64,7 +60,7 @@ class FailureReasonController {
                     .join(',');
         }
         return items;
-    }
-}
+    },
+};
 
 module.exports = FailureReasonController;

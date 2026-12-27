@@ -1,4 +1,5 @@
-const router = require('express').Router({ mergeParams: true });
+const asyncRouter = require('./asyncRouter');
+const router = asyncRouter(require('express').Router({ mergeParams: true }));
 const { store, permit } = require('../middleware/CenterPermissionMiddleware');
 const users = require('../controllers/center/UserController');
 const stores = require('../controllers/center/StoreController');

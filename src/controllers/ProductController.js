@@ -1,6 +1,6 @@
 const ProductRequest = require('../requests/ProductRequest');
 const { integer, positive } = ProductRequest;
-const asyncHandler = require('../middleware/asyncHandler');
+
 const db = require('../config/db');
 const Schema = require('../models/Schema');
 const Product = require('../models/Product');
@@ -18,34 +18,37 @@ const { productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
 
-const reply = (data = [], message = 'Success') => ({ success: true, message, data });
+const reply = (data = [], message = 'Success') => ({
+    success: true,
+    message,
+    data,
+});
 
 function catalog(req) {
     const schema = Schema;
     return {
         store: req.user.store_id,
         schema,
-        variants: new ProductVariantController(db, schema),
-        tiers: new ProductPriceTierController(db, schema),
-        finishing: new ProductFinishingController(db, schema),
-        packages: new ProductFinishingPriceController(db, schema),
-        laser: new ProductLaserConversionController(db, schema),
-        bundles: new ProductBundleController(db, schema),
+        variants: ProductVariantController.create(db, schema),
+        tiers: ProductPriceTierController.create(db, schema),
+        finishing: ProductFinishingController.create(db, schema),
+        packages: ProductFinishingPriceController.create(db, schema),
+        laser: ProductLaserConversionController.create(db, schema),
+        bundles: ProductBundleController.create(db, schema),
     };
 }
 
-const endpoint = (handler) =>
-    asyncHandler(async (req, res) => {
-        try {
-            const result = await handler(req, catalog(req));
-            sendMgoNotificationHeaders(res, req.user.store_id);
-            return res.json(result);
-        } catch (e) {
-            if (!e.business) throw e;
-            sendMgoNotificationHeaders(res, req.user.store_id);
-            return res.json({ success: false, message: e.message, data: [] });
-        }
-    });
+const endpoint = (handler) => async (req, res) => {
+    try {
+        const result = await handler(req, catalog(req));
+        sendMgoNotificationHeaders(res, req.user.store_id);
+        return res.json(result);
+    } catch (e) {
+        if (!e.business) throw e;
+        sendMgoNotificationHeaders(res, req.user.store_id);
+        return res.json({ success: false, message: e.message, data: [] });
+    }
+};
 
 async function clientProductUnits(products, req) {
     const prices = await globalProducts.pricesForProducts(
@@ -118,147 +121,6 @@ async function addProductDetails(rows, context) {
     }));
 }
 
-const getProductByCategory = endpoint(async (req) =>
-    reply(
-        await clientProductUnits(
-            await Product.getProductByCategoryId(req.query.category_id || '', req.user.store_id),
-            req
-        ),
-        'Products retrieved successfully.'
-    )
-);
-const getProductById = endpoint(async (req) => {
-    const id = positive(req.query.product_id);
-    if (!id) throw new BusinessError('ID produk tidak ditemukan.');
-    const product = await Product.getProductById(id, req.user.store_id);
-    if (!product) throw new BusinessError('Produk tidak ditemukan.');
-    const [item] = await clientProductUnits([product], req);
-    return reply(item, 'Produk berhasil diambil.');
-});
-const getCategory = endpoint(async (req) =>
-    reply(
-        await Product.getCategoryByStoreId(req.user.store_id),
-        'Categories retrieved successfully.'
-    )
-);
-const getFinishing = endpoint(async (req, context) =>
-    reply(
-        await clientFinishingUnits(
-            await Product.getFinishingByStoreId(context.store),
-            req,
-            context
-        ),
-        'Finishings retrieved successfully.'
-    )
-);
-const getFinishingByCategory = endpoint(async (req, context) => {
-    const product = positive(req.query.product_id);
-    const rows = product
-        ? await context.finishing.getByProduct(
-              context.store,
-              product,
-              positive(req.query.order_item_id)
-          )
-        : await Product.getFinishingByCategoryId(req.query.category_id || '', context.store);
-    return reply(
-        await clientFinishingUnits(rows, req, context),
-        product ? 'Finishings retrieved successfully.' : 'Products retrieved successfully.'
-    );
-});
-const getProductFinishingPrices = endpoint(async (req, context) =>
-    reply(
-        (
-            await context.packages.getByStore(context.store, positive(req.query.category_id), false)
-        ).map((row) => ({ ...row, active: 1 })),
-        'Harga paket'
-    )
-);
-const getProductLaserConversions = endpoint(async (req, context) => {
-    let rows = await context.laser.getByStore(context.store);
-    const category = integer(req.query.category_id);
-    if (category) rows = rows.filter((row) => Number(row.category_id) === category);
-    return reply(rows, 'Varian print laser');
-});
-const getProductBundles = endpoint(async (req, context) =>
-    reply(await context.bundles.getCatalog(context.store), 'Paket gabungan produk')
-);
-const getProductVariants = endpoint(async (req, context) => {
-    const product = integer(req.query.product_id),
-        tiers = groupBy(
-            await context.tiers.rulesForVariants(context.store, product),
-            'product_variant_id'
-        );
-    return reply(
-        (await context.variants.getByProduct(context.store, product)).map((row) => ({
-            ...row,
-            price_tiers: tiers[row.id] || [],
-        })),
-        'Varian produk'
-    );
-});
-const getProductByPagination = endpoint(async (req, context) => {
-    const { page, limit, category, search } = ProductRequest.pagination(req);
-    const withVariants = await context.variants.isAvailable();
-    const rows = await Product.getProductByPagination(
-        context.store,
-        page,
-        search,
-        limit,
-        category,
-        withVariants
-    );
-    const total = await Product.countProducts(context.store, search, category, withVariants);
-    return reply({
-        data: await clientProductUnits(await addProductDetails(rows, context), req),
-        total_pages: Math.ceil(total / limit),
-        total,
-    });
-});
-const searchOrderProducts = endpoint(async (req, context) => {
-    const search = ProductRequest.search(req);
-    if (Buffer.byteLength(search) < 2) return reply([], 'Hasil pencarian produk');
-    const rows = await clientProductUnits(
-        await Product.getProductByPagination(
-            context.store,
-            1,
-            search,
-            10,
-            0,
-            await context.variants.isAvailable()
-        ),
-        req
-    );
-    const variants = await context.variants.getByProducts(
-            context.store,
-            rows.map((row) => row.product_id)
-        ),
-        words = search.split(/\s+/u),
-        results = [];
-    for (const product of rows) {
-        for (const variant of variants[product.product_id] || [null]) {
-            const text = (
-                product.name +
-                ' ' +
-                Object.values(variant?.options || {}).join(' ')
-            ).toLowerCase();
-            if (!words.every((word) => text.includes(word.toLowerCase()))) continue;
-            results.push({
-                product,
-                variant: variant
-                    ? {
-                          id: variant.id,
-                          options: variant.options,
-                          label: variant.label,
-                          price: variant.price,
-                      }
-                    : null,
-            });
-            if (results.length === 10) return reply(results, 'Hasil pencarian produk');
-        }
-    }
-    return reply(results, 'Hasil pencarian produk');
-});
-
 function write(modelMethod, module, message, failed) {
     return endpoint(async (req) => {
         const data = ProductRequest.validate(req);
@@ -267,52 +129,6 @@ function write(modelMethod, module, message, failed) {
         return reply([], message);
     });
 }
-
-const createProduct = write(
-    'createProduct',
-    'products',
-    'Produk berhasil ditambahkan.',
-    'Gagal menambahkan produk.'
-);
-const updateProduct = write(
-    'updateProduct',
-    'products',
-    'Produk berhasil diperbarui.',
-    'Gagal memperbarui produk.'
-);
-const createFinishing = write(
-    'createFinishing',
-    'finishings',
-    'Finishing berhasil ditambahkan.',
-    'Gagal menambahkan finishing.'
-);
-const updateFinishing = write(
-    'updateFinishing',
-    'finishings',
-    'Finishing berhasil diperbarui.',
-    'Gagal memperbarui finishing.'
-);
-const deleteProduct = endpoint(async (req) => {
-    const id = ProductRequest.productId(req);
-    if (!(await Product.deleteProductById({ id, store_id: req.user.store_id })))
-        throw new BusinessError('Gagal menghapus produk.');
-    updateStoreCache(req.user.store_id, 'products');
-    return reply([], 'Produk berhasil dihapus.');
-});
-const deleteFinishing = endpoint(async (req) => {
-    const id = ProductRequest.finishingId(req);
-    try {
-        await finishingMigration.delete(req.user.store_id, id);
-    } catch (e) {
-        if (e.business) throw e;
-        console.error('Delete finishing:', e.code || e.name);
-        throw new BusinessError(
-            'Finishing belum dapat dihapus. Periksa referensinya terlebih dahulu.'
-        );
-    }
-    updateStoreCache(req.user.store_id, 'finishings');
-    return reply([], 'Finishing berhasil dihapus.');
-});
 
 function stock(finishing) {
     return endpoint(async (req) => {
@@ -330,26 +146,247 @@ function stock(finishing) {
     });
 }
 
-const updateStock = stock(false),
-    updateStockFinishing = stock(true);
-module.exports = {
-    getProductByCategory,
-    getProductById,
-    getCategory,
-    getFinishing,
-    getFinishingByCategory,
-    getProductFinishingPrices,
-    getProductLaserConversions,
-    getProductVariants,
-    getProductBundles,
-    getProductByPagination,
-    searchOrderProducts,
-    createProduct,
-    updateProduct,
-    deleteProduct,
-    createFinishing,
-    updateFinishing,
-    deleteFinishing,
-    updateStock,
-    updateStockFinishing,
+const ProductController = {
+    async getProductByCategory(req, res, next) {
+        return endpoint(async (req) =>
+            reply(
+                await clientProductUnits(
+                    await Product.getProductByCategoryId(
+                        req.query.category_id || '',
+                        req.user.store_id
+                    ),
+                    req
+                ),
+                'Products retrieved successfully.'
+            )
+        )(req, res, next);
+    },
+    async getProductById(req, res, next) {
+        return endpoint(async (req) => {
+            const id = positive(req.query.product_id);
+            if (!id) throw new BusinessError('ID produk tidak ditemukan.');
+            const product = await Product.getProductById(id, req.user.store_id);
+            if (!product) throw new BusinessError('Produk tidak ditemukan.');
+            const [item] = await clientProductUnits([product], req);
+            return reply(item, 'Produk berhasil diambil.');
+        })(req, res, next);
+    },
+    async getCategory(req, res, next) {
+        return endpoint(async (req) =>
+            reply(
+                await Product.getCategoryByStoreId(req.user.store_id),
+                'Categories retrieved successfully.'
+            )
+        )(req, res, next);
+    },
+    async getFinishing(req, res, next) {
+        return endpoint(async (req, context) =>
+            reply(
+                await clientFinishingUnits(
+                    await Product.getFinishingByStoreId(context.store),
+                    req,
+                    context
+                ),
+                'Finishings retrieved successfully.'
+            )
+        )(req, res, next);
+    },
+    async getFinishingByCategory(req, res, next) {
+        return endpoint(async (req, context) => {
+            const product = positive(req.query.product_id);
+            const rows = product
+                ? await context.finishing.getByProduct(
+                      context.store,
+                      product,
+                      positive(req.query.order_item_id)
+                  )
+                : await Product.getFinishingByCategoryId(
+                      req.query.category_id || '',
+                      context.store
+                  );
+            return reply(
+                await clientFinishingUnits(rows, req, context),
+                product ? 'Finishings retrieved successfully.' : 'Products retrieved successfully.'
+            );
+        })(req, res, next);
+    },
+    async getProductFinishingPrices(req, res, next) {
+        return endpoint(async (req, context) =>
+            reply(
+                (
+                    await context.packages.getByStore(
+                        context.store,
+                        positive(req.query.category_id),
+                        false
+                    )
+                ).map((row) => ({ ...row, active: 1 })),
+                'Harga paket'
+            )
+        )(req, res, next);
+    },
+    async getProductLaserConversions(req, res, next) {
+        return endpoint(async (req, context) => {
+            let rows = await context.laser.getByStore(context.store);
+            const category = integer(req.query.category_id);
+            if (category) rows = rows.filter((row) => Number(row.category_id) === category);
+            return reply(rows, 'Varian print laser');
+        })(req, res, next);
+    },
+    async getProductVariants(req, res, next) {
+        return endpoint(async (req, context) => {
+            const product = integer(req.query.product_id),
+                tiers = groupBy(
+                    await context.tiers.rulesForVariants(context.store, product),
+                    'product_variant_id'
+                );
+            return reply(
+                (await context.variants.getByProduct(context.store, product)).map((row) => ({
+                    ...row,
+                    price_tiers: tiers[row.id] || [],
+                })),
+                'Varian produk'
+            );
+        })(req, res, next);
+    },
+    async getProductBundles(req, res, next) {
+        return endpoint(async (req, context) =>
+            reply(await context.bundles.getCatalog(context.store), 'Paket gabungan produk')
+        )(req, res, next);
+    },
+    async getProductByPagination(req, res, next) {
+        return endpoint(async (req, context) => {
+            const { page, limit, category, search } = ProductRequest.pagination(req);
+            const withVariants = await context.variants.isAvailable();
+            const rows = await Product.getProductByPagination(
+                context.store,
+                page,
+                search,
+                limit,
+                category,
+                withVariants
+            );
+            const total = await Product.countProducts(
+                context.store,
+                search,
+                category,
+                withVariants
+            );
+            return reply({
+                data: await clientProductUnits(await addProductDetails(rows, context), req),
+                total_pages: Math.ceil(total / limit),
+                total,
+            });
+        })(req, res, next);
+    },
+    async searchOrderProducts(req, res, next) {
+        return endpoint(async (req, context) => {
+            const search = ProductRequest.search(req);
+            if (Buffer.byteLength(search) < 2) return reply([], 'Hasil pencarian produk');
+            const rows = await clientProductUnits(
+                await Product.getProductByPagination(
+                    context.store,
+                    1,
+                    search,
+                    10,
+                    0,
+                    await context.variants.isAvailable()
+                ),
+                req
+            );
+            const variants = await context.variants.getByProducts(
+                    context.store,
+                    rows.map((row) => row.product_id)
+                ),
+                words = search.split(/\s+/u),
+                results = [];
+            for (const product of rows) {
+                for (const variant of variants[product.product_id] || [null]) {
+                    const text = (
+                        product.name +
+                        ' ' +
+                        Object.values(variant?.options || {}).join(' ')
+                    ).toLowerCase();
+                    if (!words.every((word) => text.includes(word.toLowerCase()))) continue;
+                    results.push({
+                        product,
+                        variant: variant
+                            ? {
+                                  id: variant.id,
+                                  options: variant.options,
+                                  label: variant.label,
+                                  price: variant.price,
+                              }
+                            : null,
+                    });
+                    if (results.length === 10) return reply(results, 'Hasil pencarian produk');
+                }
+            }
+            return reply(results, 'Hasil pencarian produk');
+        })(req, res, next);
+    },
+    async createProduct(req, res, next) {
+        return write(
+            'createProduct',
+            'products',
+            'Produk berhasil ditambahkan.',
+            'Gagal menambahkan produk.'
+        )(req, res, next);
+    },
+    async updateProduct(req, res, next) {
+        return write(
+            'updateProduct',
+            'products',
+            'Produk berhasil diperbarui.',
+            'Gagal memperbarui produk.'
+        )(req, res, next);
+    },
+    async deleteProduct(req, res, next) {
+        return endpoint(async (req) => {
+            const id = ProductRequest.productId(req);
+            if (!(await Product.deleteProductById({ id, store_id: req.user.store_id })))
+                throw new BusinessError('Gagal menghapus produk.');
+            updateStoreCache(req.user.store_id, 'products');
+            return reply([], 'Produk berhasil dihapus.');
+        })(req, res, next);
+    },
+    async createFinishing(req, res, next) {
+        return write(
+            'createFinishing',
+            'finishings',
+            'Finishing berhasil ditambahkan.',
+            'Gagal menambahkan finishing.'
+        )(req, res, next);
+    },
+    async updateFinishing(req, res, next) {
+        return write(
+            'updateFinishing',
+            'finishings',
+            'Finishing berhasil diperbarui.',
+            'Gagal memperbarui finishing.'
+        )(req, res, next);
+    },
+    async deleteFinishing(req, res, next) {
+        return endpoint(async (req) => {
+            const id = ProductRequest.finishingId(req);
+            try {
+                await finishingMigration.delete(req.user.store_id, id);
+            } catch (e) {
+                if (e.business) throw e;
+                console.error('Delete finishing:', e.code || e.name);
+                throw new BusinessError(
+                    'Finishing belum dapat dihapus. Periksa referensinya terlebih dahulu.'
+                );
+            }
+            updateStoreCache(req.user.store_id, 'finishings');
+            return reply([], 'Finishing berhasil dihapus.');
+        })(req, res, next);
+    },
+    async updateStock(req, res, next) {
+        return stock(false)(req, res, next);
+    },
+    async updateStockFinishing(req, res, next) {
+        return stock(true)(req, res, next);
+    },
 };
+
+module.exports = ProductController;

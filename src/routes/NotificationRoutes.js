@@ -27,7 +27,7 @@ const realtime = asyncHandler(async (req, res) => {
 const handle = (method) =>
     asyncHandler(async (req, res) => {
         res.set('Cache-Control', 'no-store');
-        const controller = new Controller(pool, Schema);
+        const controller = Controller.create(pool, Schema);
         try {
             const data = await controller[method](
                 req.user.store_id,

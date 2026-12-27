@@ -14,7 +14,6 @@ const transaction = require('../../utils/centerTransaction');
 const publish = require('../../utils/centerCache');
 const BusinessError = require('../../utils/BusinessError');
 const { success } = require('../../utils/response');
-const asyncHandler = require('../../middleware/asyncHandler');
 
 async function recalculate(order, store, total, connection) {
     const rows = await Payment.rows(order, store, connection),
@@ -26,73 +25,9 @@ async function recalculate(order, store, total, connection) {
         connection
     );
 }
-const index = asyncHandler(async (req, res) => {
-    const input = Input.interval(req.query);
-    const data = await transaction(async (db) => {
-        const stores = await Stores.visible(req.administrator.access);
-        const store =
-            req.query.store_id != null && req.query.store_id !== ''
-                ? Input.id(req.query.store_id)
-                : (stores[0]?.store_id ?? null);
-        if (store) await Stores.authorize(store, req.administrator.administrator_id);
-        const result = store ? await Payment.listing(store, input) : { payments: [], total: 0 };
-        return {
-            stores,
-            current_store_id: store,
-            payments: result.payments,
-            current_page: input.page,
-            total_pages: Math.ceil(result.total / input.limit),
-            total_items: result.total,
-            search: input.search,
-            limit: input.limit,
-            start_date: input.start,
-            end_date: input.end,
-        };
-    }, true);
-    return success(res, data);
-});
-const create = asyncHandler(async (req, res) => {
-    const store = req.centerStore,
-        order = Input.id(req.body.order_id),
-        result = await transaction(async (db) => {
-            await Stores.authorize(store, req.administrator.administrator_id, true);
-            const row = await Payment.order(order, store);
-            if (!row) throw new BusinessError('Order tidak ditemukan');
-            const total = moneyCents(row.total),
-                paid = (await Payment.rows(order, store)).reduce(
-                    (sum, row) => sum + moneyCents(row.nominal),
-                    0n
-                );
-            if (total === null)
-                throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
-            const settle = req.body.lunas_method != null,
-                nominal = settle ? total - paid : PaymentInput.nominal(req.body);
-            PaymentInput.validateNominal(nominal, settle);
-            const method = PaymentInput.method(req.body, settle);
-            const data = {
-                order_id: order,
-                store_id: store,
-                nominal: moneyDecimal(nominal),
-                payment_method: method,
-                status: paid + nominal >= total ? 'LUNAS' : 'DP',
-                date: dateTime(),
-            };
-            data.payment_id = await Payment.create(data);
-            await refreshFinance(Finance, store, data.date.slice(0, 10), db);
-            return { payment: data, isLunas: data.status === 'LUNAS' };
-        });
-    return success(
-        res,
-        {
-            ...result,
-            status: result.payment.status,
-            cache_updated: publish([store], ['orders', 'payments', 'finance'], order),
-        },
-        'Pembayaran berhasil'
-    );
-});
+
 function change(deleting) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         const store = req.centerStore,
             id = Input.id(req.params.id),
             input = deleting ? null : Request.update(req.body);
@@ -138,7 +73,7 @@ function change(deleting) {
             await recalculate(order, store, row.total, db);
             const notified =
                 (deleting || Object.keys(changes).length > 0) &&
-                (await new Notification(db, Schema).centerChanged(
+                (await Notification.create(db, Schema).centerChanged(
                     code,
                     store,
                     req.administrator.administrator_id,
@@ -162,6 +97,80 @@ function change(deleting) {
             { cache_updated: publish([store], modules, result.order) },
             deleting ? 'Pembayaran berhasil dihapus.' : 'Pembayaran berhasil diubah.'
         );
-    });
+    };
 }
-module.exports = { index, create, update: change(false), delete: change(true) };
+const PaymentController = {
+    async index(req, res) {
+        const input = Input.interval(req.query);
+        const data = await transaction(async (db) => {
+            const stores = await Stores.visible(req.administrator.access);
+            const store =
+                req.query.store_id != null && req.query.store_id !== ''
+                    ? Input.id(req.query.store_id)
+                    : (stores[0]?.store_id ?? null);
+            if (store) await Stores.authorize(store, req.administrator.administrator_id);
+            const result = store ? await Payment.listing(store, input) : { payments: [], total: 0 };
+            return {
+                stores,
+                current_store_id: store,
+                payments: result.payments,
+                current_page: input.page,
+                total_pages: Math.ceil(result.total / input.limit),
+                total_items: result.total,
+                search: input.search,
+                limit: input.limit,
+                start_date: input.start,
+                end_date: input.end,
+            };
+        }, true);
+        return success(res, data);
+    },
+    async create(req, res) {
+        const store = req.centerStore,
+            order = Input.id(req.body.order_id),
+            result = await transaction(async (db) => {
+                await Stores.authorize(store, req.administrator.administrator_id, true);
+                const row = await Payment.order(order, store);
+                if (!row) throw new BusinessError('Order tidak ditemukan');
+                const total = moneyCents(row.total),
+                    paid = (await Payment.rows(order, store)).reduce(
+                        (sum, row) => sum + moneyCents(row.nominal),
+                        0n
+                    );
+                if (total === null)
+                    throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
+                const settle = req.body.lunas_method != null,
+                    nominal = settle ? total - paid : PaymentInput.nominal(req.body);
+                PaymentInput.validateNominal(nominal, settle);
+                const method = PaymentInput.method(req.body, settle);
+                const data = {
+                    order_id: order,
+                    store_id: store,
+                    nominal: moneyDecimal(nominal),
+                    payment_method: method,
+                    status: paid + nominal >= total ? 'LUNAS' : 'DP',
+                    date: dateTime(),
+                };
+                data.payment_id = await Payment.create(data);
+                await refreshFinance(Finance, store, data.date.slice(0, 10), db);
+                return { payment: data, isLunas: data.status === 'LUNAS' };
+            });
+        return success(
+            res,
+            {
+                ...result,
+                status: result.payment.status,
+                cache_updated: publish([store], ['orders', 'payments', 'finance'], order),
+            },
+            'Pembayaran berhasil'
+        );
+    },
+    async update(req, res, next) {
+        return change(false)(req, res, next);
+    },
+    async delete(req, res, next) {
+        return change(true)(req, res, next);
+    },
+};
+
+module.exports = PaymentController;

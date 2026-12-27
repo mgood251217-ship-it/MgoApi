@@ -2,7 +2,7 @@ const Input = require('../../requests/center/StockRequest');
 const ActivityReport = require('../../models/center/ActivityReport');
 const Tier = require('../ProductPriceTierController');
 const transaction = require('../../utils/centerTransaction');
-const asyncHandler = require('../../middleware/asyncHandler');
+
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const labels = {
@@ -56,68 +56,79 @@ async function archives(store, ids) {
         items: items.filter((i) => Number(i.order_id) === Number(r.order_id)),
     }));
 }
-const index = asyncHandler(async (req, res) =>
-    success(
-        res,
-        await transaction(async (db) => {
-            const input = Input.interval(req.query),
-                stores = await ActivityReport.stores(),
-                store = Input.id(
-                    req.query.store_id ?? stores[0]?.store_id ?? 0,
-                    'Toko tidak valid.',
-                    0
-                );
-            if (stores.length && !stores.some((s) => Number(s.store_id) === store))
-                throw new BusinessError('Toko tidak ditemukan.');
-            const until = new Date(input.end + 'T00:00:00Z');
-            until.setUTCDate(until.getUTCDate() + 1);
-            let data = { total: 0, totalPages: 1, page: 1, events: [] };
-            if (store)
-                data = await ActivityReport.events(
-                    store,
-                    input.from,
-                    until.toISOString().slice(0, 10) + ' 00:00:00',
-                    input.page
-                );
-            const activities = (
-                    await ActivityReport.activities(
+
+const ActivityController = {
+    async index(req, res) {
+        return success(
+            res,
+            await transaction(async (db) => {
+                const input = Input.interval(req.query),
+                    stores = await ActivityReport.stores(),
+                    store = Input.id(
+                        req.query.store_id ?? stores[0]?.store_id ?? 0,
+                        'Toko tidak valid.',
+                        0
+                    );
+                if (stores.length && !stores.some((s) => Number(s.store_id) === store))
+                    throw new BusinessError('Toko tidak ditemukan.');
+                const until = new Date(input.end + 'T00:00:00Z');
+                until.setUTCDate(until.getUTCDate() + 1);
+                let data = { total: 0, totalPages: 1, page: 1, events: [] };
+                if (store)
+                    data = await ActivityReport.events(
                         store,
-                        data.events.filter((e) => e.type === 'activity').map((e) => e.id)
-                    )
-                ).map(describe),
-                saved = await archives(
+                        input.from,
+                        until.toISOString().slice(0, 10) + ' 00:00:00',
+                        input.page
+                    );
+                const activities = (
+                        await ActivityReport.activities(
+                            store,
+                            data.events.filter((e) => e.type === 'activity').map((e) => e.id)
+                        )
+                    ).map(describe),
+                    saved = await archives(
+                        store,
+                        data.events.filter((e) => e.type === 'archive').map((e) => e.id)
+                    ),
+                    byId = new Map([
+                        ...activities.map((r) => ['activity:' + r.activity_id, r]),
+                        ...saved.map((r) => ['archive:' + r.order_id, r]),
+                    ]);
+                const rows = data.events.flatMap((e) =>
+                    byId.has(e.type + ':' + e.id)
+                        ? [
+                              {
+                                  ...byId.get(e.type + ':' + e.id),
+                                  type: e.type,
+                                  event_date: e.event_date,
+                              },
+                          ]
+                        : []
+                );
+                let selectedArchive = null;
+                if (req.query.archive_order_id != null) {
+                    selectedArchive =
+                        (await archives(store, [Input.id(req.query.archive_order_id)], db))[0] ??
+                        null;
+                    if (!selectedArchive)
+                        throw new BusinessError('Arsip order tidak ditemukan pada toko ini.');
+                }
+                return {
+                    stores,
                     store,
-                    data.events.filter((e) => e.type === 'archive').map((e) => e.id)
-                ),
-                byId = new Map([
-                    ...activities.map((r) => ['activity:' + r.activity_id, r]),
-                    ...saved.map((r) => ['archive:' + r.order_id, r]),
-                ]);
-            const rows = data.events.flatMap((e) =>
-                byId.has(e.type + ':' + e.id)
-                    ? [{ ...byId.get(e.type + ':' + e.id), type: e.type, event_date: e.event_date }]
-                    : []
-            );
-            let selectedArchive = null;
-            if (req.query.archive_order_id != null) {
-                selectedArchive =
-                    (await archives(store, [Input.id(req.query.archive_order_id)], db))[0] ?? null;
-                if (!selectedArchive)
-                    throw new BusinessError('Arsip order tidak ditemukan pada toko ini.');
-            }
-            return {
-                stores,
-                store,
-                start: input.start,
-                end: input.end,
-                rows,
-                total: data.total,
-                totalPages: data.totalPages,
-                page: data.page,
-                limit: 50,
-                selectedArchive,
-            };
-        }, true)
-    )
-);
-module.exports = { index };
+                    start: input.start,
+                    end: input.end,
+                    rows,
+                    total: data.total,
+                    totalPages: data.totalPages,
+                    page: data.page,
+                    limit: 50,
+                    selectedArchive,
+                };
+            }, true)
+        );
+    },
+};
+
+module.exports = ActivityController;

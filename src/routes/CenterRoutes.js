@@ -1,4 +1,5 @@
-const router = require('express').Router({ caseSensitive: true });
+const asyncRouter = require('./asyncRouter');
+const router = asyncRouter(require('express').Router({ caseSensitive: true }));
 const { protect, all } = require('../middleware/CenterAuthMiddleware');
 const auth = require('../controllers/center/AuthController');
 const access = require('../controllers/center/AdministratorAccessController');

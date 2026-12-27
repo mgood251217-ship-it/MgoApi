@@ -20,30 +20,7 @@ function replaceIds(value, source, target) {
         .sort((a, b) => a - b)
         .join(',');
 }
-function replace(node, source, target, parent = '') {
-    if (!node || typeof node !== 'object') return;
-    for (const [key, value] of Object.entries(node)) {
-        if (
-            parent === 'stock' &&
-            key === 'finishings' &&
-            value &&
-            Object.hasOwn(value, String(source))
-        ) {
-            value[target] = Number(value[target] || 0) + Number(value[source]);
-            delete value[source];
-        } else if (
-            ((parent === 'standalone_finishing' && key === 'id') || key === 'finishing_id') &&
-            Number(value) === source
-        )
-            node[key] = target;
-        else if (
-            ['finishing', 'finishing_ids', 'finishing_str'].includes(key) &&
-            ['string', 'number'].includes(typeof value)
-        )
-            node[key] = replaceIds(value, source, target);
-        else replace(value, source, target, key);
-    }
-}
+
 function action(deleting) {
     return write(
         [
@@ -127,4 +104,37 @@ function action(deleting) {
         }
     );
 }
-module.exports = { migrate: action(false), delete: action(true), replace };
+const FinishingMigrationController = {
+    async migrate(req, res, next) {
+        return action(false)(req, res, next);
+    },
+    async delete(req, res, next) {
+        return action(true)(req, res, next);
+    },
+    replace(node, source, target, parent = '') {
+        if (!node || typeof node !== 'object') return;
+        for (const [key, value] of Object.entries(node)) {
+            if (
+                parent === 'stock' &&
+                key === 'finishings' &&
+                value &&
+                Object.hasOwn(value, String(source))
+            ) {
+                value[target] = Number(value[target] || 0) + Number(value[source]);
+                delete value[source];
+            } else if (
+                ((parent === 'standalone_finishing' && key === 'id') || key === 'finishing_id') &&
+                Number(value) === source
+            )
+                node[key] = target;
+            else if (
+                ['finishing', 'finishing_ids', 'finishing_str'].includes(key) &&
+                ['string', 'number'].includes(typeof value)
+            )
+                node[key] = replaceIds(value, source, target);
+            else FinishingMigrationController.replace(value, source, target, key);
+        }
+    },
+};
+
+module.exports = FinishingMigrationController;

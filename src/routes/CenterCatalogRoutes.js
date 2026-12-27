@@ -1,4 +1,5 @@
-const router = require('express').Router();
+const asyncRouter = require('./asyncRouter');
+const router = asyncRouter(require('express').Router());
 const { store, permit } = require('../middleware/CenterPermissionMiddleware');
 const product = require('../controllers/center/ProductController');
 const variants = require('../controllers/center/VariantController');
@@ -15,7 +16,7 @@ router.get('/product-variants', variants.index);
 router.get('/package-prices', packages.index);
 router.get('/laser-conversions', laser.index);
 router.get('/product-bundles', bundles.index);
-const branch = require('express').Router({ mergeParams: true });
+const branch = asyncRouter(require('express').Router({ mergeParams: true }));
 branch.get('/categories', product.categories);
 branch.get('/products', product.productOptions);
 branch.get('/finishings', product.finishingOptions);

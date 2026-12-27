@@ -4,18 +4,22 @@ const ProductVariantController = require('./ProductVariantController');
 const ProductLaserConversionController = require('./ProductLaserConversionController');
 const BusinessError = require('../utils/BusinessError');
 
-class ProductBundleController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductBundle;
-        this.variants = new ProductVariantController(db, schema);
-        this.laser = new ProductLaserConversionController(db, schema);
-    }
+const ProductBundleController = {
+    create(db, schema) {
+        const controller = Object.create(ProductBundleController);
+        Object.assign(controller, {
+            db,
+            schema,
+            model: ProductBundle,
+            variants: ProductVariantController.create(db, schema),
+            laser: ProductLaserConversionController.create(db, schema),
+        });
+        return controller;
+    },
 
     countsForProducts(store, ids) {
         return this.model.countsForProducts(store, ids, this.schema);
-    }
+    },
 
     compile(bundle, context) {
         ProductBundleRequest.validate(bundle);
@@ -79,7 +83,7 @@ class ProductBundleController {
             });
         }
         return result;
-    }
+    },
 
     async getCatalog(store) {
         const bundles = await this.model.getByStore(store, this.schema);
@@ -122,11 +126,11 @@ class ProductBundleController {
             }
         }
         return bundles;
-    }
+    },
 
     isAvailable() {
         return this.model.isAvailable(this.schema);
-    }
+    },
 
     async orderItems(store, start, end) {
         if (!(await this.isAvailable())) return [];
@@ -140,7 +144,7 @@ class ProductBundleController {
                 });
         }
         return items;
-    }
+    },
 
     async quantityRows(store, start, end, categories = null) {
         const ProductionComponent = require('../models/ProductionComponent'),
@@ -182,7 +186,7 @@ class ProductBundleController {
                 name,
                 total_qty: round(qty, 4),
             }));
-    }
+    },
 
     async laserRows(store, start, end) {
         const totals = Object.create(null);
@@ -193,7 +197,7 @@ class ProductBundleController {
                     ProductLaserConversionController.printQuantity(item.quantity, item.laser);
         }
         return Object.keys(totals).length ? totals : [];
-    }
-}
+    },
+};
 
 module.exports = ProductBundleController;

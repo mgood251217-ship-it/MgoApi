@@ -13,24 +13,12 @@ const publish = require('../../utils/centerCache');
 const { compressImage } = require('../../utils/imageHelpers');
 const { comparePassword } = require('../../utils/password');
 const env = require('../../config/env');
-const asyncHandler = require('../../middleware/asyncHandler');
+
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 
-const index = asyncHandler(async (req, res) =>
-    success(
-        res,
-        await transaction(
-            async (db) => ({
-                stores: await Model.visible(req.administrator.access, true),
-                all_users: await Model.users(req.administrator.access),
-            }),
-            true
-        )
-    )
-);
 function save(creating) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         const data = Request.validate(req.body, creating),
             id = creating ? null : Input.id(req.params.storeId);
         let logo,
@@ -82,7 +70,7 @@ function save(creating) {
                     : [];
                 const notified =
                     !!fields.length &&
-                    (await new Notification(db, Schema).centerChanged(
+                    (await Notification.create(db, Schema).centerChanged(
                         'STORE_UPDATE',
                         store,
                         admin,
@@ -108,31 +96,11 @@ function save(creating) {
                     .unlink(path.join(env.uploadPath, 'image/store', logo))
                     .catch((error) => console.error('Center logo cleanup:', error.code));
         }
-    });
+    };
 }
-const copy = asyncHandler(async (req, res) => {
-    const data = Request.copy(req.body),
-        person = await Auth.credentials(req.administrator.username.toLowerCase());
-    if (!person || !(await comparePassword(data.password, person.password)))
-        throw new BusinessError('Sandi salah. Data tidak diimpor.');
-    const counts = await transaction((db) =>
-        require('./CatalogController').copy(
-            db,
-            data.source,
-            data.target,
-            req.administrator.administrator_id
-        )
-    );
-    const modules = Object.keys(counts).filter((key) => key !== 'product_variant_price_tiers');
-    modules.push('product_price_tiers');
-    return success(
-        res,
-        { counts, cache_updated: publish([data.target], modules) },
-        'Katalog berhasil diimpor.'
-    );
-});
+
 function desktop(type) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         const store = Input.id(req.params.storeId),
             url = await transaction(async (db) => {
                 const admin = req.administrator.administrator_id,
@@ -157,45 +125,87 @@ function desktop(type) {
             { url },
             'Buka MgoDesktop untuk mengelola ' + (type === 'user' ? 'user.' : 'toko.')
         );
-    });
+    };
 }
-const options = asyncHandler(async (req, res) =>
-    success(
-        res,
-        await transaction(
-            async (db) =>
-                (await Model.visible(req.query.all === '1' ? 'ALL' : req.administrator.access)).map(
-                    ({ store_id, name }) => ({ store_id, name })
-                ),
-            true
-        )
-    )
-);
-const context = asyncHandler(async (req, res) => {
-    const result = await transaction(async (db) => {
-        const specifications = [
-            ['category_id', 'SELECT store_id FROM categories WHERE category_id=?'],
-            ['product_id', 'SELECT store_id FROM products WHERE product_id=?'],
-            ['finishing_id', 'SELECT store_id FROM finishings WHERE finishing_id=?'],
-        ];
-        for (const [key, sql] of specifications) {
-            if (!req.query[key]) continue;
-            const [[row]] = await db.query(sql, [Input.id(req.query[key])]);
-            if (!row) throw new (require('../../utils/BusinessError'))('Data tidak ditemukan.');
-            await Model.authorize(row.store_id, req.administrator.administrator_id);
-            return { store_id: row.store_id };
-        }
-        throw new (require('../../utils/BusinessError'))('Pilih toko terlebih dahulu.');
-    }, true);
-    return success(res, result);
-});
-module.exports = {
-    context,
-    index,
-    options,
-    create: save(true),
-    update: save(false),
-    copy,
-    desktop: desktop('store'),
-    desktopUser: desktop('user'),
+
+const StoreController = {
+    async context(req, res) {
+        const result = await transaction(async (db) => {
+            const specifications = [
+                ['category_id', 'SELECT store_id FROM categories WHERE category_id=?'],
+                ['product_id', 'SELECT store_id FROM products WHERE product_id=?'],
+                ['finishing_id', 'SELECT store_id FROM finishings WHERE finishing_id=?'],
+            ];
+            for (const [key, sql] of specifications) {
+                if (!req.query[key]) continue;
+                const [[row]] = await db.query(sql, [Input.id(req.query[key])]);
+                if (!row) throw new (require('../../utils/BusinessError'))('Data tidak ditemukan.');
+                await Model.authorize(row.store_id, req.administrator.administrator_id);
+                return { store_id: row.store_id };
+            }
+            throw new (require('../../utils/BusinessError'))('Pilih toko terlebih dahulu.');
+        }, true);
+        return success(res, result);
+    },
+    async index(req, res) {
+        return success(
+            res,
+            await transaction(
+                async (db) => ({
+                    stores: await Model.visible(req.administrator.access, true),
+                    all_users: await Model.users(req.administrator.access),
+                }),
+                true
+            )
+        );
+    },
+    async options(req, res) {
+        return success(
+            res,
+            await transaction(
+                async (db) =>
+                    (
+                        await Model.visible(
+                            req.query.all === '1' ? 'ALL' : req.administrator.access
+                        )
+                    ).map(({ store_id, name }) => ({ store_id, name })),
+                true
+            )
+        );
+    },
+    async create(req, res, next) {
+        return save(true)(req, res, next);
+    },
+    async update(req, res, next) {
+        return save(false)(req, res, next);
+    },
+    async copy(req, res) {
+        const data = Request.copy(req.body),
+            person = await Auth.credentials(req.administrator.username.toLowerCase());
+        if (!person || !(await comparePassword(data.password, person.password)))
+            throw new BusinessError('Sandi salah. Data tidak diimpor.');
+        const counts = await transaction((db) =>
+            require('./CatalogController').copy(
+                db,
+                data.source,
+                data.target,
+                req.administrator.administrator_id
+            )
+        );
+        const modules = Object.keys(counts).filter((key) => key !== 'product_variant_price_tiers');
+        modules.push('product_price_tiers');
+        return success(
+            res,
+            { counts, cache_updated: publish([data.target], modules) },
+            'Katalog berhasil diimpor.'
+        );
+    },
+    async desktop(req, res, next) {
+        return desktop('store')(req, res, next);
+    },
+    async desktopUser(req, res, next) {
+        return desktop('user')(req, res, next);
+    },
 };
+
+module.exports = StoreController;

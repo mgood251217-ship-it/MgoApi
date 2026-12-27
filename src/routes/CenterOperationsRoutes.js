@@ -1,4 +1,5 @@
-const router = require('express').Router();
+const asyncRouter = require('./asyncRouter');
+const router = asyncRouter(require('express').Router());
 const { store } = require('../middleware/CenterPermissionMiddleware');
 const production = require('../controllers/center/ProductionController');
 const analysis = require('../controllers/center/AnalysisController');

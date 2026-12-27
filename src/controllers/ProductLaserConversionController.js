@@ -2,32 +2,36 @@ const ProductLaserConversionRequest = require('../requests/ProductLaserConversio
 const ProductLaserConversion = require('../models/ProductLaserConversion');
 const ProductFinishing = require('../models/ProductFinishing');
 
-class ProductLaserConversionController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = ProductLaserConversion;
-        this.finishings = ProductFinishing;
-    }
+const ProductLaserConversionController = {
+    create(db, schema) {
+        const controller = Object.create(ProductLaserConversionController);
+        Object.assign(controller, {
+            db,
+            schema,
+            model: ProductLaserConversion,
+            finishings: ProductFinishing,
+        });
+        return controller;
+    },
 
-    static finishingIds(value) {
+    finishingIds(value) {
         return ProductLaserConversionRequest.finishingIds(value);
-    }
+    },
 
-    static normalizeSize(size) {
+    normalizeSize(size) {
         return ProductLaserConversionRequest.normalizeSize(size);
-    }
+    },
 
-    static printQuantity(quantity, rule) {
+    printQuantity(quantity, rule) {
         const total =
                 BigInt(Math.max(0, Math.trunc(Number(quantity)))) * BigInt(rule.print_quantity),
             denominator = BigInt(rule.product_quantity);
         return Number(total / denominator + (total % denominator ? 1n : 0n));
-    }
+    },
 
     countsForProducts(store, ids) {
         return this.model.countsForProducts(store, ids, this.schema);
-    }
+    },
 
     async resolve(store, product, size, finishing, material = 0) {
         const BusinessError = require('../utils/BusinessError');
@@ -65,7 +69,7 @@ class ProductLaserConversionController {
                 'Pilih kombinasi bahan, ukuran, dan finishing yang tersedia. Jika pilihan bahan belum muncul, perbarui aplikasi.'
             );
         return result;
-    }
+    },
 
     async getByStore(store, validOnly = false) {
         const rows = await this.model.getByStore(store, this.schema);
@@ -90,13 +94,13 @@ class ProductLaserConversionController {
                 .join(', ');
         }
         return validOnly ? rows.filter((row) => Number(row.valid) === 1) : rows;
-    }
+    },
 
     hasOrderMaterials() {
         return this.model.hasOrderMaterials(this.schema);
-    }
+    },
 
-    static matchRule(rules, size, finishing, allowLegacyFallback = true, material = 0) {
+    matchRule(rules, size, finishing, allowLegacyFallback = true, material = 0) {
         const normalized = this.normalizeSize(size).toLowerCase(),
             ids = String(this.finishingIds(finishing)),
             matches = [],
@@ -127,7 +131,7 @@ class ProductLaserConversionController {
             : legacy.length === 1
               ? legacy[0]
               : null;
-    }
-}
+    },
+};
 
 module.exports = ProductLaserConversionController;

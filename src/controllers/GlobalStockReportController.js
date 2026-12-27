@@ -1,17 +1,18 @@
 const N = require('../utils/globalStockNumbers');
 
-class GlobalStockReportController {
-    constructor(model, connection = null) {
-        this.model = model;
-        this.connection = connection;
-    }
+const GlobalStockReportController = {
+    create(model, connection = null) {
+        const controller = Object.create(GlobalStockReportController);
+        Object.assign(controller, { model, connection });
+        return controller;
+    },
 
     numeric(rows, columns) {
         return rows.map((row) => ({
             ...row,
             ...Object.fromEntries(columns.map((column) => [column, N.number(N.read(row[column]))])),
         }));
-    }
+    },
 
     async getData(store, month, categories = null) {
         const days = new Date(
@@ -99,7 +100,7 @@ class GlobalStockReportController {
             daily_list: this.numeric(daily_list, ['stock_in', 'stock_out']),
             grouped_stocks: stock_rows.length ? grouped_stocks : [],
         };
-    }
-}
+    },
+};
 
 module.exports = GlobalStockReportController;

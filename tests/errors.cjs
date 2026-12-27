@@ -19,6 +19,7 @@ require.cache[dbPath] = {
     },
 };
 const handler = require('../src/middleware/errorHandler');
+const asyncHandler = require('../src/middleware/asyncHandler');
 const BusinessError = require('../src/utils/BusinessError');
 const order = require('../src/controllers/OrderController');
 const finance = require('../src/controllers/FinanceController');
@@ -40,15 +41,15 @@ const user = require('../src/controllers/UserController');
         req.user = { user_id: 1, store_id: 8, role: 'ADMIN' };
         next();
     });
-    app.post('/order', order.update);
-    app.post('/preview', order.fullPrice);
+    app.post('/order', asyncHandler(order.update));
+    app.post('/preview', asyncHandler(order.fullPrice));
     app.post(
         '/upload',
         (req, res, next) => {
             req.file = {};
             next();
         },
-        user.update
+        asyncHandler(user.update)
     );
     app.post('/raw', (req, res, next) => next(failure()));
     app.post('/business', (req, res, next) => next(new BusinessError('Stok tidak cukup.')));

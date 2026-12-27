@@ -2,7 +2,7 @@ const Tier = require('./ProductPriceTierController');
 const Report = require('../models/Report');
 const { productUnitType, finishingUsesLegacyLength } = require('../utils/productStock');
 
-class MaklunReportController {
+const MaklunReportController = {
     async getData(store, start, end) {
         const maklunIn = await Report.getMaklunIn(store, start, end),
             maklunOut = await Report.getMaklunOut(store, start, end);
@@ -51,7 +51,7 @@ class MaklunReportController {
             maklunIn,
             maklunOut,
         };
-    }
+    },
 
     finishingPrice(finishing, size) {
         const price = Number(finishing.reasonable_price),
@@ -73,7 +73,7 @@ class MaklunReportController {
         return ['M2', 'CM2'].includes(unit) && match
             ? price * parseFloat(match[1]) * parseFloat(match[2])
             : 0;
-    }
+    },
 
     process(rows, names, prices) {
         const extra = {
@@ -157,7 +157,7 @@ class MaklunReportController {
             row.harga_satuan_calc = price;
             row.jumlah_harga_calc = price * Number(row.quantity || 0);
         }
-    }
-}
+    },
+};
 
 module.exports = MaklunReportController;

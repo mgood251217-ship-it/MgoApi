@@ -13,18 +13,20 @@ const formatMoney = new Intl.NumberFormat('id-ID', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
 });
-const formatQuantity = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 });
+const formatQuantity = new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 4,
+});
 
 const money = (value) => 'Rp ' + formatMoney.format(Number(value) || 0).replace(/,00$/, '');
 
 const timestamp = (value) => (value ? String(value).replace(' ', 'T') + '+07:00' : null);
 
-class NotificationController {
-    constructor(db, schema) {
-        this.db = db;
-        this.schema = schema;
-        this.model = Notification;
-    }
+const NotificationController = {
+    create(db, schema) {
+        const controller = Object.create(NotificationController);
+        Object.assign(controller, { db, schema, model: Notification });
+        return controller;
+    },
 
     async maklunReceived(source, destination, order, item, previous) {
         if (
@@ -36,7 +38,7 @@ class NotificationController {
             return false;
         await this.model.create('MAKLUN_IN', destination, source, order, item, null);
         return true;
-    }
+    },
 
     async maklunFileUploaded(source, destination, order, fileName) {
         if (
@@ -50,7 +52,7 @@ class NotificationController {
             file_name: String(fileName || 'File Maklun'),
         });
         return true;
-    }
+    },
 
     async stockTransferReceived(source, destination, item, quantity) {
         if (
@@ -68,7 +70,7 @@ class NotificationController {
             unit: item.unit_type,
         });
         return true;
-    }
+    },
 
     processLabel(value) {
         const text = String(value || '').trim();
@@ -79,7 +81,7 @@ class NotificationController {
                 SELESAI: 'Selesai',
             }[text.toUpperCase()] || text
         );
-    }
+    },
 
     async maklunProcessUpdated(source, destination, order, item, before, after) {
         const process = this.processLabel(after),
@@ -99,7 +101,7 @@ class NotificationController {
             process,
         });
         return true;
-    }
+    },
 
     async centerChanged(code, store, administrator, data = {}, order = null) {
         if (
@@ -123,7 +125,7 @@ class NotificationController {
             administrator_id: Number(administrator),
         });
         return true;
-    }
+    },
 
     centerDetails(data) {
         const labels = {
@@ -146,7 +148,7 @@ class NotificationController {
                         .join(' => ')
             )
             .join('; ');
-    }
+    },
 
     describe(row, context) {
         const data = Notification.parseData(row.data);
@@ -207,7 +209,7 @@ class NotificationController {
             order_date: row.order_date ? row.order_date.slice(0, 10) : null,
             active: (maklun || maklunFile) && Boolean(Number(row.active)),
         };
-    }
+    },
 
     async index(store, query) {
         NotificationRequest.store(store, query.expected_store_id ?? store);
@@ -230,7 +232,7 @@ class NotificationController {
             items: page.map((row) => this.describe(row, context)),
             next_cursor: more ? Number(page.at(-1).id) : null,
         };
-    }
+    },
 
     async read(store, body) {
         const { all, id } = NotificationRequest.read(store, body);
@@ -243,7 +245,7 @@ class NotificationController {
             console.error('Notification cache:', error.code || error.name);
         }
         return this.model.summary(store);
-    }
-}
+    },
+};
 
 module.exports = NotificationController;

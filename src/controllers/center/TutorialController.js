@@ -2,7 +2,7 @@ const Model = require('../../models/center/Tutorial');
 const Input = require('../../requests/center/OperationsRequest');
 const Media = require('../../utils/centerMedia');
 const transaction = require('../../utils/centerTransaction');
-const asyncHandler = require('../../middleware/asyncHandler');
+
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const cleanup = require('../../middleware/CenterTutorialUpload').cleanup;
@@ -15,14 +15,9 @@ function present(row) {
             : null,
     };
 }
-const index = asyncHandler(async (req, res) =>
-    success(res, (await transaction((db) => Model.all(), true)).map(present))
-);
-const find = asyncHandler(async (req, res) =>
-    success(res, present(await transaction((db) => Model.find(Input.id(req.params.id)), true)))
-);
+
 function save(editing) {
-    return asyncHandler(async (req, res) => {
+    return async (req, res) => {
         let video = null,
             thumbnail = null,
             old = null,
@@ -59,18 +54,37 @@ function save(editing) {
             }
             await cleanup(req);
         }
-    });
+    };
 }
-const remove = asyncHandler(async (req, res) => {
-    const old = await transaction(async (db) => {
-        const model = Model,
-            id = Input.id(req.params.id),
-            row = await model.find(id, true);
-        await model.delete(id);
-        return row;
-    });
-    await Media.remove('video/tutorials', old.video_filename);
-    await Media.remove('image/tutorials', old.thumbnail_filename);
-    return success(res);
-});
-module.exports = { index, find, create: save(false), update: save(true), delete: remove };
+
+const TutorialController = {
+    async index(req, res) {
+        return success(res, (await transaction((db) => Model.all(), true)).map(present));
+    },
+    async find(req, res) {
+        return success(
+            res,
+            present(await transaction((db) => Model.find(Input.id(req.params.id)), true))
+        );
+    },
+    async create(req, res, next) {
+        return save(false)(req, res, next);
+    },
+    async update(req, res, next) {
+        return save(true)(req, res, next);
+    },
+    async delete(req, res) {
+        const old = await transaction(async (db) => {
+            const model = Model,
+                id = Input.id(req.params.id),
+                row = await model.find(id, true);
+            await model.delete(id);
+            return row;
+        });
+        await Media.remove('video/tutorials', old.video_filename);
+        await Media.remove('image/tutorials', old.thumbnail_filename);
+        return success(res);
+    },
+};
+
+module.exports = TutorialController;

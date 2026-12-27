@@ -7,8 +7,8 @@ const Components = require('../../models/ProductionComponent');
 const { tracksStock } = require('../../utils/productStock');
 const BusinessError = require('../../utils/BusinessError');
 const keyed = (rows) => Object.fromEntries(rows.map((row) => [row.id, row]));
-const index = endpoint('products', false, async ({ req, model, schema }) => {
-    const ready = await model.ready(),
+const index = endpoint('products', false, async ({ req, db, model, schema }) => {
+    const ready = await model.ready(db, schema),
         failureReady = ready && (await schema.has('global_products', 'failed_price')),
         variantFailureReady =
             ready && failureReady && (await schema.has('global_product_variants', 'failed_price')),
@@ -18,8 +18,8 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
     if (tab === 'failures') tab = 'prices';
     if (!['prices', 'links', 'import'].includes(tab))
         throw new BusinessError('Halaman tidak valid.');
-    const globals = ready ? await model.all() : [],
-        stores = ready ? await model.stores() : [],
+    const globals = ready ? await model.all(db, false) : [],
+        stores = ready ? await model.stores(db, false) : [],
         categories = [...new Set(globals.map((g) => g.category))];
     let globalId = ready ? Input.id(req.query.global_id ?? 0, 'Master tidak valid.', 0) : 0,
         store = ready
@@ -46,8 +46,8 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
         globalId = 0;
         selected = null;
     }
-    const variants = globalId ? await model.variants(globalId) : [],
-        products = ready && store ? await model.locals(store) : [],
+    const variants = globalId ? await model.variants(globalId, db, false) : [],
+        products = ready && store ? await model.locals(store, db, false) : [],
         names = new Map(globals.map((g) => [Number(g.id), g.name]));
     for (const row of products) {
         row.global_name = names.get(Number(row.global_product_id)) ?? null;
@@ -70,7 +70,7 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
         product = 0;
         local = null;
     }
-    const localVariants = local ? await model.localVariants(store, product) : [],
+    const localVariants = local ? await model.localVariants(store, product, db, false) : [],
         importSource = tab === 'import' ? local : null,
         importDuplicate = importSource
             ? globals.find(
@@ -80,12 +80,13 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
                       Input.unit(g.unit_type) === Input.unit(local.unit_type)
               ) || null
             : null;
-    const linked = globalId ? await model.linked(globalId) : [],
+    const linked = globalId ? await model.linked(globalId, db, false) : [],
         linkedSummary = {
             products: linked.length,
             stores: new Set(linked.map((p) => Number(p.store_id))).size,
         },
-        sales = globalId && variants.length ? await model.saleVariants(globalId) : [],
+        sales =
+            globalId && variants.length ? await model.saleVariants(globalId, null, db, false) : [],
         variantSales = {};
     for (const row of sales) {
         const id = Number(row.global_variant_id);
@@ -114,7 +115,8 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
     if (variants.length && tab === 'prices')
         for (const row of await model.recipes(
             globalId,
-            await Components.isAvailable(model.db, schema)
+            await Components.isAvailable(db, schema),
+            db
         )) {
             const id = Number(row.global_variant_id);
             if (!sources.has(id)) sources.set(id, Number(row.variant_id));
@@ -131,7 +133,12 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
         }
     const catalogSummary =
         tab === 'prices' && req.query.modal_only !== '1'
-            ? keyed(await model.summary(globalOptions.map((g) => g.id)))
+            ? keyed(
+                  await model.summary(
+                      globalOptions.map((g) => g.id),
+                      db
+                  )
+              )
             : {};
     return {
         catalogSummary,
@@ -167,13 +174,16 @@ const index = endpoint('products', false, async ({ req, model, schema }) => {
         tab,
     };
 });
-const linkOptions = endpoint('products', false, async ({ req, model }) => {
-    if (!(await model.ready())) throw new BusinessError('Skema Master Produk belum tersedia.');
+const linkOptions = endpoint('products', false, async ({ req, db, model, schema }) => {
+    if (!(await model.ready(db, schema)))
+        throw new BusinessError('Skema Master Produk belum tersedia.');
     const store = Input.id(req.query.store_id),
         product = Input.id(req.query.product_id),
-        local = (await model.locals(store)).find((p) => Number(p.product_id) === product);
+        local = (await model.locals(store, db, false)).find(
+            (p) => Number(p.product_id) === product
+        );
     if (!local) throw new BusinessError('Produk lokal tidak ditemukan pada toko ini.');
-    const globals = await model.all();
+    const globals = await model.all(db, false);
     let global = Input.id(
         req.query.global_id ?? local.global_product_id ?? 0,
         'Master tidak valid.',
@@ -184,11 +194,11 @@ const linkOptions = endpoint('products', false, async ({ req, model }) => {
         local,
         globals,
         global_id: global,
-        local_variants: await model.localVariants(store, product),
-        variants: global ? await model.variants(global) : [],
+        local_variants: await model.localVariants(store, product, db, false),
+        variants: global ? await model.variants(global, db, false) : [],
     };
 });
-async function match(model, store, globals, variantGroups) {
+async function match(model, store, globals, variantGroups, db) {
     const counts = {
             linked: 0,
             already: 0,
@@ -199,8 +209,8 @@ async function match(model, store, globals, variantGroups) {
             invalid_link: 0,
         },
         ids = new Set(globals.map((g) => Number(g.id))),
-        variants = await model.localVariants(store, 0, true);
-    for (const product of await model.locals(store, true)) {
+        variants = await model.localVariants(store, 0, db, true);
+    for (const product of await model.locals(store, db, true)) {
         if (Number(product.global_product_id)) {
             counts[ids.has(Number(product.global_product_id)) ? 'already' : 'invalid_link']++;
             continue;
@@ -225,23 +235,25 @@ async function match(model, store, globals, variantGroups) {
             continue;
         }
         const id = Number(matches[0].id);
-        await model.linkLocal(store, product.product_id, id);
+        await model.linkLocal(store, product.product_id, id, db);
         for (const variant of variants.filter(
             (v) => Number(v.product_id) === Number(product.product_id)
         )) {
             const targets =
                 variantGroups.get(id + ':' + Input.variantKey(variant.options_json)) || [];
             if (targets.length === 1)
-                await model.linkVariant(store, product.product_id, variant.id, targets[0].id);
+                await model.linkVariant(store, product.product_id, variant.id, targets[0].id, db);
         }
         counts.linked++;
     }
     return counts;
 }
-async function importProduct(model, store, product, globals) {
-    if (!(await model.schema.has('global_products', 'track_stock')))
+async function importProduct(model, store, product, globals, db, schema) {
+    if (!(await schema.has('global_products', 'track_stock')))
         throw new BusinessError('Pengaturan kelola stok master belum tersedia.');
-    const source = (await model.locals(store, true)).find((p) => Number(p.product_id) === product);
+    const source = (await model.locals(store, db, true)).find(
+        (p) => Number(p.product_id) === product
+    );
     if (!source) throw new BusinessError('Produk sumber tidak ditemukan.');
     if (Number(source.global_product_id))
         throw new BusinessError('Produk sumber sudah memiliki hubungan global.');
@@ -260,7 +272,7 @@ async function importProduct(model, store, product, globals) {
         )
     )
         throw new BusinessError('Master Produk yang sama sudah ada. Hubungkan ke master tersebut.');
-    const prepared = (await model.localVariants(store, product, true)).map((v) => {
+    const prepared = (await model.localVariants(store, product, db, true)).map((v) => {
         const source = Input.parseOptions(v.options_json),
             options = Variant.formOptions(
                 Object.keys(source),
@@ -269,29 +281,35 @@ async function importProduct(model, store, product, globals) {
         return { id: v.id, options, key: Input.variantKey(options) };
     });
     const { scope, fields, ...values } = data;
-    if (await model.schema.has('global_products', 'failed_price')) values.failed_price = '0';
-    const id = await model.saveMaster(0, values),
+    if (await schema.has('global_products', 'failed_price')) values.failed_price = '0';
+    const id = await model.saveMaster(0, values, db, schema),
         created = new Map();
-    await model.linkLocal(store, product, id);
+    await model.linkLocal(store, product, id, db);
     for (const v of prepared) {
         if (!created.has(v.key))
             created.set(
                 v.key,
-                await model.saveGlobalVariant(0, id, {
-                    options_json: Input.json(v.options),
-                    combination_key: Variant.hash(v.key),
-                })
+                await model.saveGlobalVariant(
+                    0,
+                    id,
+                    {
+                        options_json: Input.json(v.options),
+                        combination_key: Variant.hash(v.key),
+                    },
+                    db,
+                    schema
+                )
             );
-        await model.linkVariant(store, product, v.id, created.get(v.key));
+        await model.linkVariant(store, product, v.id, created.get(v.key), db);
     }
     return { id, variants: created.size };
 }
-const save = endpoint('products', true, async ({ req, model, schema, stores, input }) => {
+const save = endpoint('products', true, async ({ req, db, model, schema, stores, input }) => {
     let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
     const store = Input.id(input.store_id ?? 0, 'Toko tidak valid.', 0),
         product = Input.id(input.product_id ?? 0, 'Produk tidak valid.', 0),
         command = Input.text(input.command),
-        globals = await model.all(true),
+        globals = await model.all(db, true),
         old = globals.find((g) => Number(g.id) === id);
     if (id && !old) throw new BusinessError('Master Produk tidak ditemukan.');
     let cache = [],
@@ -310,7 +328,7 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
     )
         throw new BusinessError('Pilih master produk terlebih dahulu.');
     if (command === 'edit_variant') {
-        const edited = await Variant.edit(model, id, input);
+        const edited = await Variant.edit(model, id, input, db, schema);
         cache = edited.stores;
         result.updated = edited.updated;
         modules.push('product_variants', 'orders');
@@ -320,7 +338,9 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
             old,
             stores,
             input,
-            req.administrator.administrator_id
+            req.administrator.administrator_id,
+            db,
+            schema
         );
         cache = provided.stores;
         result = { counts: provided.counts, issues: provided.issues };
@@ -328,18 +348,18 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
     } else if (command === 'import_product') {
         if (!stores.some((s) => Number(s.store_id) === store))
             throw new BusinessError('Toko sumber tidak ditemukan.');
-        const imported = await importProduct(model, store, product, globals);
+        const imported = await importProduct(model, store, product, globals, db, schema);
         id = imported.id;
         result.variants = imported.variants;
         cache = [store];
         modules.push('product_variants', 'orders');
     } else if (command === 'variant_sale_prices') {
-        const updated = await Variant.salePrices(model, id, input);
+        const updated = await Variant.salePrices(model, id, input, db, schema);
         cache = updated.stores;
         result.updated = updated.updated;
         modules.push('product_variants', 'product_price_tiers', 'orders');
     } else if (command === 'add_variant') {
-        const variant = await Variant.add(model, id, input);
+        const variant = await Variant.add(model, id, input, db, schema);
         result.variant_id = variant;
         if (String(input.add_to_stores) === '1') {
             const provided = await Provision.provide(
@@ -353,15 +373,17 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
                     provide_variant_prices: { [variant]: input.provide_new_price ?? '' },
                     provide_recipes: { [variant]: input.provide_new_recipes ?? [] },
                 },
-                req.administrator.administrator_id
+                req.administrator.administrator_id,
+                db,
+                schema
             );
             cache = provided.stores;
             result.counts = provided.counts;
             result.issues = provided.issues;
             modules.push('categories', 'product_variants', 'production_components', 'orders');
-        } else cache = await Service.linkedStores(model, id);
+        } else cache = await Service.linkedStores(model, id, db);
     } else if (['prices', 'failure_prices'].includes(command)) {
-        const variants = await model.variants(id),
+        const variants = await model.variants(id, db, false),
             maklun = command === 'prices',
             failure =
                 command === 'failure_prices' ||
@@ -376,32 +398,37 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
             !(await schema.has('global_product_variants', 'failed_price'))
         )
             throw new BusinessError('Harga kegagalan varian belum tersedia.');
-        await model.saveMaster(id, {
-            ...(maklun
-                ? { maklun_price: Input.price(input.maklun_price ?? old.maklun_price) }
-                : {}),
-            ...(failure
-                ? { failed_price: Input.price(input.failed_price ?? old.failed_price) }
-                : {}),
-        });
+        await model.saveMaster(
+            id,
+            {
+                ...(maklun
+                    ? { maklun_price: Input.price(input.maklun_price ?? old.maklun_price) }
+                    : {}),
+                ...(failure
+                    ? { failed_price: Input.price(input.failed_price ?? old.failed_price) }
+                    : {}),
+            },
+            db,
+            schema
+        );
         for (const [variant, price] of Object.entries(prices))
-            await model.saveGlobalVariant(Number(variant), id, { maklun_price: price });
+            await model.saveGlobalVariant(Number(variant), id, { maklun_price: price }, db, schema);
         for (const [variant, price] of Object.entries(failures))
-            await model.saveGlobalVariant(Number(variant), id, { failed_price: price });
-        cache = await Service.linkedStores(model, id);
+            await model.saveGlobalVariant(Number(variant), id, { failed_price: price }, db, schema);
+        cache = await Service.linkedStores(model, id, db);
     } else if (command === 'save') {
         const { scope, fields, ...data } = Input.master(input, old),
-            variants = id ? await model.variants(id) : [],
+            variants = id ? await model.variants(id, db, false) : [],
             prices = Variant.prices(input.variant_prices, variants);
-        id = await model.saveMaster(id, data);
+        id = await model.saveMaster(id, data, db, schema);
         for (const [variant, price] of Object.entries(prices))
-            await model.saveGlobalVariant(Number(variant), id, { maklun_price: price });
+            await model.saveGlobalVariant(Number(variant), id, { maklun_price: price }, db, schema);
         if (scope === 'linked') {
-            result.updated = await Service.propagate(model, id, fields, data, input);
+            result.updated = await Service.propagate(model, id, fields, data, input, db, schema);
             modules.push('orders');
             if (fields.includes('category')) modules.push('categories');
         }
-        cache = await Service.linkedStores(model, id);
+        cache = await Service.linkedStores(model, id, db);
     } else if (['match', 'link'].includes(command)) {
         if (!stores.some((s) => Number(s.store_id) === store))
             throw new BusinessError('Toko tidak ditemukan.');
@@ -409,23 +436,23 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
             cache =
                 String(input.all_stores) === '1' ? stores.map((s) => Number(s.store_id)) : [store];
             const groups = new Map();
-            for (const v of await model.variants()) {
+            for (const v of await model.variants(0, db, false)) {
                 const key = v.global_product_id + ':' + Input.variantKey(v.options_json);
                 groups.set(key, [...(groups.get(key) || []), v]);
             }
             const counts = {};
             for (const target of cache)
                 for (const [key, value] of Object.entries(
-                    await match(model, target, globals, groups)
+                    await match(model, target, globals, groups, db)
                 ))
                     counts[key] = (counts[key] || 0) + value;
             result.counts = counts;
         } else {
-            const local = await model.find('products', store, product);
+            const local = await model.find('products', store, product, true, db);
             if (old && Input.unit(local.unit_type) !== Input.unit(old.unit_type))
                 throw new BusinessError('Satuan produk lokal dan global berbeda.');
-            const variants = id ? await model.variants(id) : [],
-                locals = await model.localVariants(store, product, true),
+            const variants = id ? await model.variants(id, db, false) : [],
+                locals = await model.localVariants(store, product, db, true),
                 links = Input.map(input.variant_links);
             for (const key of Object.keys(links))
                 if (!locals.some((v) => Number(v.id) === Input.id(key)))
@@ -438,8 +465,8 @@ const save = endpoint('products', true, async ({ req, model, schema, stores, inp
                     throw new BusinessError('Varian global tidak sesuai dengan produknya.');
                 return { id: v.id, target };
             });
-            await model.linkLocal(store, product, id || null);
-            for (const v of prepared) await model.linkVariant(store, product, v.id, v.target);
+            await model.linkLocal(store, product, id || null, db);
+            for (const v of prepared) await model.linkVariant(store, product, v.id, v.target, db);
             cache = [store];
         }
     } else throw new BusinessError('Aksi tidak valid.');

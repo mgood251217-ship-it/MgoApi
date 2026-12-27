@@ -61,9 +61,9 @@ function action(deleting) {
                 target = deleting ? 0 : Input.id(input.target_finishing_id),
                 migration = new Model(db, schema),
                 counts = {};
-            const old = await model.find('finishings', store, source);
+            const old = await model.find('finishings', store, source, true, db);
             if (!deleting) {
-                const next = await model.find('finishings', store, target);
+                const next = await model.find('finishings', store, target, true, db);
                 if (source === target || productUnitType(old) !== productUnitType(next))
                     throw new BusinessError('Pilih finishing berbeda dengan satuan yang sama.');
             }
@@ -112,10 +112,11 @@ function action(deleting) {
                 );
                 await model.productFinishings(
                     product.product_id,
-                    [...new Set(ids)].sort((a, b) => a - b)
+                    [...new Set(ids)].sort((a, b) => a - b),
+                    db
                 );
             }
-            if (deleting) await model.remove('finishings', store, source);
+            if (deleting) await model.remove('finishings', store, source, db);
             return { counts };
         }
     );

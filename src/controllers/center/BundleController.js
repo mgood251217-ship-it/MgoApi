@@ -23,7 +23,7 @@ async function context(db, schema, store, products, bundles) {
 const index = read(async ({ db, model, schema, stores, store }) => {
     const core = new Bundles(db, schema),
         ready = await core.isAvailable(),
-        products = store && ready ? (await model.products(store)).filter(eligible) : [];
+        products = store && ready ? (await model.products(store, db)).filter(eligible) : [];
     const variants =
         store && ready
             ? Object.values(
@@ -51,7 +51,7 @@ const save = write(['product_bundles', 'products'], async ({ db, model, schema, 
         throw new BusinessError('Pengaturan paket gabungan belum tersedia.');
     const id = Input.id(input.product_id),
         price = Input.decimal(input.price, 2, 9999999999999.99, true),
-        products = await model.products(store),
+        products = await model.products(store, db),
         product = products.find((p) => Number(p.product_id) === id);
     if (
         !product ||
@@ -68,26 +68,36 @@ const save = write(['product_bundles', 'products'], async ({ db, model, schema, 
     const old = bundles.find((b) => Number(b.product_id) === id);
     const bundleId =
         old?.id ||
-        (await model.insert('product_bundles', { store_id: store, product_id: id, price }));
-    if (old) await model.update('product_bundles', bundleId, { price });
-    await model.bundleItemsDelete(bundleId);
+        (await model.insert(
+            'product_bundles',
+            { store_id: store, product_id: id, price },
+            db,
+            schema
+        ));
+    if (old) await model.update('product_bundles', bundleId, { price }, db, schema);
+    await model.bundleItemsDelete(bundleId, db);
     for (const item of input.items)
-        await model.insert('product_bundle_items', {
-            bundle_id: bundleId,
-            product_id: Input.id(item.product_id),
-            product_variant_id: Number(item.product_variant_id) || null,
-            laser_conversion_id: Number(item.laser_conversion_id) || null,
-            quantity: Number(item.quantity),
-            size: Input.text(item.size || ''),
-        });
-    await model.update('products', id, { price });
+        await model.insert(
+            'product_bundle_items',
+            {
+                bundle_id: bundleId,
+                product_id: Input.id(item.product_id),
+                product_variant_id: Number(item.product_variant_id) || null,
+                laser_conversion_id: Number(item.laser_conversion_id) || null,
+                quantity: Number(item.quantity),
+                size: Input.text(item.size || ''),
+            },
+            db,
+            schema
+        );
+    await model.update('products', id, { price }, db, schema);
     return { id: bundleId };
 });
-const remove = write(['product_bundles', 'products'], async ({ model, store, req }) => {
+const remove = write(['product_bundles', 'products'], async ({ db, model, store, req }) => {
     const id = Input.id(req.params.id);
-    await model.find('product_bundles', store, id);
-    await model.bundleItemsDelete(id);
-    await model.remove('product_bundles', store, id);
+    await model.find('product_bundles', store, id, true, db);
+    await model.bundleItemsDelete(id, db);
+    await model.remove('product_bundles', store, id, db);
     return { id };
 });
 module.exports = { index, save, delete: remove };

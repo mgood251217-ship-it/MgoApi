@@ -5,12 +5,12 @@ const Promotion = require('../../models/ProductPromotion');
 const Tiers = require('../ProductPriceTierController');
 const BusinessError = require('../../utils/BusinessError');
 const index = read(async ({ req, db, schema, stores, store }) => {
-    const model = new Model(db),
+    const model = Model,
         ready =
             (await schema.has('product_promotions')) && (await new Tiers(db, schema).isAvailable()),
-        categories = store ? await model.catalogByCategory('categories', store) : [],
+        categories = store ? await model.catalogByCategory('categories', store, 0, db) : [],
         products = store
-            ? (await model.products(store))
+            ? (await model.products(store, db))
                   .filter((p) => p.category != null)
                   .sort(
                       (a, b) =>
@@ -30,7 +30,7 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         selected = 0;
         product = null;
     }
-    const rules = store && ready ? await model.promotions(store) : [],
+    const rules = store && ready ? await model.promotions(store, db, schema) : [],
         found = rules.find((r) => Number(r.product_id) === selected);
     const rule = found
         ? {
@@ -42,15 +42,15 @@ const index = read(async ({ req, db, schema, stores, store }) => {
     return { stores, store, category, selected, categories, products, product, rule, rules, ready };
 });
 const save = write(['product_promotions'], async ({ db, schema, store, input }) => {
-    const model = new Model(db),
+    const model = Model,
         command = Input.command(input),
         id = Input.id(input.product_id);
     if (!(await schema.has('product_promotions')) || !(await new Tiers(db, schema).isAvailable()))
         throw new BusinessError('Pengaturan promo dan harga bertingkat belum tersedia.');
-    if (command === 'delete') await model.deletePromotion(store, id);
+    if (command === 'delete') await model.deletePromotion(store, id, db);
     else {
-        await model.find('products', store, id);
-        const product = (await model.products(store)).find(
+        await model.find('products', store, id, true, db);
+        const product = (await model.products(store, db)).find(
             (p) => Number(p.product_id) === id && p.category != null
         );
         if (!product || !Promotion.eligible(product))
@@ -59,7 +59,8 @@ const save = write(['product_promotions'], async ({ db, schema, store, input }) 
             store,
             id,
             Input.quantity(input.buy_quantity),
-            Input.quantity(input.free_quantity)
+            Input.quantity(input.free_quantity),
+            db
         );
     }
     return { product_id: id };

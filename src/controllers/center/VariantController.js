@@ -38,7 +38,7 @@ function options(names, values) {
 const index = read(async ({ req, db, model, schema, stores, store }) => {
     const core = new Core(db, schema),
         ready = (await core.isAvailable()) && (await schema.has('product_price_tiers'));
-    const all = store ? await model.products(store) : [],
+    const all = store ? await model.products(store, db) : [],
         selected = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
     const category = Input.id(
         req.query.category_id ??
@@ -50,7 +50,7 @@ const index = read(async ({ req, db, model, schema, stores, store }) => {
     const products = all.filter((p) => !category || Number(p.category_id) === category),
         product = products.find((p) => Number(p.product_id) === selected) || null;
     const variants = product && ready ? await core.getByProduct(store, selected) : [],
-        counts = store ? await model.usage(store, 'product_variant_id') : [];
+        counts = store ? await model.usage(store, 'product_variant_id', db, schema) : [];
     for (const variant of variants)
         variant.order_item_count = Number(
             counts.find((c) => Number(c.id) === Number(variant.id))?.item_count || 0
@@ -82,7 +82,7 @@ const index = read(async ({ req, db, model, schema, stores, store }) => {
         store,
         category,
         selected: product ? selected : 0,
-        categories: store ? await model.categories(store) : [],
+        categories: store ? await model.categories(store, db) : [],
         products,
         product,
         variants,
@@ -93,7 +93,7 @@ const index = read(async ({ req, db, model, schema, stores, store }) => {
         migrationProducts: all,
     };
 });
-async function configure(model, store, product, current, input) {
+async function configure(model, store, product, current, input, db) {
     if (!current.length || input.options_version !== version(current))
         throw new BusinessError('Jenis atau daftar varian sudah berubah. Muat ulang halaman.');
     const originals = input.group_original,
@@ -132,20 +132,20 @@ async function configure(model, store, product, current, input) {
     for (const v of current)
         for (const c of v.components)
             if (c.component_id)
-                await Components.link(model, store, product, v, c.name, c.component_id);
-    await model.temporaryKeys(store, product);
+                await Components.link(model, store, product, v, c.name, c.component_id, true, db);
+    await model.temporaryKeys(store, product, db);
     for (const u of updates)
-        await model.saveOptions(store, product, u.variant.id, u.options, u.variant.price);
+        await model.saveOptions(store, product, u.variant.id, u.options, u.variant.price, db);
 }
 const save = write(
     ['product_variants', 'products', 'production_components', 'product_price_tiers', 'orders'],
     async ({ db, schema, store, input }) => {
-        const model = new Model(db),
+        const model = Model,
             core = new Core(db, schema),
             product = Input.id(input.product_id),
             id = Input.id(input.variant_id || 0, 'Varian tidak valid.', 0),
             command = Input.text(input.command || 'save');
-        await model.find('products', store, product);
+        await model.find('products', store, product, true, db);
         if (!(await core.isAvailable()) || !(await schema.has('product_price_tiers')))
             throw new BusinessError('Pengaturan varian dan harga bertingkat belum tersedia.');
         const current = await core.getByProduct(store, product),
@@ -153,11 +153,11 @@ const save = write(
         if (id && !old) throw new BusinessError('Varian tidak ditemukan pada produk ini.');
         if (command === 'delete') {
             if (!old) throw new BusinessError('Pilih varian.');
-            await model.deleteVariant(store, product, id);
+            await model.deleteVariant(store, product, id, db, schema);
             return { id };
         }
         if (command === 'configure_options') {
-            await configure(model, store, product, current, input);
+            await configure(model, store, product, current, input, db);
             return { product_id: product };
         }
         if (command !== 'save') throw new BusinessError('Aksi tidak valid.');
@@ -239,13 +239,24 @@ const save = write(
                             recipe.component_id,
                             name
                         );
-                    } else component = await model.component(store, name);
+                    } else component = await model.component(store, name, db, schema);
                 }
             } else
                 component =
                     names[i] === 'new'
-                        ? await model.component(store, Input.name(newNames[i], 150, true))
-                        : await model.find('production_components', store, Input.id(names[i]));
+                        ? await model.component(
+                              store,
+                              Input.name(newNames[i], 150, true),
+                              db,
+                              schema
+                          )
+                        : await model.find(
+                              'production_components',
+                              store,
+                              Input.id(names[i]),
+                              true,
+                              db
+                          );
             name = component?.name ?? name;
             const quantity = Number(Input.decimal(quantities[i], 4, 1000000, true)),
                 key = component ? 'id:' + component.id : 'name:' + name,
@@ -264,16 +275,25 @@ const save = write(
                 !recipe.component_id &&
                 JSON.stringify(old.options) === JSON.stringify(selected)
             )
-                await Components.link(model, store, product, old, recipe.name, component.id);
+                await Components.link(
+                    model,
+                    store,
+                    product,
+                    old,
+                    recipe.name,
+                    component.id,
+                    true,
+                    db
+                );
         }
-        const saved = await model.saveOptions(store, product, id, selected, price);
-        await model.replaceComponents(saved, [...combined.values()]);
+        const saved = await model.saveOptions(store, product, id, selected, price, db);
+        await model.replaceComponents(saved, [...combined.values()], db, schema);
         return { id: saved };
     }
 );
 const rules = lookup(async ({ req, db, schema, model, store }) => {
     const product = Input.id(req.params.id);
-    await model.lookupProduct(store, product);
+    await model.lookupProduct(store, product, db);
     return new Core(db, schema).getByProduct(store, product);
 });
 module.exports = { index, rules, save, options, version };

@@ -14,44 +14,54 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');
 const fold = (value) => String(value).trim().toUpperCase();
-async function category(model, target, name) {
+async function category(model, target, name, db, schema) {
     if (!name) throw new BusinessError('Kategori sumber tidak valid.');
-    const old = await model.matching('categories', target, { name });
+    const old = await model.matching('categories', target, { name }, db);
     return (
         old?.category_id ||
-        (await model.insert('categories', {
-            store_id: target,
-            name,
-            created_at: dateTime(),
-            updated_at: dateTime(),
-        }))
+        (await model.insert(
+            'categories',
+            {
+                store_id: target,
+                name,
+                created_at: dateTime(),
+                updated_at: dateTime(),
+            },
+            db,
+            schema
+        ))
     );
 }
-async function finishing(model, source, target, id, map, strict = true) {
+async function finishing(model, source, target, id, map, strict = true, db, schema) {
     if (map.has(id)) return map.get(id);
-    const row = (await model.finishings(source)).find((f) => Number(f.finishing_id) === id);
+    const row = (await model.finishings(source, db)).find((f) => Number(f.finishing_id) === id);
     if (!row) throw new BusinessError('Finishing sumber tidak tersedia.');
-    const cat = await category(model, target, row.category),
-        old = await model.matching('finishings', target, { category_id: cat, name: row.name });
+    const cat = await category(model, target, row.category, db, schema),
+        old = await model.matching('finishings', target, { category_id: cat, name: row.name }, db);
     if (old && strict && productUnitType(old) !== productUnitType(row))
         throw new BusinessError('Satuan finishing berbeda di cabang tujuan.');
     const next =
         old?.finishing_id ||
-        (await model.insert('finishings', {
-            category_id: cat,
-            unit_type: row.unit_type === '~' ? 'PCS' : row.unit_type,
-            name: row.name,
-            price: row.price,
-            store_id: target,
-            stock: 0,
-            track_stock: Number(tracksStock(row)),
-        }));
+        (await model.insert(
+            'finishings',
+            {
+                category_id: cat,
+                unit_type: row.unit_type === '~' ? 'PCS' : row.unit_type,
+                name: row.name,
+                price: row.price,
+                store_id: target,
+                stock: 0,
+                track_stock: Number(tracksStock(row)),
+            },
+            db,
+            schema
+        ));
     if (!old || productUnitType(old) === productUnitType(row))
-        await model.copyGlobal('finishings', id, next);
+        await model.copyGlobal('finishings', id, next, db, schema);
     map.set(id, Number(next));
     return Number(next);
 }
-async function variants(model, core, source, target, product, next, map, configured) {
+async function variants(model, core, source, target, product, next, map, configured, db, schema) {
     const rows = await core.getByProduct(source, product),
         current = await core.getByProduct(target, next);
     if (!rows.length) return;
@@ -79,14 +89,14 @@ async function variants(model, core, source, target, product, next, map, configu
                 JSON.stringify(Object.values(v.options).map(fold)) ===
                 JSON.stringify(Object.values(options).map(fold))
         );
-        const id = old?.id || (await model.saveOptions(target, next, 0, options, row.price));
+        const id = old?.id || (await model.saveOptions(target, next, 0, options, row.price, db));
         map.set(Number(row.id), Number(id));
-        await model.copyGlobal('product_variants', row.id, id);
+        await model.copyGlobal('product_variants', row.id, id, db, schema);
         if (old) continue;
         const combined = new Map();
         for (const c of row.components) {
             const master = masters
-                    ? await model.component(target, Input.name(c.name, 150, true))
+                    ? await model.component(target, Input.name(c.name, 150, true), db, schema)
                     : null,
                 key = master ? 'id:' + master.id : 'name:' + c.name,
                 previous = combined.get(key),
@@ -103,20 +113,26 @@ async function variants(model, core, source, target, product, next, map, configu
                 ...(master ? { component_id: master.id } : {}),
             });
         }
-        await model.replaceComponents(id, [...combined.values()]);
-        if (await model.schema.has('product_variant_price_tiers'))
+        await model.replaceComponents(id, [...combined.values()], db, schema);
+        if (await schema.has('product_variant_price_tiers'))
             for (const tier of await model.rowsByProduct(
                 'product_variant_price_tiers',
                 source,
                 product,
-                row.id
+                row.id,
+                db
             ))
-                await model.insert('product_variant_price_tiers', {
-                    ...tier,
-                    store_id: target,
-                    product_id: next,
-                    product_variant_id: id,
-                });
+                await model.insert(
+                    'product_variant_price_tiers',
+                    {
+                        ...tier,
+                        store_id: target,
+                        product_id: next,
+                        product_variant_id: id,
+                    },
+                    db,
+                    schema
+                );
         current.push({ id, options });
     }
 }
@@ -129,8 +145,8 @@ function copy(onlyFinishings) {
         if (!ids.length || !targets.length || targets.includes(source))
             throw new BusinessError('Pilih sumber dan cabang tujuan yang berbeda.');
         const counts = await transaction(async (db) => {
-            const model = new Model(db),
-                schema = model.schema,
+            const model = Model,
+                schema = Model.schemaFor(db),
                 stores = new Stores(db),
                 core = new Variants(db, schema),
                 bundles = new Bundles(db, schema),
@@ -141,17 +157,18 @@ function copy(onlyFinishings) {
                 await stores.authorize(store, req.administrator.administrator_id, true);
             const result = { products: 0, finishings: 0, skipped: 0, bundles: 0 };
             if (onlyFinishings) {
-                for (const id of ids) await model.find('finishings', source, id);
+                for (const id of ids) await model.find('finishings', source, id, true, db);
                 for (const target of targets)
                     for (const id of ids) {
-                        const before = (await model.finishings(target)).length;
-                        await finishing(model, source, target, id, new Map(), false);
-                        if ((await model.finishings(target)).length > before) result.finishings++;
+                        const before = (await model.finishings(target, db)).length;
+                        await finishing(model, source, target, id, new Map(), false, db, schema);
+                        if ((await model.finishings(target, db)).length > before)
+                            result.finishings++;
                         else result.skipped++;
                     }
                 return result;
             }
-            const all = await model.products(source),
+            const all = await model.products(source, db),
                 dependencies = new Set(ids),
                 definitions = new Map(),
                 rules = await laser.getByStore(source);
@@ -202,26 +219,36 @@ function copy(onlyFinishings) {
                         ].map((r) => Number(r.product_id))
                     );
                 for (const row of products) {
-                    const cat = await category(model, target, row.category),
-                        old = await model.matching('products', target, {
-                            category_id: cat,
-                            name: row.name,
-                        });
+                    const cat = await category(model, target, row.category, db, schema),
+                        old = await model.matching(
+                            'products',
+                            target,
+                            {
+                                category_id: cat,
+                                name: row.name,
+                            },
+                            db
+                        );
                     if (old && productUnitType(old) !== productUnitType(row))
                         throw new BusinessError(
                             'Satuan produk ' + row.name + ' berbeda di cabang tujuan.'
                         );
                     const id = Number(
                         old?.product_id ||
-                            (await model.insert('products', {
-                                store_id: target,
-                                category_id: cat,
-                                name: row.name,
-                                unit_type: row.unit_type === '~' ? 'PCS' : row.unit_type,
-                                price: row.price,
-                                stock: 0,
-                                track_stock: Number(tracksStock(row)),
-                            }))
+                            (await model.insert(
+                                'products',
+                                {
+                                    store_id: target,
+                                    category_id: cat,
+                                    name: row.name,
+                                    unit_type: row.unit_type === '~' ? 'PCS' : row.unit_type,
+                                    price: row.price,
+                                    stock: 0,
+                                    track_stock: Number(tracksStock(row)),
+                                },
+                                db,
+                                schema
+                            ))
                     );
                     productMap.set(Number(row.product_id), id);
                     if (old) result.skipped++;
@@ -234,9 +261,11 @@ function copy(onlyFinishings) {
                         Number(row.product_id),
                         id,
                         variantMap,
-                        configured.has(id) || !!(await bundles.model.find(target, id, db, schema))
+                        configured.has(id) || !!(await bundles.model.find(target, id, db, schema)),
+                        db,
+                        schema
                     );
-                    await model.copyGlobal('products', row.product_id, id);
+                    await model.copyGlobal('products', row.product_id, id, db, schema);
                     if (!old && (await schema.has('products', 'finishing_ids'))) {
                         const mapped = [];
                         for (const f of await allowed.getByProduct(
@@ -251,10 +280,13 @@ function copy(onlyFinishings) {
                                     source,
                                     target,
                                     Number(f.finishing_id),
-                                    finishingMap
+                                    finishingMap,
+                                    true,
+                                    db,
+                                    schema
                                 )
                             );
-                        await model.productFinishings(id, mapped);
+                        await model.productFinishings(id, mapped, db);
                     }
                 }
                 for (const rule of laserRules) {
@@ -271,7 +303,18 @@ function copy(onlyFinishings) {
                         );
                     const finishingIds = [];
                     for (const id of Laser.finishingIds(rule.finishing_ids))
-                        finishingIds.push(await finishing(model, source, target, id, finishingMap));
+                        finishingIds.push(
+                            await finishing(
+                                model,
+                                source,
+                                target,
+                                id,
+                                finishingMap,
+                                true,
+                                db,
+                                schema
+                            )
+                        );
                     finishingIds.sort((a, b) => a - b);
                     const unique = {
                         product_id: product,
@@ -302,13 +345,18 @@ function copy(onlyFinishings) {
                         );
                     const id =
                         matches[0]?.id ||
-                        (await model.insert('product_laser_conversion', {
-                            ...unique,
-                            store_id: target,
-                            product_quantity: rule.product_quantity,
-                            print_quantity: rule.print_quantity,
-                            price: rule.price,
-                        }));
+                        (await model.insert(
+                            'product_laser_conversion',
+                            {
+                                ...unique,
+                                store_id: target,
+                                product_quantity: rule.product_quantity,
+                                print_quantity: rule.print_quantity,
+                                price: rule.price,
+                            },
+                            db,
+                            schema
+                        ));
                     laserMap.set(Number(rule.id), Number(id));
                 }
                 for (const [oldId, bundle] of definitions) {
@@ -318,7 +366,7 @@ function copy(onlyFinishings) {
                         throw new BusinessError(
                             'Produk induk tujuan memakai paket atau konversi laser.'
                         );
-                    const destination = await model.products(target),
+                    const destination = await model.products(target, db),
                         parent = destination.find((p) => Number(p.product_id) === product);
                     if (
                         !parent ||
@@ -356,11 +404,16 @@ function copy(onlyFinishings) {
                             laser: await laser.getByStore(target, true),
                         }
                     );
-                    const id = await model.insert('product_bundles', {
-                        store_id: target,
-                        product_id: product,
-                        price: bundle.price,
-                    });
+                    const id = await model.insert(
+                        'product_bundles',
+                        {
+                            store_id: target,
+                            product_id: product,
+                            price: bundle.price,
+                        },
+                        db,
+                        schema
+                    );
                     for (const item of bundle.items) {
                         const nextProduct = productMap.get(Number(item.product_id)),
                             nextVariant = item.product_variant_id
@@ -375,14 +428,19 @@ function copy(onlyFinishings) {
                             (item.laser_conversion_id && !nextLaser)
                         )
                             throw new BusinessError('Relasi isi paket tidak lengkap.');
-                        await model.insert('product_bundle_items', {
-                            bundle_id: id,
-                            product_id: nextProduct,
-                            product_variant_id: nextVariant,
-                            laser_conversion_id: nextLaser,
-                            quantity: item.quantity,
-                            size: item.size,
-                        });
+                        await model.insert(
+                            'product_bundle_items',
+                            {
+                                bundle_id: id,
+                                product_id: nextProduct,
+                                product_variant_id: nextVariant,
+                                laser_conversion_id: nextLaser,
+                                quantity: item.quantity,
+                                size: item.size,
+                            },
+                            db,
+                            schema
+                        );
                     }
                     result.bundles++;
                 }

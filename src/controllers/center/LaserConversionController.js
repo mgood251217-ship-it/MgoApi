@@ -7,7 +7,7 @@ const category = (p) => String(p.category).trim().toUpperCase();
 const index = read(async ({ db, model, schema, stores, store }) => {
     const laser = new Laser(db, schema),
         all = store
-            ? (await model.products(store)).filter((p) => ['PCS', '~'].includes(p.unit_type))
+            ? (await model.products(store, db)).filter((p) => ['PCS', '~'].includes(p.unit_type))
             : [];
     const products = all.filter((p) => category(p) === 'ANEKA CETAK');
     return {
@@ -15,7 +15,7 @@ const index = read(async ({ db, model, schema, stores, store }) => {
         store_id: store,
         products,
         laserProducts: all.filter((p) => category(p) === 'LASER A3'),
-        finishings: store ? await model.finishings(store) : [],
+        finishings: store ? await model.finishings(store, db) : [],
         rules: store ? await laser.getByStore(store) : [],
         productFinishings: store
             ? await FinishingModel.allowedIdsByProducts(
@@ -37,14 +37,14 @@ const save = write(['product_laser_conversion'], async ({ db, model, schema, sto
     if (!['save', 'delete'].includes(command)) throw new BusinessError('Aksi tidak valid.');
     const old =
         input.id && Number(input.id)
-            ? await model.find('product_laser_conversion', store, Input.id(input.id))
+            ? await model.find('product_laser_conversion', store, Input.id(input.id), true, db)
             : null;
     if (command === 'delete') {
         if (!old) throw new BusinessError('Aturan tidak ditemukan.');
-        await model.remove('product_laser_conversion', store, old.id);
+        await model.remove('product_laser_conversion', store, old.id, db);
         return { id: old.id };
     }
-    const products = await model.products(store),
+    const products = await model.products(store, db),
         productId = Input.id(input.product_id ?? old?.product_id),
         materialId = Input.id(input.laser_product_id);
     const product = products.find((p) => Number(p.product_id) === productId),
@@ -67,7 +67,7 @@ const save = write(['product_laser_conversion'], async ({ db, model, schema, sto
     await new Finishing(db, schema).validate(store, productId, finishing);
     const unique = { product_id: productId, size, finishing_ids: finishing };
     if (await laser.model.hasOrderMaterials(db, schema)) unique.laser_product_id = materialId;
-    await model.duplicate('product_laser_conversion', store, unique, old?.id || 0);
+    await model.duplicate('product_laser_conversion', store, unique, old?.id || 0, db, schema);
     const data = {
         ...unique,
         laser_product_id: materialId,
@@ -75,16 +75,21 @@ const save = write(['product_laser_conversion'], async ({ db, model, schema, sto
         print_quantity: Input.quantity(input.print_quantity),
         price: Input.decimal(input.price, 2, 9999999999999.99, true),
     };
-    if (old) await model.update('product_laser_conversion', old.id, data);
+    if (old) await model.update('product_laser_conversion', old.id, data, db, schema);
     return {
         id:
             old?.id ||
-            (await model.insert('product_laser_conversion', { ...data, store_id: store })),
+            (await model.insert(
+                'product_laser_conversion',
+                { ...data, store_id: store },
+                db,
+                schema
+            )),
     };
 });
 const rules = lookup(async ({ req, db, schema, model, store }) => {
     const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
-    if (category) await model.lookupCategory(store, category);
+    if (category) await model.lookupCategory(store, category, db);
     return (await new Laser(db, schema).getByStore(store)).filter(
         (row) => !category || Number(row.category_id) === category
     );

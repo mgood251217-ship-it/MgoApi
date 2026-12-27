@@ -16,8 +16,9 @@ function read(handler) {
                     : Number(stores[0]?.store_id || 0);
                 if (store)
                     await new Stores(db).authorize(store, req.administrator.administrator_id);
-                const model = new Model(db);
-                return handler({ req, db, model, schema: model.schema, stores, store });
+                const model = Model,
+                    schema = Model.schemaFor(db);
+                return handler({ req, db, model, schema, stores, store });
             }, true)
         )
     );
@@ -30,8 +31,9 @@ function lookup(handler) {
             await transaction(async (db) => {
                 const store = Input.id(req.centerStore);
                 await new Stores(db).authorize(store, req.administrator.administrator_id);
-                const model = new Model(db);
-                return handler({ req, db, model, schema: model.schema, store });
+                const model = Model,
+                    schema = Model.schemaFor(db);
+                return handler({ req, db, model, schema, store });
             }, true)
         )
     );
@@ -41,11 +43,9 @@ function write(modules, handler) {
         const store = req.centerStore;
         const data = await transaction(async (db) => {
             await new Stores(db).authorize(store, req.administrator.administrator_id, true);
-            const model = new Model(db);
-            return (
-                (await handler({ req, db, model, schema: model.schema, store, input: req.body })) ||
-                {}
-            );
+            const model = Model,
+                schema = Model.schemaFor(db);
+            return (await handler({ req, db, model, schema, store, input: req.body })) || {};
         });
         const { _orders = [], ...result } = data;
         let updated = await publish([store], modules);

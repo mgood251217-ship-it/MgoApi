@@ -1,58 +1,90 @@
-const Catalog = require('./CatalogSettings');
-class Variant extends Catalog {
-    async saveOptions(store, product, id, options, price) {
+const db = require('../../config/db');
+const CatalogSettings = require('./CatalogSettings');
+
+const Variant = {
+    ...CatalogSettings,
+
+    async saveOptions(store, product, id, options, price, connection = db) {
         const json = JSON.stringify(options).replace(/\//g, '\\/'),
             key = JSON.stringify(Object.values(options)).replace(/\//g, '\\/');
         if (id) {
-            await this.db.query(
+            await connection.query(
                 'UPDATE product_variants SET options_json=?,combination_key=SHA2(LOWER(?),256),price=? WHERE store_id=? AND product_id=? AND id=?',
                 [json, key, price, store, product, id]
             );
             return id;
         }
-        const [result] = await this.db.query(
+        const [result] = await connection.query(
             'INSERT INTO product_variants(store_id,product_id,options_json,combination_key,price) VALUES(?,?,?,SHA2(LOWER(?),256),?)',
             [store, product, json, key, price]
         );
         return result.insertId;
-    }
-    async replaceComponents(id, components) {
-        await this.db.query('DELETE FROM product_variant_components WHERE variant_id=?', [id]);
+    },
+
+    async replaceComponents(
+        id,
+        components,
+        connection = db,
+        schema = Variant.schemaFor(connection)
+    ) {
+        await connection.query('DELETE FROM product_variant_components WHERE variant_id=?', [id]);
         for (const component of components)
-            await this.insert('product_variant_components', { variant_id: id, ...component });
-    }
-    async deleteVariant(store, product, id) {
-        if (await this.schema.has('product_variant_price_tiers'))
-            await this.db.query(
+            await Variant.insert(
+                'product_variant_components',
+                { variant_id: id, ...component },
+                connection,
+                schema
+            );
+    },
+
+    async deleteVariant(
+        store,
+        product,
+        id,
+        connection = db,
+        schema = Variant.schemaFor(connection)
+    ) {
+        if (await schema.has('product_variant_price_tiers'))
+            await connection.query(
                 'DELETE FROM product_variant_price_tiers WHERE store_id=? AND product_id=? AND product_variant_id=?',
                 [store, product, id]
             );
-        await this.replaceComponents(id, []);
-        await this.remove('product_variants', store, id);
-    }
-    async temporaryKeys(store, product) {
-        await this.db.query(
+        await Variant.replaceComponents(id, [], connection, schema);
+        await Variant.remove('product_variants', store, id, connection);
+    },
+
+    async temporaryKeys(store, product, connection = db) {
+        await connection.query(
             "UPDATE product_variants SET combination_key=SHA2(CONCAT('configure:',UUID(),':',id),256) WHERE store_id=? AND product_id=?",
             [store, product]
         );
-    }
-    async componentByName(store, name) {
+    },
+
+    async componentByName(store, name, connection = db) {
         return (
-            await this.db.query(
+            await connection.query(
                 'SELECT id,name FROM production_components WHERE store_id=? AND UPPER(TRIM(name))=UPPER(?) LIMIT 1',
                 [store, name]
             )
         )[0][0];
-    }
-    async mergeComponent(store, source, target) {
-        await this.db.query(
+    },
+
+    async mergeComponent(store, source, target, connection = db) {
+        await connection.query(
             'UPDATE product_variant_components c JOIN product_variants v ON v.id=c.variant_id SET c.component_id=? WHERE v.store_id=? AND c.component_id=?',
             [target, store, source]
         );
-    }
-    async rewriteSnapshots(store, replace, product = 0) {
+    },
+
+    async rewriteSnapshots(
+        store,
+        replace,
+        product = 0,
+        connection = db,
+        schema = Variant.schemaFor(connection)
+    ) {
         for (const table of ['order_items', 'deleted_order_items', 'failure']) {
-            const columns = await this.schema.columns(table),
+            const columns = await schema.columns(table),
                 fields = ['product_variant_data', 'tier_price_data'].filter((f) => columns.has(f));
             if (!columns.has('store_id') || !fields.length) continue;
             let keys = [...columns].filter(([, key]) => key === 'PRI').map(([key]) => key);
@@ -64,7 +96,7 @@ class Variant extends Catalog {
             const params = [store],
                 where = product && columns.has('product_id') ? ' AND product_id=?' : '';
             if (where) params.push(product);
-            const [rows] = await this.db.query(
+            const [rows] = await connection.query(
                 `SELECT * FROM ${table} WHERE store_id=?${where} AND (${fields.map((f) => f + " LIKE '%components%'").join(' OR ')}) FOR UPDATE`,
                 params
             );
@@ -77,12 +109,13 @@ class Variant extends Catalog {
                     replace(data, row);
                     const json = JSON.stringify(data);
                     if (json === before) continue;
-                    await this.db.query(
+                    await connection.query(
                         `UPDATE ${table} SET ${field}=? WHERE store_id=? AND ${keys.map((k) => '`' + k + '` <=> ?').join(' AND ')}`,
                         [json, store, ...keys.map((k) => row[k])]
                     );
                 }
         }
-    }
-}
+    },
+};
+
 module.exports = Variant;

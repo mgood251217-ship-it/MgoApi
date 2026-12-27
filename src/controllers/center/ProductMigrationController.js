@@ -9,7 +9,7 @@ const BusinessError = require('../../utils/BusinessError');
 const migrate = write(
     require('./ProductController').modules,
     async ({ db, schema, store, input }) => {
-        const model = new Model(db),
+        const model = Model,
             sources = Input.ids(input.source_product_ids ?? [input.source_product_id]),
             target = Input.id(input.target_product_id),
             variantId = Input.id(input.target_variant_id || 0, 'Varian tujuan tidak valid.', 0),
@@ -25,7 +25,7 @@ const migrate = write(
             );
         if (!['0', '1'].includes(String(input.delete_source_products ?? 0)))
             throw new BusinessError('Pilihan hapus produk asal tidak valid.');
-        const all = await model.products(store),
+        const all = await model.products(store, db),
             next = all.find((p) => Number(p.product_id) === target),
             old = sources.map((id) => all.find((p) => Number(p.product_id) === id));
         if (
@@ -76,7 +76,7 @@ const migrate = write(
                 input.target_finishing_ids ??
                     (input.target_finishing_id ? [input.target_finishing_id] : [])
             ),
-            finishings = await model.finishings(store);
+            finishings = await model.finishings(store, db);
         for (const id of finishingIds)
             if (
                 !finishings.some(
@@ -87,7 +87,7 @@ const migrate = write(
             )
                 throw new BusinessError('Pilih finishing pada kategori dan toko tujuan.');
         const updateVariant = selected.size > 0 || sourceVariant > 0,
-            items = await model.migrationItems(store, sources, sourceVariant),
+            items = await model.migrationItems(store, sources, sourceVariant, db),
             orders = new Set();
         if (updateVariant && !(await tiers.isAvailable()))
             throw new BusinessError('Pengaturan harga varian belum tersedia.');
@@ -188,10 +188,10 @@ const migrate = write(
                 if (await tiers.isAvailable())
                     data.tier_price_data = pricing ? JSON.stringify(pricing) : null;
             }
-            await model.updateItem(store, row.order_item_id, data);
+            await model.updateItem(store, row.order_item_id, data, db, schema);
         }
         if (deleting) {
-            const result = await model.deleteEmpty(store, sources);
+            const result = await model.deleteEmpty(store, sources, db);
             if (result.deleted !== sources.length)
                 throw new BusinessError('Produk asal masih dipakai. Seluruh migrasi dibatalkan.');
         }

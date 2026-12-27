@@ -28,17 +28,17 @@ const modules = [
     'notifications',
 ];
 const index = read(async ({ req, db, schema, stores, store }) => {
-    const model = new Model(db),
+    const model = Model,
         search = Input.text(req.query.search),
         page = Input.id(req.query.page || 1),
         limit = Input.id(req.query.limit || 25);
     if (limit > 1000) throw new BusinessError('Maksimal 1.000 produk per halaman.');
-    const categories = store ? await model.categories(store) : [],
+    const categories = store ? await model.categories(store, db) : [],
         category = Number(req.query.category_id) || 0,
         categoryId = categories.some((c) => Number(c.category_id) === category) ? category : 0;
-    const all = store ? await model.products(store) : [],
-        counts = store ? await model.productCounts(store) : [],
-        matches = store ? await model.searchIds(store, search) : null;
+    const all = store ? await model.products(store, db) : [],
+        counts = store ? await model.productCounts(store, db) : [],
+        matches = store ? await model.searchIds(store, search, db, schema) : null;
     const migrationProducts = all.map((p) => ({
         ...p,
         variant_count: Number(
@@ -56,7 +56,9 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         global = store
             ? await model.globalProducts(
                   store,
-                  products.map((p) => p.product_id)
+                  products.map((p) => p.product_id),
+                  db,
+                  schema
               )
             : [];
     for (const p of products) {
@@ -66,8 +68,8 @@ const index = read(async ({ req, db, schema, stores, store }) => {
         p.global_product =
             global.find((g) => Number(g.product_id) === Number(p.product_id)) || null;
     }
-    const allFinishings = store ? await model.finishings(store) : [],
-        usage = store ? await model.finishingUsage(store) : [],
+    const allFinishings = store ? await model.finishings(store, db) : [],
+        usage = store ? await model.finishingUsage(store, db) : [],
         finishings = allFinishings
             .filter(
                 (f) =>
@@ -120,11 +122,11 @@ function save(table, editing = false) {
     return write(
         editing ? [table, 'orders'] : [table, ...(table === 'products' ? ['notifications'] : [])],
         async ({ req, db, schema, store, input }) => {
-            const model = new Model(db),
+            const model = Model,
                 id = editing ? Input.id(req.params.id) : 0;
-            if (editing) await model.find(table, store, id);
+            if (editing) await model.find(table, store, id, true, db);
             const category = input.category_id ? Input.id(input.category_id) : null;
-            if (category) await model.find('categories', store, category);
+            if (category) await model.find('categories', store, category, true, db);
             const unit = Input.text(input.unit_type || 'PCS');
             if (!['~', 'PCS', 'M', 'M2', 'CM', 'CM2', 'MENIT', 'KG'].includes(unit))
                 throw new BusinessError('Satuan tidak valid.');
@@ -138,11 +140,11 @@ function save(table, editing = false) {
                 stock,
                 unit_type: unit,
             };
-            const saved = editing ? id : await model.insert(table, data);
-            if (editing) await model.update(table, id, data);
+            const saved = editing ? id : await model.insert(table, data, db, schema);
+            if (editing) await model.update(table, id, data, db, schema);
             await saveStockTracking(db, schema, table, saved, input);
             if (!editing && table === 'products') {
-                await model.history(saved, req.administrator.administrator_id);
+                await model.history(saved, req.administrator.administrator_id, db, schema);
                 await new Notification(db, schema).centerChanged(
                     'PRODUCT_CREATE',
                     store,
@@ -154,37 +156,43 @@ function save(table, editing = false) {
         }
     );
 }
-const addCategory = write(['categories'], async ({ db, store, input }) => {
-    const model = new Model(db),
+const addCategory = write(['categories'], async ({ db, schema, store, input }) => {
+    const model = Model,
         name = Input.name(input.name);
-    if (await model.matching('categories', store, { name }))
+    if (await model.matching('categories', store, { name }, db))
         throw new BusinessError('Nama kategori sudah ada.');
     return {
-        id: await model.insert('categories', {
-            store_id: store,
-            name,
-            created_at: dateTime(),
-            updated_at: dateTime(),
-        }),
+        id: await model.insert(
+            'categories',
+            {
+                store_id: store,
+                name,
+                created_at: dateTime(),
+                updated_at: dateTime(),
+            },
+            db,
+            schema
+        ),
     };
 });
 const deleteCategory = write(['categories'], async ({ db, store, req }) => {
-    await new Model(db).deleteCategory(store, Input.id(req.params.id));
+    await Model.deleteCategory(store, Input.id(req.params.id), db);
 });
 const bulkDelete = write(modules, async ({ db, store, input }) =>
-    new Model(db).deleteEmpty(store, Input.ids(input.product_ids))
+    Model.deleteEmpty(store, Input.ids(input.product_ids), db)
 );
 const remove = write(modules, async ({ db, store, req }) => {
-    const result = await new Model(db).deleteEmpty(store, [Input.id(req.params.id)]);
+    const result = await Model.deleteEmpty(store, [Input.id(req.params.id)], db);
     if (result.skipped)
         throw new BusinessError('Produk masih memiliki item order. Migrasikan terlebih dahulu.');
     return result;
 });
 const bulkCategory = write(modules, async ({ db, store, input }) => ({
-    changed: await new Model(db).changeCategory(
+    changed: await Model.changeCategory(
         store,
         Input.ids(input.product_ids),
-        Input.id(input.category_id)
+        Input.id(input.category_id),
+        db
     ),
 }));
 const saveFinishings = write(modules, async ({ db, model, schema, store, input, req }) => {
@@ -192,10 +200,10 @@ const saveFinishings = write(modules, async ({ db, model, schema, store, input, 
         ids = Input.ids(input.finishing_ids ?? []);
     if (!(await schema.has('products', 'finishing_ids')))
         throw new BusinessError('Pengaturan finishing produk belum tersedia.');
-    await model.find('products', store, product);
+    await model.find('products', store, product, true, db);
     if ((await Finishings.finishingsByIds(store, ids, db)).length !== ids.length)
         throw new BusinessError('Pilih finishing dari toko yang sama.');
-    await model.productFinishings(product, ids);
+    await model.productFinishings(product, ids, db);
 });
 const refresh = asyncHandler(async (req, res) => {
     const all = req.body.scope === 'all';
@@ -223,20 +231,20 @@ const refresh = asyncHandler(async (req, res) => {
 function catalogOptions(table) {
     return lookup(async ({ req, model, store }) => {
         const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
-        if (category) await model.lookupCategory(store, category);
-        return model.catalogByCategory(table, store, category);
+        if (category) await model.lookupCategory(store, category, db);
+        return model.catalogByCategory(table, store, category, db);
     });
 }
 const finishingOptions = lookup(async ({ req, db, schema, model, store }) => {
     const product = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
     if (product) {
-        await model.lookupProduct(store, product);
+        await model.lookupProduct(store, product, db);
         const item = Input.id(req.query.order_item_id || 0, 'Item tidak valid.', 0);
         return new ProductFinishingController(db, schema).getByProduct(store, product, item);
     }
     const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
-    if (category) await model.lookupCategory(store, category);
-    return model.catalogByCategory('finishings', store, category);
+    if (category) await model.lookupCategory(store, category, db);
+    return model.catalogByCategory('finishings', store, category, db);
 });
 module.exports = {
     categories: catalogOptions('categories'),

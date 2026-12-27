@@ -1,5 +1,5 @@
 const { read } = require('./CatalogContext');
-const Model = require('../../models/center/BranchCheck');
+const BranchCheck = require('../../models/center/BranchCheck');
 const Checklist = require('../../models/center/Checklist');
 const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/OperationsRequest');
@@ -26,12 +26,11 @@ function validate(tree, entries) {
             throw new BusinessError('Checklist tidak tersedia untuk toko ini. Muat ulang halaman.');
 }
 const index = read(async ({ req, db, stores, store }) => {
-    const model = new Model(db),
-        date = Input.day(req.query.check_date || undefined),
-        tables = await new Checklist(db).tree(store),
-        branch = store ? await model.find(store, date) : null,
-        results = branch ? await model.results(branch.id) : [],
-        photos = branch ? await model.photos(branch.id) : [],
+    const date = Input.day(req.query.check_date || undefined),
+        tables = await Checklist.tree(store, false, db),
+        branch = store ? await BranchCheck.find(store, date, db) : null,
+        results = branch ? await BranchCheck.results(branch.id, db) : [],
+        photos = branch ? await BranchCheck.photos(branch.id, db) : [],
         name = stores.find((s) => Number(s.store_id) === store)?.name || '',
         folder = Media.branchFolder(name, date),
         summary = { total: 0, ok: 0, not_ok: 0, checked: 0, percent: 0, label: 'Belum Lengkap' };
@@ -77,8 +76,8 @@ const index = read(async ({ req, db, stores, store }) => {
         photos: photos
             .filter((p) => p.checklist_item_id == null && p.checklist_group_id == null)
             .map(photo),
-        history: store ? await model.history(store) : [],
-        history_count: store ? await model.count(store) : 0,
+        history: store ? await BranchCheck.history(store, db) : [],
+        history_count: store ? await BranchCheck.count(store, db) : 0,
     };
 });
 const save = asyncHandler(async (req, res) => {
@@ -88,8 +87,8 @@ const save = asyncHandler(async (req, res) => {
         note = Input.text(req.body.summary_note);
     const id = await transaction(async (db) => {
         await Stores.authorize(store, req.administrator.administrator_id, db, true);
-        validate(await new Checklist(db).tree(store), entries);
-        return new Model(db).save(store, date, req.administrator.administrator_id, note, entries);
+        validate(await Checklist.tree(store, false, db), entries);
+        return BranchCheck.save(store, date, req.administrator.administrator_id, note, entries, db);
     });
     return success(res, { branch_check_id: id });
 });
@@ -104,20 +103,20 @@ const uploadPhoto = asyncHandler(async (req, res) => {
     try {
         const data = await transaction(async (db) => {
             await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const model = new Model(db),
-                row = await model.owned(store, check, true);
+            const row = await BranchCheck.owned(store, check, true, db);
             if (kind === 'item' || kind === 'group')
-                validate(await new Checklist(db).tree(store), [{ id, kind }]);
+                validate(await Checklist.tree(store, false, db), [{ id, kind }]);
             else if (kind != null && kind !== '')
                 throw new BusinessError('Jenis foto tidak valid.');
             folder = Media.branchFolder(row.store_name, String(row.check_date).slice(0, 10));
             filename = await Media.image(req.file, folder);
             return {
-                id: await model.addPhoto(
+                id: await BranchCheck.addPhoto(
                     check,
                     kind === 'item' ? id : null,
                     kind === 'group' ? id : null,
-                    filename
+                    filename,
+                    db
                 ),
                 url: Media.url(folder, filename),
                 kind: kind || null,
@@ -135,9 +134,8 @@ const deletePhoto = asyncHandler(async (req, res) => {
         id = Input.id(req.params.id),
         row = await transaction(async (db) => {
             await Stores.authorize(store, req.administrator.administrator_id, db, true);
-            const model = new Model(db),
-                row = await model.photo(store, id);
-            await model.deletePhoto(id);
+            const row = await BranchCheck.photo(store, id, db);
+            await BranchCheck.deletePhoto(id, db);
             return row;
         });
     await Media.remove(

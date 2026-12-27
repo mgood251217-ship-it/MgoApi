@@ -1,4 +1,4 @@
-const Model = require('../../models/center/Checklist');
+const Checklist = require('../../models/center/Checklist');
 const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/OperationsRequest');
 const transaction = require('../../utils/centerTransaction');
@@ -10,7 +10,7 @@ const index = asyncHandler(async (req, res) =>
         res,
         await transaction(
             async (db) => ({
-                tables: await new Model(db).tree(null, true),
+                tables: await Checklist.tree(null, true, db),
                 stores: (await Stores.visible('ALL', db)).map((s) => ({
                     id: Number(s.store_id),
                     name: s.name,
@@ -25,11 +25,10 @@ const save = asyncHandler(async (req, res) => {
         id = Input.id(req.params.id || 0, 'ID tidak valid.', 0),
         name = Input.text(req.body.name, 255, true);
     const data = await transaction(async (db) => {
-        const model = new Model(db),
-            [, column] = model.spec(type),
+        const [, column] = Checklist.spec(type),
             parent = column && !id ? Input.id(req.body[column]) : null;
         return {
-            id: await model.save(type, id, name, parent),
+            id: await Checklist.save(type, id, name, parent, db),
             name,
             ...(parent ? { [column]: parent } : {}),
         };
@@ -38,7 +37,7 @@ const save = asyncHandler(async (req, res) => {
 });
 const remove = asyncHandler(async (req, res) => {
     await transaction((db) =>
-        new Model(db).remove(Input.text(req.params.type), Input.id(req.params.id))
+        Checklist.remove(Input.text(req.params.type), Input.id(req.params.id), db)
     );
     return success(res);
 });
@@ -56,7 +55,7 @@ const visibility = asyncHandler(async (req, res) => {
         const stores = await Stores.visible('ALL', db);
         if (ids.some((id) => !stores.some((s) => Number(s.store_id) === id)))
             throw new BusinessError('Toko tidak tersedia.');
-        await new Model(db).visibility(type, id, ids);
+        await Checklist.visibility(type, id, ids, db);
     });
     return success(res);
 });

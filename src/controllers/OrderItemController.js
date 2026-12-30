@@ -632,7 +632,8 @@ const OrderItemController = {
                     amount: round(item.amount),
                 },
                 !!old,
-                this.schema
+                this.schema,
+                this.db
             );
             await this.tiers.refresh(this.store, order);
             await this.finish(order);

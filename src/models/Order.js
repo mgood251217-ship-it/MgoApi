@@ -296,6 +296,10 @@ const Order = {
             data.amount,
             data.finishing_str,
         ];
+        if (await schema.has('order_items', 'maklun')) {
+            fields.push('maklun');
+            values.push(Number(data.maklun) || 0);
+        }
         if (data.laser_product_id && (await schema.has('order_items', 'laser_product_id'))) {
             fields.push('laser_product_id');
             values.push(data.laser_product_id);

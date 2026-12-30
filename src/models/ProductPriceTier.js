@@ -92,11 +92,16 @@ const ProductPriceTier = {
                 `UPDATE order_items SET ${fields.map((field) => field + '=?').join(',')} WHERE order_item_id=? AND store_id=?`,
                 [...values, id, store]
             );
-        else
+        else {
+            if (await schema.has('order_items', 'maklun')) {
+                fields.push('maklun');
+                values.push(0);
+            }
             await db.query(
                 `INSERT INTO order_items (${fields.join(',')},store_id,order_id) VALUES (${fields.map(() => '?').join(',')},?,?)`,
                 [...values, store, order]
             );
+        }
     },
 
     async isAvailable(schema = ProductPriceTier.schemaFor()) {

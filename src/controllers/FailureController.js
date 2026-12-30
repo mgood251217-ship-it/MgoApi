@@ -6,7 +6,6 @@ const OrderItem = require('./OrderItemController');
 const Tier = require('./ProductPriceTierController');
 const Package = require('./ProductFinishingPriceController');
 const Laser = require('./ProductLaserConversionController');
-const Schema = require('../models/Schema');
 const BusinessError = require('../utils/BusinessError');
 const { integer, number } = require('../utils/orderValues');
 const { tracksStock, productUnitType } = require('../utils/productStock');
@@ -94,7 +93,7 @@ async function prepare(ctx, product, data) {
         length = width = weight = time = 0;
         size = Laser.normalizeSize(data.size) || '-';
     } else {
-        pack = await Package.create(ctx.db, ctx.schema).resolve(
+        pack = await Package.create(ctx.db).resolve(
             ctx.store,
             data.product_id,
             data.finishing_str,
@@ -110,7 +109,7 @@ async function prepare(ctx, product, data) {
         }
     }
     const ids = Laser.finishingIds(data.finishing_str),
-        finishings = await ctx.model.finishings(ids, ctx.store, true, ctx.schema);
+        finishings = await ctx.model.finishings(ids, ctx.store, true);
     if (finishings.length !== ids.length)
         throw new BusinessError('Finishing tidak ditemukan di toko ini.');
     let price = 0;
@@ -174,11 +173,9 @@ const endpoint =
                             values
                         ),
                 },
-                schema = Schema,
                 store = Number(req.user.store_id);
             const ctx = {
                 db,
-                schema,
                 store,
                 model: Failure,
                 reasons: Reasons,

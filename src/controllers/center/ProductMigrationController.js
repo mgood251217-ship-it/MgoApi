@@ -12,7 +12,7 @@ const ProductMigrationController = {
     async migrate(req, res, next) {
         return CatalogContext.write(
             require('./ProductController').modules,
-            async ({ db, schema, store, input }) => {
+            async ({ db, store, input }) => {
                 const model = Model,
                     sources = Input.ids(input.source_product_ids ?? [input.source_product_id]),
                     target = Input.id(input.target_product_id),
@@ -47,10 +47,10 @@ const ProductMigrationController = {
                         old.some((p) => Number(p.category_id) !== Number(next.category_id)))
                 )
                     throw new BusinessError('Produk harus berada di toko dan kategori yang sama.');
-                const core = Variant.create(db, schema),
-                    tiers = Tier.create(db, schema),
-                    bundles = Bundles.create(db, schema);
-                if ((await bundles.model.parentIds(store, [...sources, target], schema)).length)
+                const core = Variant.create(db),
+                    tiers = Tier.create(db),
+                    bundles = Bundles.create(db);
+                if ((await bundles.model.parentIds(store, [...sources, target])).length)
                     throw new BusinessError('Paket gabungan dikelola melalui Harga Paket.');
                 if (
                     sourceVariant &&
@@ -208,7 +208,7 @@ const ProductMigrationController = {
                         if (await tiers.isAvailable())
                             data.tier_price_data = pricing ? JSON.stringify(pricing) : null;
                     }
-                    await model.updateItem(store, row.order_item_id, data, schema);
+                    await model.updateItem(store, row.order_item_id, data);
                 }
                 if (deleting) {
                     const result = await model.deleteEmpty(store, sources);

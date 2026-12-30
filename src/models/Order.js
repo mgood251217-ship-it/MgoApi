@@ -205,7 +205,7 @@ const Order = {
         return result.affectedRows > 0;
     },
 
-    async getOrderItemsWithDetails(orderId, schema = null, db = pool) {
+    async getOrderItemsWithDetails(orderId, db = pool) {
         const [rows] = await db.query(
             `SELECT oi.*,laser.name AS laser_material_name,v.options_json AS variant_options_json,v.price AS variant_master_price,p.name AS variant_product_name,p.unit_type AS variant_unit_type,c.name AS variant_category_name,COALESCE(p.name,oi.judul) AS product_name,p.category_id,UPPER(COALESCE(c.name,'')) AS category,p.unit_type,p.price,
     COALESCE(d.diskon,0) AS diskon,COALESCE(s.name,'') AS maklun_store,
@@ -228,7 +228,6 @@ const Order = {
         unit = 0,
         matchPrice = false,
         material = null,
-        schema = null,
         db = pool
     ) {
         let sql =
@@ -251,7 +250,7 @@ const Order = {
         return row || null;
     },
 
-    async createOrderItem(data, schema = null, db = pool) {
+    async createOrderItem(data, db = pool) {
         const fields = [
             'store_id',
             'order_id',
@@ -341,8 +340,7 @@ const Order = {
         start,
         end,
         system,
-        categories = [],
-        schema = null
+        categories = []
     ) {
         let where = 'store_id=? AND date BETWEEN ? AND ?',
             values = [store, start, end];
@@ -385,8 +383,7 @@ const Order = {
         storeId,
         startDate,
         endDate,
-        db = pool,
-        schema = null
+        db = pool
     ) {
         const [rows] = await db.query(
             `SELECT i.*, laser.name AS laser_material_name, variant_master.options_json AS variant_options_json,variant_master.price AS variant_master_price,variant_product.name AS variant_product_name,variant_product.unit_type AS variant_unit_type,variant_category.name AS variant_category_name, o.nomorator, o.customer_name, o.date, o.order_id, p.price, COALESCE(p.name,i.judul) AS product_name,

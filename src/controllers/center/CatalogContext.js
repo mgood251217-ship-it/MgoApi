@@ -18,9 +18,8 @@ const CatalogContext = {
                         ? Input.id(req.query.store_id)
                         : Number(stores[0]?.store_id || 0);
                     if (store) await Stores.authorize(store, req.administrator.administrator_id);
-                    const model = Model,
-                        schema = Model.schemaFor();
-                    return handler({ req, db, model, schema, stores, store });
+                    const model = Model;
+                    return handler({ req, db, model, stores, store });
                 }, true)
             );
     },
@@ -33,9 +32,8 @@ const CatalogContext = {
                 await transaction(async (db) => {
                     const store = Input.id(req.centerStore);
                     await Stores.authorize(store, req.administrator.administrator_id);
-                    const model = Model,
-                        schema = Model.schemaFor();
-                    return handler({ req, db, model, schema, store });
+                    const model = Model;
+                    return handler({ req, db, model, store });
                 }, true)
             );
     },
@@ -45,9 +43,8 @@ const CatalogContext = {
             const store = req.centerStore;
             const data = await transaction(async (db) => {
                 await Stores.authorize(store, req.administrator.administrator_id, true);
-                const model = Model,
-                    schema = Model.schemaFor();
-                return (await handler({ req, db, model, schema, store, input: req.body })) || {};
+                const model = Model;
+                return (await handler({ req, db, model, store, input: req.body })) || {};
             });
             const { _orders = [], ...result } = data;
             let updated = await publish([store], modules);

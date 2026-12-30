@@ -14,7 +14,7 @@ const GlobalStockMasterController = {
     async index(req, res, next) {
         return StockContext.read(async ({ req, db }) => {
             if (req.administrator.access !== 'ALL') throw denied();
-            const ready = await GlobalStock.ready(GlobalStock.schemaFor()),
+            const ready = await GlobalStock.ready(),
                 categories = ready ? await GlobalStock.masterCategories() : [],
                 items = ready ? await GlobalStock.masters() : [],
                 linkedStores = ready ? await GlobalStock.linkedStores() : [],
@@ -87,8 +87,8 @@ const GlobalStockMasterController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return StockContext.write(async ({ db, model, schema, stores, input }) => {
-            if (!(await model.ready(schema)))
+        return StockContext.write(async ({ db, model, stores, input }) => {
+            if (!(await model.ready()))
                 throw new BusinessError('Skema master stok opname belum tersedia.');
             const command = Input.text(input.command);
             let id = 0,
@@ -120,9 +120,7 @@ const GlobalStockMasterController = {
                         id,
                         id
                             ? { name, name_key: key }
-                            : { name, name_key: key, source_store_id: null },
-                        null,
-                        schema
+                            : { name, name_key: key, source_store_id: null }
                     );
                 }
             } else if (command === 'item') {
@@ -171,7 +169,7 @@ const GlobalStockMasterController = {
                     throw new BusinessError(
                         'Master stok opname dengan identitas yang sama sudah ada.'
                     );
-                id = await model.save('global_stock_masters', id, data, null, schema);
+                id = await model.save('global_stock_masters', id, data);
                 if (scope === 'linked') {
                     const r = await Service.apply(
                         model,
@@ -179,8 +177,7 @@ const GlobalStockMasterController = {
                         data,
                         cat.name,
                         fields,
-                        stores,
-                        schema
+                        stores
                     );
                     changed = r.stores;
                     result.updated = r.updated;
@@ -211,7 +208,7 @@ const GlobalStockMasterController = {
                         throw new BusinessError(
                             'Barang yang sama sudah ada. Hubungkan barang tersebut terlebih dahulu.'
                         );
-                    result.local_id = await Service.create(model, store, selected, schema);
+                    result.local_id = await Service.create(model, store, selected);
                 } else {
                     const local = await model.find(
                         'global_stocks',

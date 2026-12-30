@@ -1,9 +1,9 @@
 const pool = require('../../config/db');
 const Product = require('./Product');
 const BusinessError = require('../../utils/BusinessError');
+const tableColumns = require('../../utils/tableColumns');
 
 const GlobalCatalog = {
-    schemaFor: Product.schemaFor,
 
     create(kind) {
         if (!['products', 'finishings'].includes(kind)) throw Error('Invalid global catalog');
@@ -17,14 +17,8 @@ const GlobalCatalog = {
         };
     },
 
-    async ready(schema = GlobalCatalog.schemaFor()) {
-        return (
-            (await schema.has(this.table)) &&
-            (await schema.has(this.kind, this.linkColumn)) &&
-            (this.kind === 'finishings' ||
-                ((await schema.has('global_product_variants')) &&
-                    (await schema.has('product_variants', 'global_variant_id'))))
-        );
+    async ready() {
+        return true;
     },
 
     async all(lock = false) {
@@ -74,7 +68,7 @@ const GlobalCatalog = {
         )[0];
     },
 
-    async saveMaster(id, data, schema = GlobalCatalog.schemaFor()) {
+    async saveMaster(id, data) {
         const fields = Object.keys(data),
             allowed = [
                 'name',
@@ -84,7 +78,7 @@ const GlobalCatalog = {
                 'failed_price',
                 'track_stock',
             ],
-            columns = await schema.columns(this.table);
+            columns = await tableColumns(this.table);
         if (fields.some((f) => !allowed.includes(f) || !columns.has(f)))
             throw new BusinessError('Skema kolom master belum tersedia.');
         if (id) {
@@ -101,9 +95,9 @@ const GlobalCatalog = {
         return result.insertId;
     },
 
-    async saveGlobalVariant(id, global, data, schema = GlobalCatalog.schemaFor()) {
+    async saveGlobalVariant(id, global, data) {
         const fields = Object.keys(data),
-            columns = await schema.columns('global_product_variants');
+            columns = await tableColumns('global_product_variants');
         if (
             fields.some(
                 (f) =>
@@ -190,12 +184,11 @@ const GlobalCatalog = {
         )[0];
     },
 
-    async restricted(schema = GlobalCatalog.schemaFor()) {
+    async restricted() {
         const ids = new Set();
         for (const table of ['product_package', 'product_laser_conversion', 'product_bundles'])
-            if (await schema.has(table))
-                for (const row of (await pool.query(`SELECT DISTINCT product_id FROM ${table}`))[0])
-                    ids.add(Number(row.product_id));
+            for (const row of (await pool.query(`SELECT DISTINCT product_id FROM ${table}`))[0])
+                ids.add(Number(row.product_id));
         return ids;
     },
 };

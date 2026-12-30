@@ -1,14 +1,5 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
-
 const Order = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     async listing(store, input) {
         const params = [
             store,
@@ -56,7 +47,6 @@ const Order = {
     },
 
     async archiveItems(order, store, db = pool) {
-        const schema = Order.schemaFor();
         const fields = [
             'order_item_id',
             'store_id',
@@ -69,17 +59,14 @@ const Order = {
             'unit',
             'amount',
         ];
-        for (const field of [
+        fields.push(
             'maklun',
             'product_variant_id',
             'product_variant_data',
             'tier_price_data',
             'product_finishing_price_id',
             'laser_product_id',
-        ])
-            if (await schema.has('order_items', field)) fields.push(field);
-        if (!(await schema.has('deleted_order_items', ...fields)))
-            throw Error('Skema arsip item belum lengkap. Jalankan archive_order_item_details.sql.');
+        );
         await db.query(
             `INSERT INTO deleted_order_items(${fields.join(',')}) SELECT ${fields.join(',')} FROM order_items WHERE order_id=? AND store_id=?`,
             [order, store]

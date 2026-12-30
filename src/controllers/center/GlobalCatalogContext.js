@@ -13,13 +13,10 @@ const GlobalCatalogContext = {
                 throw error;
             }
             const result = await transaction(async (db) => {
-                const model = Model.create(kind),
-                    schema = Model.schemaFor();
-                if (mutating && !(await model.ready(schema)))
-                    throw new BusinessError('Skema master global belum tersedia.');
+                const model = Model.create(kind);
                 // Urutan kunci sama dengan mutasi cabang: toko dahulu, baru data katalog.
                 const stores = mutating ? await model.stores(true) : null;
-                return handler({ req, db, model, schema, stores, input: req.body ?? {} });
+                return handler({ req, db, model, stores, input: req.body ?? {} });
             }, !mutating);
             if (!mutating) return success(res, result);
             const { _stores = [], _modules = [kind, 'failures'], ...data } = result;

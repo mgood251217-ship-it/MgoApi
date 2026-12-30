@@ -5,7 +5,6 @@ const User = require('../../models/center/User');
 const Auth = require('../../models/center/Auth');
 const Ticket = require('../../models/center/DesktopLoginTicket');
 const Notification = require('../NotificationController');
-const Schema = require('../../models/Schema');
 const Request = require('../../requests/center/StoreRequest');
 const Input = require('../../requests/center/ManagementRequest');
 const transaction = require('../../utils/centerTransaction');
@@ -70,7 +69,7 @@ function save(creating) {
                     : [];
                 const notified =
                     !!fields.length &&
-                    (await Notification.create(db, Schema).centerChanged(
+                    (await Notification.create(db).centerChanged(
                         'STORE_UPDATE',
                         store,
                         admin,

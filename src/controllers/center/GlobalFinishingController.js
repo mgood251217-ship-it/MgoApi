@@ -31,8 +31,8 @@ async function match(model, store, globals, db) {
 
 const GlobalFinishingController = {
     async index(req, res, next) {
-        return GlobalCatalogContext.endpoint('finishings', false, async ({ req, db, model, schema }) => {
-            const ready = await model.ready(schema),
+        return GlobalCatalogContext.endpoint('finishings', false, async ({ req, db, model }) => {
+            const ready = await model.ready(),
                 tab = req.query.tab ?? 'prices';
             if (!['prices', 'links'].includes(tab)) throw new BusinessError('Halaman tidak valid.');
             const globals = ready ? await model.all(false) : [],
@@ -103,7 +103,7 @@ const GlobalFinishingController = {
                 category,
                 options,
                 linked,
-                tracking: await schema.has('finishings', 'track_stock'),
+                tracking: true,
                 linkedCount: locals.filter((r) => r.global_status === 'linked').length,
                 localCount: locals.length,
                 catalogSummary:
@@ -116,7 +116,7 @@ const GlobalFinishingController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return GlobalCatalogContext.endpoint('finishings', true, async ({ db, model, schema, stores, input }) => {
+        return GlobalCatalogContext.endpoint('finishings', true, async ({ db, model, stores, input }) => {
             let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
             const globals = await model.all(true),
                 old = globals.find((g) => Number(g.id) === id),
@@ -132,13 +132,12 @@ const GlobalFinishingController = {
                     {
                         maklun_price: Input.price(input.maklun_price ?? old.maklun_price),
                         failed_price: Input.price(input.failed_price ?? old.failed_price),
-                    },
-                    schema
+                    }
                 );
                 cache = await Service.linkedStores(model, id, db);
             } else if (command === 'save') {
                 const { scope, fields, ...data } = Input.master(input, old, true);
-                id = await model.saveMaster(id, data, schema);
+                id = await model.saveMaster(id, data);
                 if (scope === 'linked') {
                     result.updated = await Service.propagate(
                         model,
@@ -146,8 +145,7 @@ const GlobalFinishingController = {
                         fields,
                         data,
                         input,
-                        db,
-                        schema
+                        db
                     );
                     modules.push('products', 'orders');
                     if (fields.includes('category')) modules.push('categories');

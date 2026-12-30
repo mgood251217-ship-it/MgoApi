@@ -34,7 +34,7 @@ function action(deleting) {
             'product_bundles',
             'failures',
         ],
-        async ({ db, schema, model, store, input, req }) => {
+        async ({ db, model, store, input, req }) => {
             const source = Input.id(deleting ? req.params.id : input.source_finishing_id),
                 target = deleting ? 0 : Input.id(input.target_finishing_id),
                 migration = FinishingMigration,
@@ -51,8 +51,7 @@ function action(deleting) {
                     store,
                     source,
                     csv,
-                    snapshot,
-                    schema
+                    snapshot
                 )) {
                     const data =
                         snapshot && row[snapshot]
@@ -87,11 +86,11 @@ function action(deleting) {
                             changes[snapshot] = JSON.stringify(data);
                     }
                     if (Object.keys(changes).length) {
-                        await migration.updateRow(table, row, changes, schema);
+                        await migration.updateRow(table, row, changes);
                         counts[table] = (counts[table] || 0) + 1;
                     }
                 }
-            for (const product of await migration.linkedProducts(store, source, schema)) {
+            for (const product of await migration.linkedProducts(store, source)) {
                 const ids = Finishing.ids(product.finishing_ids).flatMap((id) =>
                     id === source ? (deleting ? [] : [target]) : [id]
                 );

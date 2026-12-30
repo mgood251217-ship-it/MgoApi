@@ -29,7 +29,7 @@ const ProductLaserConversionController = {
     },
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids, this.schema);
+        return this.model.countsForProducts(store, ids);
     },
 
     async resolve(store, product, size, finishing, material = 0) {

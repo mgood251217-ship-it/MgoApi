@@ -3,7 +3,7 @@ const { dateTime } = require('../../utils/orderValues');
 const BusinessError = require('../../utils/BusinessError');
 
 const GlobalCatalogService = {
-    async category(model, store, name, db, schema) {
+    async category(model, store, name) {
         if (!name) return null;
         const matches = (await model.catalogByCategory('categories', store, 0)).filter(
             (category) => Input.fold(category.name) === name
@@ -19,22 +19,18 @@ const GlobalCatalogService = {
                     name,
                     created_at: dateTime(),
                     updated_at: dateTime(),
-                },
-                schema
+                }
             )
         );
     },
 
-    async propagate(model, global, fields, values, input, db, schema) {
+    async propagate(model, global, fields, values, input, db) {
         const rows = await model.linked(global, true),
             changes = {},
             categories = new Map();
         for (const field of ['name', 'unit_type', 'track_stock'])
             if (fields.includes(field)) changes[field] = values[field];
-        if (
-            fields.includes('track_stock') &&
-            (!(await schema.has(model.kind, 'track_stock')) || values.track_stock == null)
-        )
+        if (fields.includes('track_stock') && values.track_stock == null)
             throw new BusinessError('Pengaturan kelola stok belum tersedia.');
         if (fields.includes('price')) changes.price = Input.price(input.linked_price);
         for (const row of rows) {
@@ -48,13 +44,12 @@ const GlobalCatalogService = {
                             model,
                             store,
                             values.category,
-                            db,
-                            schema
+                            db
                         )
                     );
                 data.category_id = categories.get(store);
             }
-            await model.update(model.kind, row[model.localKey], data, schema);
+            await model.update(model.kind, row[model.localKey], data);
         }
         return rows.length;
     },

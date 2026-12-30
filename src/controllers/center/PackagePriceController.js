@@ -8,22 +8,20 @@ const eligible = (p) =>
     (['LASER', 'LASER A3'].includes(String(p.category).trim().toUpperCase()) &&
         ['PCS', '~'].includes(p.unit_type));
 
-async function assign(model, store, product, id, db, schema) {
+async function assign(model, store, product, id) {
     await model.find('finishings', store, id, true);
     await model.find('products', store, product, true);
     const allowed =
-        (await Finishings.allowedIdsByProducts(store, [product], schema))[product] || [];
+        (await Finishings.allowedIdsByProducts(store, [product]))[product] || [];
     if (!allowed.includes(id)) {
-        if (!(await schema.has('products', 'finishing_ids')))
-            throw new BusinessError('Pengaturan finishing produk belum tersedia.');
         await model.productFinishings(product, [...allowed, id]);
     }
 }
 
 const PackagePriceController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ model, schema, db, stores, store }) => {
-            const prices = Prices.create(db, schema);
+        return CatalogContext.read(async ({ model, db, stores, store }) => {
+            const prices = Prices.create(db);
             const ready = (await prices.model.table()) === 'product_package';
             const products = store
                 ? (await model.products(store)).filter(eligible).map((product) => ({
@@ -34,7 +32,7 @@ const PackagePriceController = {
                 : [];
             const rules = store ? await prices.getByStore(store, 0, false) : [];
             const counts = store
-                ? await model.usage(store, 'product_finishing_price_id', schema)
+                ? await model.usage(store, 'product_finishing_price_id')
                 : [];
             for (const rule of rules)
                 rule.order_item_count = Number(
@@ -55,10 +53,10 @@ const PackagePriceController = {
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, model, store }) => {
             const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
             if (category) await model.lookupCategory(store, category);
-            return (await Prices.create(db, schema).getByStore(store, category, false)).map(
+            return (await Prices.create(db).getByStore(store, category, false)).map(
                 (row) => ({
                     ...row,
                     active: 1,
@@ -69,9 +67,7 @@ const PackagePriceController = {
     async save(req, res, next) {
         return CatalogContext.write(
             ['product_finishing_prices', 'finishings', 'products', 'product_finishings'],
-            async ({ db, model, schema, store, input }) => {
-                if ((await Prices.create(db, schema).model.table()) !== 'product_package')
-                    throw new BusinessError('Tabel product_package belum tersedia.');
+            async ({ db, model, store, input }) => {
                 const command = Input.text(input.command);
                 if (!['add', 'update', 'update_price', 'delete'].includes(command))
                     throw new BusinessError('Aksi tidak valid.');
@@ -90,7 +86,7 @@ const PackagePriceController = {
                             ? Input.id(input.finishing_id)
                             : Number(old.finishing_id);
                     if (command === 'update') {
-                        await assign(model, store, Number(old.product_id), finishing, db, schema);
+                        await assign(model, store, Number(old.product_id), finishing);
                         await model.duplicate(
                             'product_package',
                             store,
@@ -100,15 +96,13 @@ const PackagePriceController = {
                                 panjang: old.panjang,
                                 lebar: old.lebar,
                             },
-                            old.id,
-                            schema
+                            old.id
                         );
                     }
                     await model.update(
                         'product_package',
                         old.id,
-                        { finishing_id: finishing, price },
-                        schema
+                        { finishing_id: finishing, price }
                     );
                     return { id: old.id };
                 }
@@ -133,19 +127,18 @@ const PackagePriceController = {
                 }
                 if (!finishing)
                     throw new BusinessError('Pilih finishing yang tersedia pada toko ini.');
-                await assign(model, store, Number(product.product_id), finishing, db, schema);
+                await assign(model, store, Number(product.product_id), finishing);
                 const data = {
                     product_id: product.product_id,
                     finishing_id: finishing,
                     panjang: sized ? Input.decimal(input.panjang, 4, 999999.9999, true) : 0,
                     lebar: sized ? Input.decimal(input.lebar, 4, 999999.9999, true) : 0,
                 };
-                await model.duplicate('product_package', store, data, 0, schema);
+                await model.duplicate('product_package', store, data);
                 return {
                     id: await model.insert(
                         'product_package',
-                        { ...data, store_id: store, price },
-                        schema
+                        { ...data, store_id: store, price }
                     ),
                 };
             }

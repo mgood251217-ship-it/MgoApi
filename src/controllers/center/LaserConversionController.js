@@ -8,8 +8,8 @@ const category = (p) => String(p.category).trim().toUpperCase();
 
 const LaserConversionController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ db, model, schema, stores, store }) => {
-            const laser = Laser.create(db, schema),
+        return CatalogContext.read(async ({ db, model, stores, store }) => {
+            const laser = Laser.create(db),
                 all = store
                     ? (await model.products(store)).filter((p) =>
                           ['PCS', '~'].includes(p.unit_type)
@@ -26,29 +26,26 @@ const LaserConversionController = {
                 productFinishings: store
                     ? await FinishingModel.allowedIdsByProducts(
                           store,
-                          products.map((p) => p.product_id),
-                          schema
+                          products.map((p) => p.product_id)
                       )
                     : [],
-                ready: await laser.model.hasVariants(schema),
-                materialsReady: await laser.model.hasOrderMaterials(schema),
+                ready: await laser.model.hasVariants(),
+                materialsReady: await laser.model.hasOrderMaterials(),
             };
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, model, store }) => {
             const category = Input.id(req.query.category_id || 0, 'Kategori tidak valid.', 0);
             if (category) await model.lookupCategory(store, category);
-            return (await Laser.create(db, schema).getByStore(store)).filter(
+            return (await Laser.create(db).getByStore(store)).filter(
                 (row) => !category || Number(row.category_id) === category
             );
         })(req, res, next);
     },
     async save(req, res, next) {
-        return CatalogContext.write(['product_laser_conversion'], async ({ db, model, schema, store, input }) => {
-            const laser = Laser.create(db, schema);
-            if (!(await laser.model.hasVariants(schema)))
-                throw new BusinessError('Pengaturan konversi print laser belum tersedia.');
+        return CatalogContext.write(['product_laser_conversion'], async ({ db, model, store, input }) => {
+            const laser = Laser.create(db);
             const command = Input.text(input.command || 'save');
             if (!['save', 'delete'].includes(command)) throw new BusinessError('Aksi tidak valid.');
             const old =
@@ -83,14 +80,14 @@ const LaserConversionController = {
                 finishing = finishingIds.join(',');
             if (finishing.length > 255)
                 throw new BusinessError('Daftar finishing terlalu panjang.');
-            await Finishing.create(db, schema).validate(store, productId, finishing);
+            await Finishing.create(db).validate(store, productId, finishing);
             const unique = {
                 product_id: productId,
                 size,
                 finishing_ids: finishing,
             };
-            if (await laser.model.hasOrderMaterials(schema)) unique.laser_product_id = materialId;
-            await model.duplicate('product_laser_conversion', store, unique, old?.id || 0, schema);
+            unique.laser_product_id = materialId;
+            await model.duplicate('product_laser_conversion', store, unique, old?.id || 0);
             const data = {
                 ...unique,
                 laser_product_id: materialId,
@@ -98,14 +95,13 @@ const LaserConversionController = {
                 print_quantity: Input.quantity(input.print_quantity),
                 price: Input.decimal(input.price, 2, 9999999999999.99, true),
             };
-            if (old) await model.update('product_laser_conversion', old.id, data, schema);
+            if (old) await model.update('product_laser_conversion', old.id, data);
             return {
                 id:
                     old?.id ||
                     (await model.insert(
                         'product_laser_conversion',
-                        { ...data, store_id: store },
-                        schema
+                        { ...data, store_id: store }
                     )),
             };
         })(req, res, next);

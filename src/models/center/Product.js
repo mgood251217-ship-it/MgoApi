@@ -1,12 +1,13 @@
 const pool = require('../../config/db');
 const Catalog = require('./Variant');
 const BusinessError = require('../../utils/BusinessError');
+const tableColumns = require('../../utils/tableColumns');
 
 const Product = {
     ...Catalog,
 
     async productCounts(store) {
-        const variants = await Product.schemaFor().has('product_variants');
+        const variants = true;
         return (
             await pool.query(
                 `SELECT p.product_id,(SELECT COUNT(*) FROM order_items oi WHERE oi.store_id=? AND oi.product_id=p.product_id) AS order_item_count,${variants ? '(SELECT COUNT(*) FROM product_variants v WHERE v.store_id=? AND v.product_id=p.product_id)' : '0'} AS variant_count FROM products p WHERE p.store_id=?`,
@@ -15,26 +16,20 @@ const Product = {
         )[0];
     },
 
-    async globalProducts(store, ids, schema = Product.schemaFor()) {
-        if (
-            !ids.length ||
-            !(await schema.has('global_products')) ||
-            !(await schema.has('products', 'global_product_id'))
-        )
-            return [];
-        const failure = await schema.has('global_products', 'failed_price');
+    async globalProducts(store, ids) {
+        if (!ids.length) return [];
         return (
             await pool.query(
-                `SELECT p.product_id,g.id AS global_product_id,g.name AS global_name,g.maklun_price AS reasonable_price,${failure ? 'g.failed_price' : '0'} AS failed_price FROM products p JOIN global_products g ON g.id=p.global_product_id WHERE p.store_id=? AND p.product_id IN (?)`,
+                'SELECT p.product_id,g.id AS global_product_id,g.name AS global_name,g.maklun_price AS reasonable_price,g.failed_price AS failed_price FROM products p JOIN global_products g ON g.id=p.global_product_id WHERE p.store_id=? AND p.product_id IN (?)',
                 [store, ids]
             )
         )[0];
     },
 
-    async searchIds(store, search, schema = Product.schemaFor()) {
+    async searchIds(store, search) {
         const words = search.trim().split(/\s+/u).filter(Boolean);
         if (!words.length) return null;
-        const variants = await schema.has('product_variants');
+        const variants = true;
         const pattern = words.map((word) => '%' + word + '%'),
             names = words.map(() => 'UPPER(p.name) LIKE UPPER(?)').join(' AND ');
         const matching = words
@@ -60,9 +55,7 @@ const Product = {
         )[0];
     },
 
-    async history(id, administrator, schema = Product.schemaFor()) {
-        if (!(await schema.has('product_creation_logs')))
-            throw new BusinessError('Pencatatan produk belum disiapkan.');
+    async history(id, administrator) {
         await pool.query(
             'INSERT INTO product_creation_logs(product_id,administrator_id) VALUES(?,?)',
             [id, administrator]
@@ -115,8 +108,8 @@ const Product = {
         )[0];
     },
 
-    async updateItem(store, id, data, schema = Product.schemaFor()) {
-        const columns = await schema.columns('order_items'),
+    async updateItem(store, id, data) {
+        const columns = await tableColumns('order_items'),
             fields = Object.keys(data);
         if (fields.some((f) => !columns.has(f) || !/^\w+$/.test(f)))
             throw Error('Invalid migration column');
@@ -128,7 +121,7 @@ const Product = {
 
     async matching(table, store, data) {
         const key = Product.key(table),
-            columns = await Product.schemaFor().columns(table),
+            columns = await tableColumns(table),
             fields = Object.keys(data);
         if (fields.some((f) => !columns.has(f) || !/^\w+$/.test(f)))
             throw Error('Invalid matching column');
@@ -140,7 +133,7 @@ const Product = {
         return rows[0];
     },
 
-    async copyGlobal(table, source, target, schema = Product.schemaFor()) {
+    async copyGlobal(table, source, target) {
         const spec = {
             products: ['global_product_id', 'global_products'],
             finishings: ['global_finishing_id', 'global_finishings'],
@@ -148,7 +141,6 @@ const Product = {
         }[table];
         if (!spec) return;
         const [column, master] = spec;
-        if (!(await schema.has(table, column)) || !(await schema.has(master))) return;
         const link = await Product.globalLink(table, source);
         if (link) await Product.link(table, column, target, link.global_id);
     },

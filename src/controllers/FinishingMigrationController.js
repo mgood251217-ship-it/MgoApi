@@ -1,5 +1,4 @@
 const pool = require('../config/db');
-const Schema = require('../models/Schema');
 const FinishingMigration = require('../models/FinishingMigration');
 const ProductFinishing = require('../models/ProductFinishing');
 const { finishingIds } = require('./ProductLaserConversionController');
@@ -17,7 +16,6 @@ const references = [
 const FinishingMigrationController = {
     async delete(store, source) {
         const db = await pool.getConnection(),
-            schema = Schema,
             model = FinishingMigration;
         try {
             await db.beginTransaction();
@@ -30,7 +28,7 @@ const FinishingMigrationController = {
             const usage = [];
             for (const [table, csv, snapshot, label] of references) {
                 let count = 0;
-                for (const row of await model.rows(table, store, source, csv, snapshot, schema)) {
+                for (const row of await model.rows(table, store, source, csv, snapshot)) {
                     const direct = finishingIds(row[csv]).includes(source);
                     let referenced = false;
                     if (snapshot && row[snapshot]) {
@@ -59,7 +57,7 @@ const FinishingMigrationController = {
                         usage.join(', ') +
                         '. Migrasikan referensinya ke finishing pengganti sebelum dihapus. Jumlah Item Order hanya menghitung order aktif.'
                 );
-            for (const product of await model.linkedProducts(store, source, schema)) {
+            for (const product of await model.linkedProducts(store, source)) {
                 const ids = ProductFinishing.ids(product.finishing_ids).filter(
                     (id) => id !== source
                 );

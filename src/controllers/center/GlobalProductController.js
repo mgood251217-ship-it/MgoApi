@@ -58,9 +58,7 @@ async function match(model, store, globals, variantGroups, db) {
     }
     return counts;
 }
-async function importProduct(model, store, product, globals, db, schema) {
-    if (!(await schema.has('global_products', 'track_stock')))
-        throw new BusinessError('Pengaturan kelola stok master belum tersedia.');
+async function importProduct(model, store, product, globals, db) {
     const source = (await model.locals(store, true)).find((p) => Number(p.product_id) === product);
     if (!source) throw new BusinessError('Produk sumber tidak ditemukan.');
     if (Number(source.global_product_id))
@@ -89,8 +87,8 @@ async function importProduct(model, store, product, globals, db, schema) {
         return { id: v.id, options, key: Input.variantKey(options) };
     });
     const { scope, fields, ...values } = data;
-    if (await schema.has('global_products', 'failed_price')) values.failed_price = '0';
-    const id = await model.saveMaster(0, values, schema),
+    values.failed_price = '0';
+    const id = await model.saveMaster(0, values),
         created = new Map();
     await model.linkLocal(store, product, id);
     for (const v of prepared) {
@@ -103,8 +101,7 @@ async function importProduct(model, store, product, globals, db, schema) {
                     {
                         options_json: Input.json(v.options),
                         combination_key: Variant.hash(v.key),
-                    },
-                    schema
+                    }
                 )
             );
         await model.linkVariant(store, product, v.id, created.get(v.key));
@@ -114,16 +111,12 @@ async function importProduct(model, store, product, globals, db, schema) {
 
 const GlobalProductController = {
     async index(req, res, next) {
-        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model, schema }) => {
-            const ready = await model.ready(schema),
-                failureReady = ready && (await schema.has('global_products', 'failed_price')),
-                variantFailureReady =
-                    ready &&
-                    failureReady &&
-                    (await schema.has('global_product_variants', 'failed_price')),
-                stockTrackingReady = await schema.has('products', 'track_stock'),
-                globalStockTrackingReady =
-                    ready && (await schema.has('global_products', 'track_stock'));
+        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model }) => {
+            const ready = await model.ready(),
+                failureReady = ready,
+                variantFailureReady = ready,
+                stockTrackingReady = true,
+                globalStockTrackingReady = ready;
             let tab = req.query.tab ?? 'prices';
             if (tab === 'failures') tab = 'prices';
             if (!['prices', 'links', 'import'].includes(tab))
@@ -230,7 +223,7 @@ const GlobalProductController = {
             if (variants.length && tab === 'prices')
                 for (const row of await model.recipes(
                     globalId,
-                    await Components.isAvailable(schema)
+                    await Components.isAvailable()
                 )) {
                     const id = Number(row.global_variant_id);
                     if (!sources.has(id)) sources.set(id, Number(row.variant_id));
@@ -288,9 +281,8 @@ const GlobalProductController = {
         })(req, res, next);
     },
     async linkOptions(req, res, next) {
-        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model, schema }) => {
-            if (!(await model.ready(schema)))
-                throw new BusinessError('Skema Master Produk belum tersedia.');
+        return GlobalCatalogContext.endpoint('products', false, async ({ req, db, model }) => {
+            await model.ready();
             const store = Input.id(req.query.store_id),
                 product = Input.id(req.query.product_id),
                 local = (await model.locals(store, false)).find(
@@ -314,7 +306,7 @@ const GlobalProductController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return GlobalCatalogContext.endpoint('products', true, async ({ req, db, model, schema, stores, input }) => {
+        return GlobalCatalogContext.endpoint('products', true, async ({ req, db, model, stores, input }) => {
             let id = Input.id(input.global_id ?? 0, 'Master tidak valid.', 0);
             const store = Input.id(input.store_id ?? 0, 'Toko tidak valid.', 0),
                 product = Input.id(input.product_id ?? 0, 'Produk tidak valid.', 0),
@@ -338,7 +330,7 @@ const GlobalProductController = {
             )
                 throw new BusinessError('Pilih master produk terlebih dahulu.');
             if (command === 'edit_variant') {
-                const edited = await Variant.edit(model, id, input, db, schema);
+                const edited = await Variant.edit(model, id, input, db);
                 cache = edited.stores;
                 result.updated = edited.updated;
                 modules.push('product_variants', 'orders');
@@ -349,8 +341,7 @@ const GlobalProductController = {
                     stores,
                     input,
                     req.administrator.administrator_id,
-                    db,
-                    schema
+                    db
                 );
                 cache = provided.stores;
                 result = { counts: provided.counts, issues: provided.issues };
@@ -358,18 +349,18 @@ const GlobalProductController = {
             } else if (command === 'import_product') {
                 if (!stores.some((s) => Number(s.store_id) === store))
                     throw new BusinessError('Toko sumber tidak ditemukan.');
-                const imported = await importProduct(model, store, product, globals, db, schema);
+                const imported = await importProduct(model, store, product, globals, db);
                 id = imported.id;
                 result.variants = imported.variants;
                 cache = [store];
                 modules.push('product_variants', 'orders');
             } else if (command === 'variant_sale_prices') {
-                const updated = await Variant.salePrices(model, id, input, db, schema);
+                const updated = await Variant.salePrices(model, id, input, db);
                 cache = updated.stores;
                 result.updated = updated.updated;
                 modules.push('product_variants', 'product_price_tiers', 'orders');
             } else if (command === 'add_variant') {
-                const variant = await Variant.add(model, id, input, db, schema);
+                const variant = await Variant.add(model, id, input, db);
                 result.variant_id = variant;
                 if (String(input.add_to_stores) === '1') {
                     const provided = await Provision.provide(
@@ -386,8 +377,7 @@ const GlobalProductController = {
                             provide_recipes: { [variant]: input.provide_new_recipes ?? [] },
                         },
                         req.administrator.administrator_id,
-                        db,
-                        schema
+                        db
                     );
                     cache = provided.stores;
                     result.counts = provided.counts;
@@ -410,13 +400,6 @@ const GlobalProductController = {
                     failures = failure
                         ? Variant.prices(input.variant_failure_prices, variants)
                         : {};
-                if (failure && !(await schema.has('global_products', 'failed_price')))
-                    throw new BusinessError('Harga kegagalan global belum tersedia.');
-                if (
-                    Object.keys(failures).length &&
-                    !(await schema.has('global_product_variants', 'failed_price'))
-                )
-                    throw new BusinessError('Harga kegagalan varian belum tersedia.');
                 await model.saveMaster(
                     id,
                     {
@@ -430,35 +413,31 @@ const GlobalProductController = {
                                   failed_price: Input.price(input.failed_price ?? old.failed_price),
                               }
                             : {}),
-                    },
-                    schema
+                    }
                 );
                 for (const [variant, price] of Object.entries(prices))
                     await model.saveGlobalVariant(
                         Number(variant),
                         id,
-                        { maklun_price: price },
-                        schema
+                        { maklun_price: price }
                     );
                 for (const [variant, price] of Object.entries(failures))
                     await model.saveGlobalVariant(
                         Number(variant),
                         id,
-                        { failed_price: price },
-                        schema
+                        { failed_price: price }
                     );
                 cache = await Service.linkedStores(model, id, db);
             } else if (command === 'save') {
                 const { scope, fields, ...data } = Input.master(input, old),
                     variants = id ? await model.variants(id, false) : [],
                     prices = Variant.prices(input.variant_prices, variants);
-                id = await model.saveMaster(id, data, schema);
+                id = await model.saveMaster(id, data);
                 for (const [variant, price] of Object.entries(prices))
                     await model.saveGlobalVariant(
                         Number(variant),
                         id,
-                        { maklun_price: price },
-                        schema
+                        { maklun_price: price }
                     );
                 if (scope === 'linked') {
                     result.updated = await Service.propagate(
@@ -467,8 +446,7 @@ const GlobalProductController = {
                         fields,
                         data,
                         input,
-                        db,
-                        schema
+                        db
                     );
                     modules.push('orders');
                     if (fields.includes('category')) modules.push('categories');

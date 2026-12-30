@@ -3,7 +3,6 @@ const fs = require('fs/promises');
 const Model = require('../../models/center/User');
 const Stores = require('../../models/center/Store');
 const Notification = require('../NotificationController');
-const Schema = require('../../models/Schema');
 const Request = require('../../requests/center/UserRequest');
 const Input = require('../../requests/center/ManagementRequest');
 const {
@@ -58,7 +57,7 @@ function save(creating) {
                 const user = id ? await model.save(data, id) : await model.save(data);
                 const notified =
                     creating &&
-                    (await Notification.create(db, Schema).centerChanged(
+                    (await Notification.create(db).centerChanged(
                         'USER_CREATE',
                         data.store_id,
                         admin,
@@ -170,7 +169,7 @@ const UserController = {
                     await stores.authorize(store, admin, true);
                 if (Number(row.store_id) === target) return { stores: [], notified: false };
                 await model.move(id, target);
-                const notification = Notification.create(db, Schema),
+                const notification = Notification.create(db),
                     data = {
                         user_id: id,
                         from_store_id: row.store_id,

@@ -5,20 +5,19 @@ const ProductLaserConversionController = require('./ProductLaserConversionContro
 const BusinessError = require('../utils/BusinessError');
 
 const ProductBundleController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductBundleController);
         Object.assign(controller, {
             db,
-            schema,
             model: ProductBundle,
-            variants: ProductVariantController.create(db, schema),
-            laser: ProductLaserConversionController.create(db, schema),
+            variants: ProductVariantController.create(db),
+            laser: ProductLaserConversionController.create(db),
         });
         return controller;
     },
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids, this.schema);
+        return this.model.countsForProducts(store, ids);
     },
 
     compile(bundle, context) {
@@ -86,7 +85,7 @@ const ProductBundleController = {
     },
 
     async getCatalog(store) {
-        const bundles = await this.model.getByStore(store, this.schema);
+        const bundles = await this.model.getByStore(store);
         if (!bundles.length) return [];
         const ids = [
             ...new Set(
@@ -129,7 +128,7 @@ const ProductBundleController = {
     },
 
     isAvailable() {
-        return this.model.isAvailable(this.schema);
+        return this.model.isAvailable();
     },
 
     async orderItems(store, start, end) {
@@ -150,7 +149,7 @@ const ProductBundleController = {
         const ProductionComponent = require('../models/ProductionComponent'),
             masters = ProductionComponent;
         const names = new Map(
-                (await masters.getByStore(store, this.variants.schema)).map((row) => [
+                (await masters.getByStore(store)).map((row) => [
                     Number(row.id),
                     row.name,
                 ])

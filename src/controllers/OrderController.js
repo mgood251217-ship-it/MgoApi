@@ -138,8 +138,7 @@ const OrderController = {
                     start,
                     end,
                     system,
-                    categories,
-                    items.schema
+                    categories
                 ),
                 payment = {},
                 projects = {};
@@ -275,7 +274,7 @@ const OrderController = {
             const order = integer(req.query.order_id);
             await items.ownedOrder(order);
             const record = await items.orders.getOrderById(order),
-                raw = await items.orders.getOrderItemsWithDetails(order, items.schema),
+                raw = await items.orders.getOrderItemsWithDetails(order, items.db),
                 note = await items.orders.getLatestCustomerNote(order),
                 discounts = {};
             for (const row of raw)
@@ -307,7 +306,7 @@ const OrderController = {
                     };
                 }),
                 diskon_per_produk: Object.keys(discounts).length ? discounts : [],
-                discounts: await Discount.getByOrder(order, items.store, items.schema),
+                discounts: await Discount.getByOrder(order, items.store),
                 note: note.note ?? '',
             });
         })(req, res, next);
@@ -319,8 +318,7 @@ const OrderController = {
                     Discount.delete(
                         integer(req.body.order_id),
                         integer(req.body.product_id),
-                        items.store,
-                        items.schema
+                        items.store
                     )
                 );
             } catch (e) {
@@ -493,8 +491,7 @@ const OrderController = {
                                 order_item_id: itemId,
                                 order_id: order,
                             },
-                            ctx.db,
-                            ctx.schema
+                            ctx.db
                         ))
                     )
                         throw new BusinessError(
@@ -503,7 +500,7 @@ const OrderController = {
                     const previous = Number(old.maklun);
                     return {
                         previous,
-                        notified: await Notification.create(ctx.db, ctx.schema).maklunReceived(
+                        notified: await Notification.create(ctx.db).maklunReceived(
                             ctx.store,
                             target,
                             order,
@@ -553,10 +550,7 @@ const OrderController = {
                         'UPDATE order_items SET maklun_process=? WHERE order_item_id=? AND maklun=?',
                         [status, itemId, ctx.store]
                     );
-                    const notified = await Notification.create(
-                        ctx.db,
-                        ctx.schema
-                    ).maklunProcessUpdated(
+                    const notified = await Notification.create(ctx.db).maklunProcessUpdated(
                         Number(item.store_id),
                         ctx.store,
                         Number(item.order_id),

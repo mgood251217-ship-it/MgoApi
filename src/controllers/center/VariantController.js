@@ -10,7 +10,7 @@ const BusinessError = require('../../utils/BusinessError');
 const json = (value) => JSON.stringify(value).replace(/\//g, '\\/');
 
 async function configure(model, store, product, current, input, db) {
-    if (!current.length || input.options_version !== version(current))
+    if (!current.length || input.options_version !== VariantController.version(current))
         throw new BusinessError('Jenis atau daftar varian sudah berubah. Muat ulang halaman.');
     const originals = input.group_original,
         names = input.option_name,
@@ -56,9 +56,9 @@ async function configure(model, store, product, current, input, db) {
 
 const VariantController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ req, db, model, schema, stores, store }) => {
-            const core = Core.create(db, schema),
-                ready = (await core.isAvailable()) && (await schema.has('product_price_tiers'));
+        return CatalogContext.read(async ({ req, db, model, stores, store }) => {
+            const core = Core.create(db),
+                ready = await core.isAvailable();
             const all = store ? await model.products(store) : [],
                 selected = Input.id(req.query.product_id || 0, 'Produk tidak valid.', 0);
             const category = Input.id(
@@ -71,7 +71,7 @@ const VariantController = {
             const products = all.filter((p) => !category || Number(p.category_id) === category),
                 product = products.find((p) => Number(p.product_id) === selected) || null;
             const variants = product && ready ? await core.getByProduct(store, selected) : [],
-                counts = store ? await model.usage(store, 'product_variant_id', schema) : [];
+                counts = store ? await model.usage(store, 'product_variant_id') : [];
             for (const variant of variants)
                 variant.order_item_count = Number(
                     counts.find((c) => Number(c.id) === Number(variant.id))?.item_count || 0
@@ -114,16 +114,16 @@ const VariantController = {
                     variants.find((v) => Number(v.id) === Number(req.query.variant_id)) || null,
                 ready,
                 optionChoices,
-                optionsVersion: version(variants),
+                optionsVersion: VariantController.version(variants),
                 migrationProducts: all,
             };
         })(req, res, next);
     },
     async rules(req, res, next) {
-        return CatalogContext.lookup(async ({ req, db, schema, model, store }) => {
+        return CatalogContext.lookup(async ({ req, db, model, store }) => {
             const product = Input.id(req.params.id);
             await model.lookupProduct(store, product);
-            return Core.create(db, schema).getByProduct(store, product);
+            return Core.create(db).getByProduct(store, product);
         })(req, res, next);
     },
     async save(req, res, next) {
@@ -135,23 +135,19 @@ const VariantController = {
                 'product_price_tiers',
                 'orders',
             ],
-            async ({ db, schema, store, input }) => {
+            async ({ db, store, input }) => {
                 const model = Model,
-                    core = Core.create(db, schema),
+                    core = Core.create(db),
                     product = Input.id(input.product_id),
                     id = Input.id(input.variant_id || 0, 'Varian tidak valid.', 0),
                     command = Input.text(input.command || 'save');
                 await model.find('products', store, product, true);
-                if (!(await core.isAvailable()) || !(await schema.has('product_price_tiers')))
-                    throw new BusinessError(
-                        'Pengaturan varian dan harga bertingkat belum tersedia.'
-                    );
                 const current = await core.getByProduct(store, product),
                     old = current.find((v) => Number(v.id) === id);
                 if (id && !old) throw new BusinessError('Varian tidak ditemukan pada produk ini.');
                 if (command === 'delete') {
                     if (!old) throw new BusinessError('Pilih varian.');
-                    await model.deleteVariant(store, product, id, schema);
+                    await model.deleteVariant(store, product, id);
                     return { id };
                 }
                 if (command === 'configure_options') {
@@ -160,10 +156,10 @@ const VariantController = {
                 }
                 if (command !== 'save') throw new BusinessError('Aksi tidak valid.');
                 if (
-                    (await Prices.create(db, schema).getByStore(store, 0, false)).some(
+                    (await Prices.create(db).getByStore(store, 0, false)).some(
                         (r) => Number(r.product_id) === product
                     ) ||
-                    (await Laser.create(db, schema).getByStore(store)).some(
+                    (await Laser.create(db).getByStore(store)).some(
                         (r) => Number(r.product_id) === product
                     )
                 )
@@ -243,15 +239,14 @@ const VariantController = {
                                     recipe.component_id,
                                     name
                                 );
-                            } else component = await model.component(store, name, schema);
+                            } else component = await model.component(store, name);
                         }
                     } else
                         component =
                             names[i] === 'new'
                                 ? await model.component(
                                       store,
-                                      Input.name(newNames[i], 150, true),
-                                      schema
+                                      Input.name(newNames[i], 150, true)
                                   )
                                 : await model.find(
                                       'production_components',
@@ -291,7 +286,7 @@ const VariantController = {
                         );
                 }
                 const saved = await model.saveOptions(store, product, id, selected, price);
-                await model.replaceComponents(saved, [...combined.values()], schema);
+                await model.replaceComponents(saved, [...combined.values()]);
                 return { id: saved };
             }
         )(req, res, next);

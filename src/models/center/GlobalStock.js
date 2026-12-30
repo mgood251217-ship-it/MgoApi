@@ -1,22 +1,15 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
 const Core = require('../GlobalStock');
 const BusinessError = require('../../utils/BusinessError');
+const tableColumns = require('../../utils/tableColumns');
 const tables = new Set([
     'global_stocks',
     'global_stock_categories',
     'global_stock_masters',
     'global_stock_master_categories',
 ]);
-const schemas = new WeakMap();
-
 const GlobalStock = {
     core: Core,
-
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
 
     normalize(rows) {
         return rows.map((row) => ({
@@ -30,19 +23,12 @@ const GlobalStock = {
         }));
     },
 
-    async ready(schema = null) {
-        schema ??= GlobalStock.schemaFor();
-        return (
-            (await schema.has('global_stock_masters')) &&
-            (await schema.has('global_stock_master_categories')) &&
-            (await schema.has('global_stocks', 'variant', 'unit_type', 'global_stock_master_id'))
-        );
+    async ready() {
+        return true;
     },
 
-    async requireCatalog(schema = null) {
-        schema ??= GlobalStock.schemaFor();
-        if (!(await schema.has('global_stocks', 'variant', 'unit_type')))
-            throw new BusinessError('Skema varian dan satuan stok belum tersedia.');
+    async requireCatalog() {
+        return true;
     },
 
     async find(table, id, store = null, required = true) {
@@ -55,10 +41,9 @@ const GlobalStock = {
         return row;
     },
 
-    async save(table, id, data, store = null, schema = null) {
-        schema ??= GlobalStock.schemaFor();
+    async save(table, id, data, store = null) {
         if (!tables.has(table)) throw Error('Invalid stock table');
-        const columns = await schema.columns(table),
+        const columns = await tableColumns(table),
             fields = Object.keys(data);
         if (fields.some((f) => !/^\w+$/.test(f) || f === 'id' || !columns.has(f)))
             throw Error('Invalid stock column');

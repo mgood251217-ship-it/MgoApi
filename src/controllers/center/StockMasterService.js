@@ -33,18 +33,18 @@ const StockMasterService = {
         );
     },
 
-    async category(model, store, name, schema = null) {
+    async category(model, store, name) {
         const old = (await Core.getCategories(store)).find(
             (category) => this.fold(category.name) === this.fold(name)
         );
         return (
             old?.id ||
-            model.save('global_stock_categories', 0, { store_id: store, name }, null, schema)
+            model.save('global_stock_categories', 0, { store_id: store, name })
         );
     },
 
-    async create(model, store, master, schema = null) {
-        const category = await this.category(model, store, master.category_name, schema),
+    async create(model, store, master) {
+        const category = await this.category(model, store, master.category_name),
             id = await model.save(
                 'global_stocks',
                 0,
@@ -55,9 +55,7 @@ const StockMasterService = {
                     variant: master.variant,
                     unit_type: master.unit_type,
                     price: master.price,
-                },
-                null,
-                schema
+                }
             );
         await model.link(store, id, master.id);
         return id;
@@ -105,7 +103,7 @@ const StockMasterService = {
         return { linked, ambiguous, stores: [...stores] };
     },
 
-    async apply(model, id, data, categoryName, fields, stores, schema = null) {
+    async apply(model, id, data, categoryName, fields, stores) {
         const changed = new Set(),
             rows = await model.linked(id),
             values = Object.fromEntries(
@@ -125,11 +123,10 @@ const StockMasterService = {
                 changes.global_stock_category_id = await this.category(
                     model,
                     store,
-                    categoryName,
-                    schema
+                    categoryName
                 );
             if (Object.keys(changes).length)
-                await model.save('global_stocks', row.id, changes, store, schema);
+                await model.save('global_stocks', row.id, changes, store);
             changed.add(store);
         }
         return { updated: rows.length, stores: [...changed] };

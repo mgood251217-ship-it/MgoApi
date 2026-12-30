@@ -17,7 +17,7 @@ const actions = [
 ];
 
 function catalog(isCategory, command) {
-    return StockContext.write(async ({ req, db, model, schema, store, input }) => {
+    return StockContext.write(async ({ req, db, model, store, input }) => {
         const table = isCategory ? 'global_stock_categories' : 'global_stocks',
             id = command === 'add' ? 0 : Input.id(req.params.id),
             old = id ? await model.find(table, id, store, true) : null;
@@ -36,7 +36,7 @@ function catalog(isCategory, command) {
         }
         const data = { name: Input.field(input.name) };
         if (!isCategory) {
-            await model.requireCatalog(schema);
+            await model.requireCatalog();
             const metadata = Input.metadata(input),
                 category = Input.id(input.category_id);
             if (old && !metadata.explicit_unit) metadata.unit_type = old.unit_type;
@@ -57,8 +57,7 @@ function catalog(isCategory, command) {
                 table,
                 id,
                 command === 'add' ? { ...data, store_id: store } : data,
-                command === 'add' ? null : store,
-                schema
+                command === 'add' ? null : store
             ),
         };
     });
@@ -116,7 +115,7 @@ const GlobalStockController = {
                     groups[id].rows.push(row);
                 }
             const masterLinksReady =
-                    !!store && tab === 'stok' && (await GlobalStock.ready(GlobalStock.schemaFor())),
+                    !!store && tab === 'stok',
                 canManageMasters = req.administrator.access === 'ALL';
             return {
                 masterOptions:
@@ -128,12 +127,7 @@ const GlobalStockController = {
                       )
                     : {},
                 canManageMasters,
-                migrationReady:
-                    permissions.migrate_global_stock &&
-                    (await GlobalStock.schemaFor().has(
-                        'global_stock_monthly_values',
-                        'opening_adjustment'
-                    )),
+                migrationReady: permissions.migrate_global_stock,
                 migrationStocks:
                     permissions.migrate_global_stock && report
                         ? report.stock_rows.map((r) => ({

@@ -1,6 +1,7 @@
 const pool = require('../../config/db');
 const BusinessError = require('../../utils/BusinessError');
 const Catalog = require('./Catalog');
+const tableColumns = require('../../utils/tableColumns');
 
 const keys = {
     categories: 'category_id',
@@ -35,9 +36,9 @@ const CatalogSettings = {
         return row;
     },
 
-    async update(table, id, data, schema = CatalogSettings.schemaFor()) {
+    async update(table, id, data) {
         const key = CatalogSettings.key(table),
-            columns = await schema.columns(table);
+            columns = await tableColumns(table);
         const fields = Object.keys(data).filter(
             (k) => columns.has(k) && k !== key && k !== 'store_id'
         );
@@ -112,10 +113,9 @@ const CatalogSettings = {
         )[0];
     },
 
-    async usage(store, column, schema = CatalogSettings.schemaFor()) {
+    async usage(store, column) {
         if (!['product_variant_id', 'product_finishing_price_id', 'product_id'].includes(column))
             throw Error('Invalid usage field');
-        if (!(await schema.has('order_items', column))) return [];
         return (
             await pool.query(
                 `SELECT product_id,${column === 'product_id' ? 'product_id AS id' : column + ' AS id'},COUNT(*) AS item_count FROM order_items WHERE store_id=? GROUP BY product_id,${column}`,
@@ -124,9 +124,9 @@ const CatalogSettings = {
         )[0];
     },
 
-    async duplicate(table, store, data, except = 0, schema = CatalogSettings.schemaFor()) {
+    async duplicate(table, store, data, except = 0) {
         const key = CatalogSettings.key(table),
-            columns = await schema.columns(table),
+            columns = await tableColumns(table),
             fields = Object.keys(data);
         if (fields.some((k) => !/^\w+$/.test(k) || !columns.has(k)))
             throw Error('Invalid catalog field');

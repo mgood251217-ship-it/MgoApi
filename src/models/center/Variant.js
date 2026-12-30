@@ -1,5 +1,6 @@
 const pool = require('../../config/db');
 const CatalogSettings = require('./CatalogSettings');
+const tableColumns = require('../../utils/tableColumns');
 
 const Variant = {
     ...CatalogSettings,
@@ -21,23 +22,21 @@ const Variant = {
         return result.insertId;
     },
 
-    async replaceComponents(id, components, schema = Variant.schemaFor()) {
+    async replaceComponents(id, components) {
         await pool.query('DELETE FROM product_variant_components WHERE variant_id=?', [id]);
         for (const component of components)
             await Variant.insert(
                 'product_variant_components',
-                { variant_id: id, ...component },
-                schema
+                { variant_id: id, ...component }
             );
     },
 
-    async deleteVariant(store, product, id, schema = Variant.schemaFor()) {
-        if (await schema.has('product_variant_price_tiers'))
-            await pool.query(
-                'DELETE FROM product_variant_price_tiers WHERE store_id=? AND product_id=? AND product_variant_id=?',
-                [store, product, id]
-            );
-        await Variant.replaceComponents(id, [], schema);
+    async deleteVariant(store, product, id) {
+        await pool.query(
+            'DELETE FROM product_variant_price_tiers WHERE store_id=? AND product_id=? AND product_variant_id=?',
+            [store, product, id]
+        );
+        await Variant.replaceComponents(id, []);
         await Variant.remove('product_variants', store, id);
     },
 
@@ -64,9 +63,9 @@ const Variant = {
         );
     },
 
-    async rewriteSnapshots(store, replace, product = 0, schema = Variant.schemaFor()) {
+    async rewriteSnapshots(store, replace, product = 0) {
         for (const table of ['order_items', 'deleted_order_items', 'failure']) {
-            const columns = await schema.columns(table),
+            const columns = await tableColumns(table),
                 fields = ['product_variant_data', 'tier_price_data'].filter((f) => columns.has(f));
             if (!columns.has('store_id') || !fields.length) continue;
             let keys = [...columns].filter(([, key]) => key === 'PRI').map(([key]) => key);

@@ -1,5 +1,4 @@
 const OrderItemRequest = require('../requests/OrderItemRequest');
-const Schema = require('../models/Schema');
 const Order = require('../models/Order');
 const Tier = require('./ProductPriceTierController');
 const Variant = require('./ProductVariantController');
@@ -24,14 +23,13 @@ const OrderItemController = {
         Object.assign(controller, {
             db,
             store: Number(store),
-            schema: Schema,
             orders: Order,
-            tiers: Tier.create(db, Schema),
-            variants: Variant.create(db, Schema),
-            packages: Package.create(db, Schema),
-            laser: Laser.create(db, Schema),
-            finishings: Finishing.create(db, Schema),
-            bundles: Bundle.create(db, Schema),
+            tiers: Tier.create(db),
+            variants: Variant.create(db),
+            packages: Package.create(db),
+            laser: Laser.create(db),
+            finishings: Finishing.create(db),
+            bundles: Bundle.create(db),
         });
         return controller;
     },
@@ -271,11 +269,6 @@ const OrderItemController = {
     },
 
     async prepareFinishing(input) {
-        const [[column]] = await this.db.query(
-            "SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='order_items' AND COLUMN_NAME='product_id'"
-        );
-        if (column?.IS_NULLABLE !== 'YES')
-            throw new BusinessError('Jalankan SQL standalone_finishing_sales.sql terlebih dahulu.');
         const { id, qty } = OrderItemRequest.finishing(input);
         const finishing = (await this.finishings.model.finishingsByIds(this.store, [id]))[0];
         if (!finishing) throw new BusinessError('Finishing tidak tersedia pada toko ini.');
@@ -370,7 +363,7 @@ const OrderItemController = {
     },
 
     async prepareBundle(product, input) {
-        if (!(await this.bundles.model.isAvailable(this.schema))) return null;
+        if (!(await this.bundles.model.isAvailable())) return null;
         const old = integer(input.order_item_id)
             ? await this.orders.getOrderItem(
                   integer(input.order_item_id),
@@ -385,11 +378,7 @@ const OrderItemController = {
             Number(old.product_id) === Number(product.product_id)
                 ? json(old.tier_price_data || '{}').bundle
                 : null;
-        const definition = await this.bundles.model.find(
-            this.store,
-            product.product_id,
-            this.schema
-        );
+        const definition = await this.bundles.model.find(this.store, product.product_id);
         if (!saved && !definition) return null;
         const quantity = OrderItemRequest.bundle(input);
         let snapshot = saved;
@@ -411,7 +400,7 @@ const OrderItemController = {
                         ])
                     ),
                     parents: new Set(
-                        await this.bundles.model.parentIds(this.store, ids, this.schema)
+                        await this.bundles.model.parentIds(this.store, ids)
                     ),
                     variants: await this.variants.getByProducts(this.store, ids),
                     laser: await this.laser.getByStore(this.store, true),
@@ -514,11 +503,11 @@ const OrderItemController = {
         const product = integer(input.product_id),
             order = integer(input.order_id);
         return (
-            !!(await this.bundles.model.find(this.store, product, this.schema)) ||
+            !!(await this.bundles.model.find(this.store, product)) ||
             (await this.tiers.rules(this.store, product)).length > 0 ||
-            (await this.tiers.model.getItems(this.store, order, product, this.schema, this.db))
+            (await this.tiers.model.getItems(this.store, order, product, this.db))
                 .length > 0 ||
-            (await Promotion.rulesForProducts(this.store, [product], this.schema)).length > 0 ||
+            (await Promotion.rulesForProducts(this.store, [product])).length > 0 ||
             !!Number(input.product_variant_id) ||
             (await this.variants.getByProduct(this.store, product)).length > 0
         );
@@ -527,7 +516,7 @@ const OrderItemController = {
     async total(order) {
         let total = 0;
         const groups = {};
-        for (const row of await this.orders.getOrderItemsWithDetails(order, this.schema, this.db)) {
+        for (const row of await this.orders.getOrderItemsWithDetails(order, this.db)) {
             const outdoor =
                 (row.category === 'OUTDOOR' ||
                     (row.category === 'SUBLIM' && productUnitType(row) === 'M2')) &&
@@ -599,7 +588,6 @@ const OrderItemController = {
                     this.store,
                     order,
                     integer(item.product_id),
-                    this.schema,
                     this.db
                 )) {
                     if (
@@ -632,7 +620,6 @@ const OrderItemController = {
                     amount: round(item.amount),
                 },
                 !!old,
-                this.schema,
                 this.db
             );
             await this.tiers.refresh(this.store, order);
@@ -668,7 +655,6 @@ const OrderItemController = {
             item.unit,
             item.is_laser_variant,
             item.laser_product_id,
-            this.schema,
             this.db
         );
         if (existing)
@@ -689,7 +675,6 @@ const OrderItemController = {
                     unit: round(item.unit),
                     amount: round(item.amount),
                 },
-                this.schema,
                 this.db
             );
         await this.tiers.adjustStock(this.store, null, item);

@@ -1,7 +1,5 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
+const tableColumns = require('../../utils/tableColumns');
 
 const tables = new Set([
     'categories',
@@ -19,23 +17,16 @@ const tables = new Set([
 ]);
 
 const Catalog = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
-    async rows(table, store, schema = Catalog.schemaFor()) {
+    async rows(table, store) {
         if (!tables.has(table)) throw Error('Invalid catalog table');
         const order =
             table === 'categories'
                 ? 'category_id'
                 : table === 'products'
                   ? 'product_id'
-                  : table === 'finishings'
-                    ? 'finishing_id'
-                    : (await schema.has(table, 'id'))
-                      ? 'id'
-                      : 'product_id';
+                : table === 'finishings'
+                  ? 'finishing_id'
+                  : 'id';
         return (
             await pool.query(
                 `SELECT * FROM \`${table}\` WHERE store_id=? ORDER BY ${order} FOR UPDATE`,
@@ -44,9 +35,9 @@ const Catalog = {
         )[0];
     },
 
-    async insert(table, row, schema = Catalog.schemaFor()) {
+    async insert(table, row) {
         if (!tables.has(table)) throw Error('Invalid catalog table');
-        const columns = await schema.columns(table);
+        const columns = await tableColumns(table);
         const identity =
             table === 'categories'
                 ? 'category_id'
@@ -71,7 +62,7 @@ const Catalog = {
         return result.insertId;
     },
 
-    async component(store, name, schema = Catalog.schemaFor()) {
+    async component(store, name) {
         const [[old]] = await pool.query(
             'SELECT id,name FROM production_components WHERE store_id=? AND UPPER(TRIM(name))=UPPER(?) LIMIT 1',
             [store, name]
@@ -80,8 +71,7 @@ const Catalog = {
             old || {
                 id: await Catalog.insert(
                     'production_components',
-                    { store_id: store, name },
-                    schema
+                    { store_id: store, name }
                 ),
                 name,
             }

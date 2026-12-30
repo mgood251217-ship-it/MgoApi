@@ -10,28 +10,28 @@ const eligible = (p) =>
     ['TEKSTIL', 'PAKAIAN', 'JERSEY', 'PELENGKAP', 'ANEKA CETAK'].includes(
         String(p.category).trim().toUpperCase()
     );
-async function context(db, schema, store, products, bundles) {
+async function context(db, store, products, bundles) {
     return {
         products: new Map(products.map((p) => [Number(p.product_id), p])),
         parents: new Set(bundles.map((b) => Number(b.product_id))),
-        variants: await Variants.create(db, schema).getByProducts(
+        variants: await Variants.create(db).getByProducts(
             store,
             products.map((p) => p.product_id)
         ),
-        laser: await Laser.create(db, schema).getByStore(store, true),
+        laser: await Laser.create(db).getByStore(store, true),
     };
 }
 
 const BundleController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ db, model, schema, stores, store }) => {
-            const core = Bundles.create(db, schema),
+        return CatalogContext.read(async ({ db, model, stores, store }) => {
+            const core = Bundles.create(db),
                 ready = await core.isAvailable(),
                 products = store && ready ? (await model.products(store)).filter(eligible) : [];
             const variants =
                 store && ready
                     ? Object.values(
-                          await Variants.create(db, schema).getByProducts(
+                          await Variants.create(db).getByProducts(
                               store,
                               products.map((p) => p.product_id)
                           )
@@ -44,7 +44,7 @@ const BundleController = {
                 ready,
                 products,
                 variants,
-                rules: store && ready ? await Laser.create(db, schema).getByStore(store, true) : [],
+                rules: store && ready ? await Laser.create(db).getByStore(store, true) : [],
                 bundles: bundles.map((b) => ({ ...b, display_items: b.contents })),
                 warnings: [],
             };
@@ -53,8 +53,8 @@ const BundleController = {
     async save(req, res, next) {
         return CatalogContext.write(
             ['product_bundles', 'products'],
-            async ({ db, model, schema, store, input }) => {
-                const core = Bundles.create(db, schema);
+            async ({ db, model, store, input }) => {
+                const core = Bundles.create(db);
                 if (!(await core.isAvailable()))
                     throw new BusinessError('Pengaturan paket gabungan belum tersedia.');
                 const id = Input.id(input.product_id),
@@ -70,20 +70,19 @@ const BundleController = {
                     throw new BusinessError(
                         'Pilih produk induk PELENGKAP PCS dengan Kelola stok dimatikan.'
                     );
-                if ((await Variants.create(db, schema).getByProduct(store, id)).length)
+                if ((await Variants.create(db).getByProduct(store, id)).length)
                     throw new BusinessError('Produk induk paket tidak memakai varian sendiri.');
-                const bundles = await core.model.getByStore(store, schema),
+                const bundles = await core.model.getByStore(store),
                     bundle = { product_id: id, items: input.items };
-                core.compile(bundle, await context(db, schema, store, products, bundles));
+                core.compile(bundle, await context(db, store, products, bundles));
                 const old = bundles.find((b) => Number(b.product_id) === id);
                 const bundleId =
                     old?.id ||
                     (await model.insert(
                         'product_bundles',
-                        { store_id: store, product_id: id, price },
-                        schema
+                        { store_id: store, product_id: id, price }
                     ));
-                if (old) await model.update('product_bundles', bundleId, { price }, schema);
+                if (old) await model.update('product_bundles', bundleId, { price });
                 await model.bundleItemsDelete(bundleId);
                 for (const item of input.items)
                     await model.insert(
@@ -95,10 +94,9 @@ const BundleController = {
                             laser_conversion_id: Number(item.laser_conversion_id) || null,
                             quantity: Number(item.quantity),
                             size: Input.text(item.size || ''),
-                        },
-                        schema
+                        }
                     );
-                await model.update('products', id, { price }, schema);
+                await model.update('products', id, { price });
                 return { id: bundleId };
             }
         )(req, res, next);

@@ -8,14 +8,12 @@ const BusinessError = require('../../utils/BusinessError');
 
 const PriceTierController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ req, db, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, stores, store }) => {
             const model = Model,
-                core = Tiers.create(db, schema),
-                variantsCore = Variants.create(db, schema),
+                core = Tiers.create(db),
+                variantsCore = Variants.create(db),
                 ready = await core.isAvailable(),
-                variantReady =
-                    (await schema.has('product_variant_price_tiers')) &&
-                    (await variantsCore.isAvailable());
+                variantReady = await variantsCore.isAvailable();
             const products = store
                     ? (await model.products(store)).filter((p) => p.category != null)
                     : [],
@@ -55,8 +53,8 @@ const PriceTierController = {
                 groups = {};
             if (store && ready)
                 for (const row of [
-                    ...(await model.rulesListing(store, false, schema)),
-                    ...(variantReady ? await model.rulesListing(store, true, schema) : []),
+                    ...(await model.rulesListing(store, false)),
+                    ...(variantReady ? await model.rulesListing(store, true) : []),
                 ]) {
                     if (row.options_json)
                         row.variant_label = Object.values(JSON.parse(row.options_json)).join(' / ');
@@ -69,9 +67,8 @@ const PriceTierController = {
                     ? Object.fromEntries(
                           (
                               await Promotions.rulesForProducts(
-                                  store,
-                                  products.map((p) => p.product_id),
-                                  schema
+                              store,
+                              products.map((p) => p.product_id)
                               )
                           ).map((r) => [r.product_id, r])
                       )
@@ -98,18 +95,13 @@ const PriceTierController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return CatalogContext.write(['product_price_tiers'], async ({ db, schema, store, input }) => {
+        return CatalogContext.write(['product_price_tiers'], async ({ db, store, input }) => {
             const model = Model,
-                core = Tiers.create(db, schema),
+                core = Tiers.create(db),
                 command = Input.command(input),
                 product = Input.id(input.product_id),
                 variant = Input.id(input.product_variant_id || 0, 'Varian tidak valid.', 0);
-            if (
-                !(await core.isAvailable()) ||
-                (variant &&
-                    (!(await schema.has('product_variant_price_tiers')) ||
-                        !(await Variants.create(db, schema).isAvailable())))
-            )
+            if (!(await core.isAvailable()) || (variant && !(await Variants.create(db).isAvailable())))
                 throw new BusinessError('Pengaturan harga bertingkat belum tersedia.');
             const current = await model.find('products', store, product, false);
             let rows = [];
@@ -130,7 +122,7 @@ const PriceTierController = {
                     );
                 rows = Input.tiers(input, measure);
             }
-            await model.replaceTiers(store, product, variant, rows, schema);
+            await model.replaceTiers(store, product, variant, rows);
             return {
                 product_id: product,
                 product_variant_id: variant,

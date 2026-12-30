@@ -2,7 +2,6 @@ const MeterRequest = require('../requests/MeterRequest');
 const pool = require('../config/db');
 const Meter = require('../models/Meter');
 const VariantModel = require('../models/ProductVariant');
-const Schema = require('../models/Schema');
 const Order = require('../models/Order');
 const Variant = require('./ProductVariantController');
 const Bundle = require('./ProductBundleController');
@@ -46,16 +45,15 @@ const endpoint = (handler) => async (req, res) => {
                             : sql,
                         values
                     ),
-            },
-            schema = Schema;
+            };
         const context = {
             db,
             store: Number(req.user.store_id),
             dates: MeterRequest.range(req),
             model: Meter,
-            variants: Variant.create(db, schema),
-            bundles: Bundle.create(db, schema),
-            laser: Laser.create(db, schema),
+            variants: Variant.create(db),
+            bundles: Bundle.create(db),
+            laser: Laser.create(db),
             components: Components,
             order: Order,
         };
@@ -420,7 +418,7 @@ const MeterController = {
         return endpoint(async (ctx) => {
             const rows = await ctx.model.materials(ctx.store, ...ctx.dates),
                 names = new Map(
-                    (await ctx.components.getByStore(ctx.store, ctx.schema)).map((row) => [
+                    (await ctx.components.getByStore(ctx.store)).map((row) => [
                         Number(row.id),
                         row.name,
                     ])

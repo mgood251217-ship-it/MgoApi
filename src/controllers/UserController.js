@@ -2,7 +2,6 @@ const UserRequest = require('../requests/UserRequest');
 const path = require('path');
 const fs = require('fs/promises');
 const db = require('../config/db');
-const Schema = require('../models/Schema');
 
 const { compressImage } = require('../utils/imageHelpers');
 const {
@@ -24,7 +23,7 @@ function respond(req, res, ok, message = 'Success', data = []) {
 
 const endpoint = (handler) => async (req, res) => {
     try {
-        return await handler(req, res, Schema);
+        return await handler(req, res);
     } catch (e) {
         if (!e.business) throw e;
         return respond(req, res, false, e.message);
@@ -52,8 +51,8 @@ async function removePhoto(filename) {
 
 const UserController = {
     async index(req, res, next) {
-        return endpoint(async (req, res, schema) => {
-            const rows = await userModel.getUsersByStoreId(req.user.store_id, schema);
+        return endpoint(async (req, res) => {
+            const rows = await userModel.getUsersByStoreId(req.user.store_id);
             return respond(
                 req,
                 res,
@@ -76,15 +75,15 @@ const UserController = {
         })(req, res, next);
     },
     async update(req, res, next) {
-        return endpoint(async (req, res, schema) => {
+        return endpoint(async (req, res) => {
             const data = UserRequest.validate(req);
-            const previous = await userModel.getProductionSettings(data.id, data.store_id, schema);
+            const previous = await userModel.getProductionSettings(data.id, data.store_id);
             if (!previous) throw new BusinessError('User tidak ditemukan pada toko ini.');
             data.production_sections = requestedProductionSections(
                 req.body,
                 data.role,
                 previous.production_sections,
-                await userModel.hasProductionSections(schema)
+                true
             );
             UserRequest.password(data);
             data.picture = previous.picture;
@@ -106,7 +105,7 @@ const UserController = {
                 if (await userModel.checkDuplicateUser(data))
                     errors.push('Username sudah digunakan oleh user lain.');
                 if (errors.length) return respond(req, res, false, errors);
-                if (!(await userModel.updateUser(data, schema)))
+                if (!(await userModel.updateUser(data)))
                     throw new BusinessError('Gagal memperbarui user.');
                 saved = true;
                 if (uploaded && req.body.old_picture === previous.picture)

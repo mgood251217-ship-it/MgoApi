@@ -7,11 +7,9 @@ const BusinessError = require('../../utils/BusinessError');
 
 const PromotionController = {
     async index(req, res, next) {
-        return CatalogContext.read(async ({ req, db, schema, stores, store }) => {
+        return CatalogContext.read(async ({ req, db, stores, store }) => {
             const model = Model,
-                ready =
-                    (await schema.has('product_promotions')) &&
-                    (await Tiers.create(db, schema).isAvailable()),
+                ready = await Tiers.create(db).isAvailable(),
                 categories = store ? await model.catalogByCategory('categories', store, 0) : [],
                 products = store
                     ? (await model.products(store))
@@ -34,7 +32,7 @@ const PromotionController = {
                 selected = 0;
                 product = null;
             }
-            const rules = store && ready ? await model.promotions(store, schema) : [],
+            const rules = store && ready ? await model.promotions(store) : [],
                 found = rules.find((r) => Number(r.product_id) === selected);
             const rule = found
                 ? {
@@ -58,14 +56,11 @@ const PromotionController = {
         })(req, res, next);
     },
     async save(req, res, next) {
-        return CatalogContext.write(['product_promotions'], async ({ db, schema, store, input }) => {
+        return CatalogContext.write(['product_promotions'], async ({ db, store, input }) => {
             const model = Model,
                 command = Input.command(input),
                 id = Input.id(input.product_id);
-            if (
-                !(await schema.has('product_promotions')) ||
-                !(await Tiers.create(db, schema).isAvailable())
-            )
+            if (!(await Tiers.create(db).isAvailable()))
                 throw new BusinessError('Pengaturan promo dan harga bertingkat belum tersedia.');
             if (command === 'delete') await model.deletePromotion(store, id);
             else {

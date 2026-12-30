@@ -1,7 +1,6 @@
 const CatalogContext = require('./CatalogContext');
 const Input = CatalogContext.Input;
 const Model = require('../../models/center/Variant');
-const BusinessError = require('../../utils/BusinessError');
 function walk(data, replace, context = {}) {
     if (!data || typeof data !== 'object') return;
     const variant = {
@@ -19,30 +18,25 @@ const ComponentController = {
     async save(req, res, next) {
         return CatalogContext.write(
             ['production_components', 'product_variants', 'orders'],
-            async ({ db, schema, store, input }) => {
+            async ({ db, store, input }) => {
                 const model = Model;
-                if (
-                    !(await schema.has('production_components')) ||
-                    !(await schema.has('product_variant_components', 'component_id'))
-                )
-                    throw new BusinessError('Master nama meteran belum tersedia.');
                 const id = Input.id(input.component_id ?? 0, 'Komponen tidak valid.', 0),
                     name = Input.name(input.name, 150, true);
                 if (id)
                     return {
-                        component: await rename(model, store, id, name, db, schema),
+                        component: await rename(model, store, id, name, db),
                     };
-                await model.duplicate('production_components', store, { name }, 0, schema);
-                return { component: await model.component(store, name, schema) };
+                await model.duplicate('production_components', store, { name });
+                return { component: await model.component(store, name) };
             }
         )(req, res, next);
     },
-    async rename(model, store, id, name, db, schema) {
+    async rename(model, store, id, name, db) {
         await model.find('production_components', store, id, true);
         const existing = await model.componentByName(store, name);
         const target = existing || { id, name };
         if (Number(target.id) === id) {
-            await model.update('production_components', id, { name }, schema);
+            await model.update('production_components', id, { name });
             return { ...target, name };
         }
         await model.mergeComponent(store, id, target.id);
@@ -56,8 +50,7 @@ const ComponentController = {
                     },
                     row
                 ),
-            0,
-            schema
+            0
         );
         await model.remove('production_components', store, id);
         return target;
@@ -80,8 +73,7 @@ const ComponentController = {
                     },
                     row
                 ),
-            product,
-            Model.schemaFor()
+            product
         );
     },
 };

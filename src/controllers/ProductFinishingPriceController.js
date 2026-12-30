@@ -3,11 +3,10 @@ const ProductFinishing = require('../models/ProductFinishing');
 const { productUnitType } = require('../utils/productStock');
 
 const ProductFinishingPriceController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductFinishingPriceController);
         Object.assign(controller, {
             db,
-            schema,
             model: ProductFinishingPrice,
             finishings: ProductFinishing,
         });
@@ -15,7 +14,7 @@ const ProductFinishingPriceController = {
     },
 
     countsForProducts(store, ids) {
-        return this.model.countsForProducts(store, ids, this.schema);
+        return this.model.countsForProducts(store, ids);
     },
 
     requiresDimensions(product) {
@@ -39,11 +38,10 @@ const ProductFinishingPriceController = {
     },
 
     async getByStore(store, category = 0, validOnly = true) {
-        const rows = await this.model.getByStore(store, category, this.schema);
+        const rows = await this.model.getByStore(store, category);
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
             rows.map((row) => row.product_id),
-            this.schema
         );
         for (const row of rows)
             row.valid = Number(

@@ -13,10 +13,6 @@ const Notification = {
         }
     },
 
-    async isAvailable() {
-        return true;
-    },
-
     async getType(code) {
         if (!typeCache.has(pool)) typeCache.set(pool, new Map());
         const types = typeCache.get(pool);

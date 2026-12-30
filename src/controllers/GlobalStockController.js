@@ -1,7 +1,6 @@
 const GlobalStockRequest = require('../requests/GlobalStockRequest');
 const pool = require('../config/db');
 const Stock = require('../models/GlobalStock');
-const Schema = require('../models/Schema');
 const Notification = require('./NotificationController');
 const Report = require('./GlobalStockReportController');
 const N = require('../utils/globalStockNumbers');
@@ -274,7 +273,7 @@ const GlobalStockController = {
             else await ctx.model.createDailyStockIn(destinationId, target, qty, date);
             await recalculate(ctx.model, id, ctx.store, date.slice(0, 7), ctx.db);
             await recalculate(ctx.model, destinationId, target, date.slice(0, 7), ctx.db);
-            const notified = await Notification.create(ctx.db, Schema).stockTransferReceived(
+            const notified = await Notification.create(ctx.db).stockTransferReceived(
                 ctx.store,
                 target,
                 item,

@@ -114,12 +114,9 @@ let pool, server, connection;
     );
     assert(stores.length, 'Ada data order lokal untuk perbandingan');
     let checks = 0;
-    const Schema = require('../src/models/Schema'),
-        schema = new Schema(db);
     const helperClasses = {
-        ProductVariantController: require('../src/controllers/ProductVariantController'),
-        ProductBundleController: require('../src/controllers/ProductBundleController'),
-        ProductLaserConversionController: require('../src/controllers/ProductLaserConversionController'),
+        ProductVariantController: require('../src/controllers/ProductVariantController').create(db),
+        ProductBundleController: require('../src/controllers/ProductBundleController').create(db),
     };
     for (const store of stores) {
         const [[user]] = await db.query(
@@ -165,7 +162,7 @@ let pool, server, connection;
             ['ProductBundleController', 'laserRows', []],
         ]) {
             const args = [store.store_id, start, end, ...extra],
-                actual = await new helperClasses[className](db, schema)[method](...args),
+                actual = await helperClasses[className][method](...args),
                 expected = await phpCase({
                     mode: 'helper',
                     store: store.store_id,

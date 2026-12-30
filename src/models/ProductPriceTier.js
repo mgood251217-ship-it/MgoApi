@@ -3,18 +3,18 @@ const ProductFinishingPrice = require('./ProductFinishingPrice');
 const ProductVariant = require('./ProductVariant');
 
 const ProductPriceTier = {
-    async rules(store, product, variant = 0, schema = null) {
-        if (!(await ProductPriceTier.isAvailable(schema))) return [];
+    async rules(store, product, variant = 0) {
+        if (!(await ProductPriceTier.isAvailable())) return [];
         if (variant)
-            return (await ProductPriceTier.rulesForVariants(store, product, schema))
+            return (await ProductPriceTier.rulesForVariants(store, product))
                 .filter((row) => Number(row.product_variant_id) === Number(variant))
                 .map(({ product_variant_id, ...row }) => row);
-        const rows = await ProductPriceTier.rulesForProducts(store, [product], schema);
+        const rows = await ProductPriceTier.rulesForProducts(store, [product]);
         return rows.map(({ product_id, ...row }) => row);
     },
 
-    async getItems(store, order, product = 0, schema = null, db = pool) {
-        if (!(await ProductPriceTier.isAvailable(schema))) return [];
+    async getItems(store, order, product = 0, db = pool) {
+        if (!(await ProductPriceTier.isAvailable())) return [];
         const [rows] = await db.query(
             'SELECT * FROM order_items WHERE store_id=? AND order_id=? AND (?=0 OR product_id=?) AND tier_price_data IS NOT NULL ORDER BY order_item_id',
             [store, order, product, product]
@@ -44,7 +44,6 @@ const ProductPriceTier = {
         id,
         item,
         update,
-        schema = null,
         db = pool
     ) {
         const fields = [
@@ -98,7 +97,7 @@ const ProductPriceTier = {
         return true;
     },
 
-    async rulesForProducts(store, ids, schema = null) {
+    async rulesForProducts(store, ids) {
         if (!ids.length) return [];
         const [rows] = await pool.query(
             'SELECT product_id,quantity_above,price FROM product_price_tiers WHERE store_id=? AND product_id IN (?) ORDER BY product_id,quantity_above',
@@ -107,8 +106,8 @@ const ProductPriceTier = {
         return rows;
     },
 
-    async rulesForVariants(store, product, schema = null) {
-        if (!(await ProductPriceTier.isAvailable(schema))) return [];
+    async rulesForVariants(store, product) {
+        if (!(await ProductPriceTier.isAvailable())) return [];
         const [rows] = await pool.query(
             'SELECT product_variant_id,quantity_above,price FROM product_variant_price_tiers WHERE store_id=? AND product_id=? ORDER BY product_variant_id,quantity_above',
             [store, product]

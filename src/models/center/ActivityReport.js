@@ -1,15 +1,7 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
 const Variant = require('../ProductVariant');
 
-const schemas = new WeakMap();
-
 const ActivityReport = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     async stores() {
         return (
             await pool.query(
@@ -40,14 +32,11 @@ const ActivityReport = {
         return { total, totalPages, page, events: rows };
     },
 
-    async activities(store, ids, schema = ActivityReport.schemaFor()) {
+    async activities(store, ids) {
         if (!ids.length) return [];
-        const modern =
-            (await schema.has('activity_types')) &&
-            (await schema.has('activity', 'activity_type_id', 'data'));
         return (
             await pool.query(
-                `SELECT r.*,a.name AS administrator_name,COALESCE(o.date,(SELECT d.date FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS order_date,o.order_id AS live_order_id,(SELECT d.order_id FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id LIMIT 1) AS archived_order_id,COALESCE(o.customer_name,(SELECT d.customer_name FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS context_customer_name,COALESCE(o.nomorator,(SELECT d.nomorator FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS context_nomorator${modern ? ',t.title AS type_title' : ''} FROM activity r LEFT JOIN administrator a ON a.administrator_id=r.administrator_id LEFT JOIN orders o ON o.order_id=r.order_id AND o.store_id=? ${modern ? 'LEFT JOIN activity_types t ON t.id=r.activity_type_id' : ''} WHERE r.store_id=? AND r.activity_id IN (?)`,
+                'SELECT r.*,a.name AS administrator_name,COALESCE(o.date,(SELECT d.date FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS order_date,o.order_id AS live_order_id,(SELECT d.order_id FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id LIMIT 1) AS archived_order_id,COALESCE(o.customer_name,(SELECT d.customer_name FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS context_customer_name,COALESCE(o.nomorator,(SELECT d.nomorator FROM deleted_orders d WHERE d.store_id=? AND d.order_id=r.order_id ORDER BY d.deleted_at DESC LIMIT 1)) AS context_nomorator,t.title AS type_title FROM activity r LEFT JOIN administrator a ON a.administrator_id=r.administrator_id LEFT JOIN orders o ON o.order_id=r.order_id AND o.store_id=? LEFT JOIN activity_types t ON t.id=r.activity_type_id WHERE r.store_id=? AND r.activity_id IN (?)',
                 [store, store, store, store, store, store, ids]
             )
         )[0];
@@ -63,19 +52,12 @@ const ActivityReport = {
         )[0];
     },
 
-    async archiveItems(store, ids, schema = ActivityReport.schemaFor()) {
+    async archiveItems(store, ids) {
         if (!ids.length) return [];
-        const columns = await schema.columns('deleted_order_items'),
-            variants =
-                columns.has('product_variant_id') && (await Variant.isAvailable(schema)),
-            material = columns.has('laser_product_id'),
-            sort = columns.has('deleted_order_item_id')
-                ? 'i.deleted_order_item_id'
-                : 'i.order_item_id';
         return (
             await pool.query(
-                `SELECT i.*,i.judul AS product_name${variants ? ',' + Variant.orderFields() : ''},${material ? 'laser.name' : 'NULL'} AS laser_material_name,(SELECT GROUP_CONCAT(f.name ORDER BY f.finishing_id SEPARATOR ', ') FROM finishings f WHERE f.store_id=? AND FIND_IN_SET(CAST(f.finishing_id AS BINARY),CAST(REPLACE(i.finishing,' ','') AS BINARY))) AS finishing_names FROM deleted_order_items i ${variants ? Variant.orderJoins('i') : ''} ${material ? 'LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=?' : ''} WHERE i.store_id=? AND i.order_id IN (?) ORDER BY ${sort}`,
-                material ? [store, store, store, ids] : [store, store, ids]
+                `SELECT i.*,i.judul AS product_name,${Variant.orderFields()},laser.name AS laser_material_name,(SELECT GROUP_CONCAT(f.name ORDER BY f.finishing_id SEPARATOR ', ') FROM finishings f WHERE f.store_id=? AND FIND_IN_SET(CAST(f.finishing_id AS BINARY),CAST(REPLACE(i.finishing,' ','') AS BINARY))) AS finishing_names FROM deleted_order_items i ${Variant.orderJoins('i')} LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=? WHERE i.store_id=? AND i.order_id IN (?) ORDER BY i.deleted_order_item_id`,
+                [store, store, store, ids]
             )
         )[0];
     },

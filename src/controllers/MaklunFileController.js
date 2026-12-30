@@ -1,6 +1,5 @@
 const Model = require('../models/OrderMaklunFile');
 const pool = require('../config/db');
-const Schema = require('../models/Schema');
 const Notification = require('./NotificationController');
 const Input = require('../requests/MaklunFileRequest');
 const Drive = require('../utils/googleDrive');
@@ -148,7 +147,7 @@ const MaklunFileController = {
                 throw new BusinessError('Isi unggahan belum sesuai. Silakan lanjutkan upload.');
             if (!row.ready) {
                 await Model.complete(row.id);
-                const notification = Notification.create(pool, Schema);
+                const notification = Notification.create(pool);
                 let destinations = [];
                 try {
                     destinations = await Model.destinations(order, scope.store_id);

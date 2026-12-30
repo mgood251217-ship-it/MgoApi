@@ -5,7 +5,6 @@ const bindParams = require('./bindParams');
 const NotificationRequest = require('../requests/NotificationRequest');
 const multer = require('multer');
 const pool = require('../config/db');
-const Schema = require('../models/Schema');
 const Controller = require('../controllers/NotificationController');
 const { protect } = require('../middleware/ApiAuthMiddleware');
 const asyncHandler = require('../middleware/asyncHandler');
@@ -31,7 +30,7 @@ const realtime = asyncHandler(async (req, res) => {
 const handle = (method) =>
     asyncHandler(async (req, res) => {
         res.set('Cache-Control', 'no-store');
-        const controller = Controller.create(pool, Schema);
+        const controller = Controller.create(pool);
         try {
             const data = await controller[method](
                 req.user.store_id,

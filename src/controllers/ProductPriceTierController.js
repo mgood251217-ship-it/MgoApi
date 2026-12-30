@@ -12,26 +12,26 @@ const { round, json, key, number, integer } = require('../utils/orderValues');
 const BusinessError = require('../utils/BusinessError');
 
 const ProductPriceTierController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductPriceTierController);
-        Object.assign(controller, { db, schema, model: ProductPriceTier });
+        Object.assign(controller, { db, model: ProductPriceTier });
         return controller;
     },
 
     isAvailable() {
-        return this.model.isAvailable(this.schema);
+        return this.model.isAvailable();
     },
 
     rulesForProducts(store, ids) {
-        return this.model.rulesForProducts(store, ids, this.schema);
+        return this.model.rulesForProducts(store, ids);
     },
 
     rulesForVariants(store, product) {
-        return this.model.rulesForVariants(store, product, this.schema);
+        return this.model.rulesForVariants(store, product);
     },
 
     rules(store, product, variant = 0) {
-        return this.model.rules(store, product, variant, this.schema);
+        return this.model.rules(store, product, variant);
     },
 
     isWeightMaterial(product) {
@@ -200,7 +200,6 @@ const ProductPriceTierController = {
                 store,
                 item.order_id,
                 item.product_id,
-                this.schema,
                 this.db
             ),
             migrated = null,
@@ -229,7 +228,7 @@ const ProductPriceTierController = {
             ? (migrated.data.promotion ?? null)
             : first
               ? (first.promotion ?? null)
-              : (await Promotion.rulesForProducts(store, [item.product_id], this.schema))[0] ||
+              : (await Promotion.rulesForProducts(store, [item.product_id]))[0] ||
                 null;
         if (promotion) {
             const { product_id, ...rule } = promotion;
@@ -423,7 +422,7 @@ const ProductPriceTierController = {
 
     async refresh(store, order) {
         const groups = {};
-        for (const row of await this.model.getItems(store, order, 0, this.schema, this.db)) {
+        for (const row of await this.model.getItems(store, order, 0, this.db)) {
             const data = ProductPriceTierController.snapshot(row);
             if (
                 data.standalone_finishing ||

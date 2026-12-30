@@ -29,7 +29,6 @@ const StockContext = {
                     req,
                     db,
                     model: GlobalStock,
-                    schema: GlobalStock.schemaFor(),
                     stores,
                     store,
                     input: req.body ?? {},

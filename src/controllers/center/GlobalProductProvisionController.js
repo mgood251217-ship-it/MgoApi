@@ -41,7 +41,7 @@ async function prepare(model, global, input, db) {
 }
 
 const GlobalProductProvisionController = {
-    async provide(model, global, stores, input, administrator, db, schema) {
+    async provide(model, global, stores, input, administrator, db) {
         const price = Input.price(input.provide_price);
         if (Object.hasOwn(input, 'target_store_ids')) {
             const ids = Input.ids(input.target_store_ids),
@@ -52,14 +52,9 @@ const GlobalProductProvisionController = {
         }
         if (!Input.fold(global.category))
             throw new BusinessError('Isi kategori master produk terlebih dahulu.');
-        if (
-            !(await schema.has('global_products', 'track_stock')) ||
-            !(await schema.has('products', 'track_stock'))
-        )
-            throw new BusinessError('Pengaturan kelola stok belum tersedia.');
         const variants = await prepare(model, Number(global.id), input, db),
-            masters = await Components.isAvailable(schema),
-            restricted = variants.size ? await model.restricted(schema) : new Set(),
+            masters = await Components.isAvailable(),
+            restricted = variants.size ? await model.restricted() : new Set(),
             cache = new Set(),
             issues = [],
             counts = { created: 0, connected: 0, added: 0, linked: 0, skipped: 0 };
@@ -116,7 +111,7 @@ const GlobalProductProvisionController = {
                 }
                 const category =
                     categoryMatches[0]?.category_id ||
-                    (await Service.category(model, sid, Input.fold(global.category), schema));
+                    (await Service.category(model, sid, Input.fold(global.category)));
                 product = await model.insert(
                     'products',
                     {
@@ -128,11 +123,9 @@ const GlobalProductProvisionController = {
                         stock: 0,
                         global_product_id: global.id,
                         track_stock: Number(tracksStock(global)),
-                    },
-                    schema
+                    }
                 );
-                if (await schema.has('product_creation_logs'))
-                    await model.history(product, administrator, schema);
+                await model.history(product, administrator);
                 counts.created++;
                 cache.add(sid);
             } else {
@@ -141,7 +134,7 @@ const GlobalProductProvisionController = {
                     counts.connected++;
                     current = current.map((v) => ({ ...v, global_variant_id: null }));
                 }
-                await model.update('products', product, { price }, schema);
+                await model.update('products', product, { price });
                 cache.add(sid);
             }
             for (const [id, variant] of variants) {
@@ -183,14 +176,14 @@ const GlobalProductProvisionController = {
                     await model.linkVariant(sid, product, next, id);
                     const recipe = [];
                     for (const [name, quantity] of variant.components) {
-                        const master = masters ? await model.component(sid, name, schema) : null;
+                        const master = await model.component(sid, name);
                         recipe.push({
                             name: master?.name || name,
                             quantity,
                             ...(master ? { component_id: master.id } : {}),
                         });
                     }
-                    await model.replaceComponents(next, recipe, schema);
+                    await model.replaceComponents(next, recipe);
                     current.push({
                         id: next,
                         options_json: Input.json(options),

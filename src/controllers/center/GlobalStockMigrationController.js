@@ -6,11 +6,9 @@ const BusinessError = require('../../utils/BusinessError');
 
 const GlobalStockMigrationController = {
     async migrate(req, res, next) {
-        return StockContext.write(async ({ model, schema, store, input, db }) => {
+        return StockContext.write(async ({ model, store, input, db }) => {
             const { target, sources } = Input.migration(input),
                 ids = [...sources, target].sort((a, b) => a - b);
-            if (!(await schema.has('global_stock_monthly_values', 'opening_adjustment')))
-                throw new BusinessError('Skema penyesuaian pembukaan stok belum tersedia.');
             const stocks = await model.stocks(store, ids),
                 destination = stocks.find((r) => Number(r.id) === target);
             if (stocks.length !== ids.length || !destination)

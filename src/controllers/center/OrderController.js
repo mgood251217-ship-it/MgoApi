@@ -132,7 +132,7 @@ const OrderController = {
             if (dates.length)
                 for (const date of new Set([...dates, dateTime().slice(0, 10)]))
                     await refreshFinance(Finance, store, date, db);
-            return Notification.create(db, items.schema).centerChanged(
+            return Notification.create(db).centerChanged(
                 'ORDER_DELETE',
                 store,
                 req.administrator.administrator_id,

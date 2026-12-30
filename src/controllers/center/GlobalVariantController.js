@@ -20,7 +20,7 @@ const GlobalVariantController = {
             rows.map((r) => r[1])
         );
     },
-    async add(model, global, input, db, schema) {
+    async add(model, global, input, db) {
         const selected = formOptions(
                 input.variant_option_names ?? [],
                 input.variant_option_values ?? [],
@@ -39,11 +39,10 @@ const GlobalVariantController = {
             {
                 options_json: Input.json(selected),
                 combination_key: hash(key),
-            },
-            schema
+            }
         );
     },
-    async edit(model, global, input, db, schema) {
+    async edit(model, global, input, db) {
         const id = Input.id(input.edit_variant_id),
             variants = await model.variants(global, true),
             old = variants.find((v) => Number(v.id) === id),
@@ -95,8 +94,7 @@ const GlobalVariantController = {
             {
                 options_json: Input.json(selected),
                 combination_key: hash(key),
-            },
-            schema
+            }
         );
         for (const { row, options } of prepared)
             await model.saveOptions(row.store_id, row.product_id, row.id, options, row.price);
@@ -122,7 +120,7 @@ const GlobalVariantController = {
         }
         return result;
     },
-    async salePrices(model, global, input, db, schema) {
+    async salePrices(model, global, input, db) {
         const ids = Input.ids(input.sale_variant_ids),
             values = Input.map(input.variant_sale_prices),
             variants = await model.variants(global, false),
@@ -143,8 +141,7 @@ const GlobalVariantController = {
                 row.id,
                 {
                     price: prepared.get(Number(row.global_variant_id)),
-                },
-                schema
+                }
             );
         return {
             updated: linked.length,

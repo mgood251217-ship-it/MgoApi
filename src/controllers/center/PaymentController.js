@@ -3,7 +3,6 @@ const Stores = require('../../models/center/Store');
 const Activity = require('../../models/center/Activity');
 const Finance = require('../../models/Finance');
 const Notification = require('../NotificationController');
-const Schema = require('../../models/Schema');
 const Input = require('../../requests/center/ManagementRequest');
 const Request = require('../../requests/center/PaymentRequest');
 const PaymentInput = require('../../requests/PaymentRequest');
@@ -73,7 +72,7 @@ function change(deleting) {
             await recalculate(order, store, row.total, db);
             const notified =
                 (deleting || Object.keys(changes).length > 0) &&
-                (await Notification.create(db, Schema).centerChanged(
+                (await Notification.create(db).centerChanged(
                     code,
                     store,
                     req.administrator.administrator_id,

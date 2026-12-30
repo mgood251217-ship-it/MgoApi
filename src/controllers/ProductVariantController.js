@@ -6,11 +6,10 @@ const BusinessError = require('../utils/BusinessError');
 const { json, round } = require('../utils/orderValues');
 
 const ProductVariantController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductVariantController);
         Object.assign(controller, {
             db,
-            schema,
             model: ProductVariant,
             components: ProductionComponent,
         });
@@ -18,17 +17,17 @@ const ProductVariantController = {
     },
 
     isAvailable() {
-        return this.model.isAvailable(this.schema);
+        return this.model.isAvailable();
     },
 
     async getByProducts(store, ids) {
         ids = [...new Set(ids.map(Number))];
         if (!ids.length || !(await this.isAvailable())) return {};
-        const rows = await this.model.getByProducts(store, ids, this.schema);
-        const masters = await this.components.isAvailable(this.schema);
+        const rows = await this.model.getByProducts(store, ids);
+        const masters = await this.components.isAvailable();
         const names = new Map(
             masters
-                ? (await this.components.getByStore(store, this.schema)).map((row) => [
+                ? (await this.components.getByStore(store)).map((row) => [
                       Number(row.id),
                       row.name,
                   ])
@@ -149,7 +148,7 @@ const ProductVariantController = {
         }
         if (Number(input.order_item_id)) {
             const old = (
-                await Order.getOrderItemsWithDetails(Number(input.order_id || 0), this.schema)
+                await Order.getOrderItemsWithDetails(Number(input.order_id || 0))
             ).find(
                 (row) =>
                     Number(row.order_item_id) === Number(input.order_item_id) &&
@@ -196,9 +195,9 @@ const ProductVariantController = {
         unitTypes = null
     ) {
         if (!(await this.isAvailable())) return [];
-        const hasMasters = await this.components.isAvailable(this.schema),
+        const hasMasters = await this.components.isAvailable(),
             masters = new Map(
-                (await this.components.getByStore(store, this.schema)).map((row) => [
+                (await this.components.getByStore(store)).map((row) => [
                     Number(row.id),
                     row.name,
                 ])

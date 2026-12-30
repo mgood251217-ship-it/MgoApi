@@ -2,10 +2,13 @@ const SettingRequest = require('../requests/SettingRequest');
 
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const Setting = require('../models/Setting');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 
 function respond(req, res, ok, message, data = [], status = 200) {
     if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-    return res.status(status).json({ success: ok, message, data });
+    return ok
+        ? sendSuccess(res, data, message, status)
+        : sendError(res, message, status, data);
 }
 
 // Metode PHP lama tetap diterjemahkan, tetapi tidak memiliki route API admin saat ini.

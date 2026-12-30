@@ -13,12 +13,13 @@ const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cache
 const BusinessError = require('../utils/BusinessError');
 const env = require('../config/env');
 const userModel = require('../models/User');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 
 const uploadDir = path.join(env.uploadPath, 'image/user');
 
 function respond(req, res, ok, message = 'Success', data = []) {
     sendMgoNotificationHeaders(res, req.user.store_id);
-    return res.json({ success: ok, message, data });
+    return ok ? sendSuccess(res, data, message) : sendError(res, message, 200, data);
 }
 
 const endpoint = (handler) => async (req, res) => {

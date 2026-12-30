@@ -6,6 +6,7 @@ const env = require('../config/env');
 const Model = require('../models/Help');
 const db = require('../config/db');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 
 function respond(req, res, success, message, data = []) {
     try {
@@ -13,11 +14,7 @@ function respond(req, res, success, message, data = []) {
     } catch (error) {
         console.error('Help headers:', error.code || error.name);
     }
-    return res.json({
-        success,
-        message,
-        data,
-    });
+    return success ? sendSuccess(res, data, message) : sendError(res, message, 200, data);
 }
 
 async function upload(file) {

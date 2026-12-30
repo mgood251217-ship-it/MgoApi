@@ -16,12 +16,9 @@ const ProductBundleController = require('./ProductBundleController');
 const finishingMigration = require('./FinishingMigrationController');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
+const { success, error } = require('../utils/response');
 
-const reply = (data = [], message = 'Success') => ({
-    success: true,
-    message,
-    data,
-});
+const reply = (data = [], message = 'Success') => ({ data, message });
 
 function catalog(req) {
     const schema = Schema;
@@ -41,11 +38,11 @@ const endpoint = (handler) => async (req, res) => {
     try {
         const result = await handler(req, catalog(req));
         sendMgoNotificationHeaders(res, req.user.store_id);
-        return res.json(result);
+        return success(res, result.data, result.message);
     } catch (e) {
         if (!e.business) throw e;
         sendMgoNotificationHeaders(res, req.user.store_id);
-        return res.json({ success: false, message: e.message, data: [] });
+        return error(res, e.message, 200, []);
     }
 };
 

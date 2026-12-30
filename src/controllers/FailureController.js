@@ -11,6 +11,7 @@ const BusinessError = require('../utils/BusinessError');
 const { integer, number } = require('../utils/orderValues');
 const { tracksStock, productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const { success, error: sendError } = require('../utils/response');
 
 function parseSize(product, size) {
     const m = String(size).match(/^([\d.]+)[xX]([\d.]+)$/);
@@ -195,28 +196,19 @@ const endpoint =
                         'Kegagalan tersimpan. Cache belum berhasil diperbarui, muat ulang data.';
                 }
             headers(req, res);
-            return res.json(
-                result.raw
-                    ? {
-                          success: true,
-                          message: 'Success',
-                          data: result.data,
-                      }
-                    : {
-                          success: result.success ?? true,
-                          message: result.message,
-                          data: result.data ?? [],
-                      }
-            );
+            return result.raw || (result.success ?? true)
+                ? success(res, result.data, result.raw ? 'Success' : result.message)
+                : sendError(res, result.message, 200, result.data ?? []);
         } catch (error) {
             if (!saved) await connection.rollback();
             headers(req, res);
             if (!error.business) console.error('Failure:', error.code || error.name);
-            return res.status(error.business ? 400 : 500).json({
-                success: false,
-                message: error.business ? error.message : 'Gagal menyimpan kegagalan.',
-                data: [],
-            });
+            return sendError(
+                res,
+                error.business ? error.message : 'Gagal menyimpan kegagalan.',
+                error.business ? 400 : 500,
+                []
+            );
         } finally {
             connection.release();
         }

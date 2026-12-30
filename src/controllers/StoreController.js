@@ -7,10 +7,13 @@ const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cache
 const env = require('../config/env');
 const BusinessError = require('../utils/BusinessError');
 const Store = require('../models/Store');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 
 function respond(req, res, ok, message, data = [], status = 200) {
     if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-    return res.status(status).json({ success: ok, message, data });
+    return ok
+        ? sendSuccess(res, data, message, status)
+        : sendError(res, message, status, data);
 }
 
 const endpoint = (handler) => async (req, res) => {

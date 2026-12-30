@@ -1,5 +1,6 @@
 const model = require('../models/Tutorial');
 const env = require('../config/env');
+const { success } = require('../utils/response');
 
 const encode = (value) =>
     encodeURIComponent(value).replace(
@@ -23,11 +24,7 @@ const TutorialController = {
                         : null;
             }
             // Tutorial dapat dibaca sebelum login, sesuai route PHP.
-            return res.json({
-                success: true,
-                message: 'Data tutorial berhasil diambil.',
-                data: rows,
-            });
+            return success(res, rows, 'Data tutorial berhasil diambil.');
         })(req, res, next);
     },
 };

@@ -8,6 +8,7 @@ const { dateTime, integer } = require('../utils/orderValues');
 const files = require('../utils/financeFiles');
 const env = require('../config/env');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 
 const database = (connection) => ({
     query: (sql, values) =>
@@ -35,11 +36,9 @@ function reply(req, res, success, message, data = [], status = 200) {
     } catch (error) {
         console.error('Finance headers:', error.code || error.name);
     }
-    return res.status(status).json({
-        success,
-        message,
-        data,
-    });
+    return success
+        ? sendSuccess(res, data, message, status)
+        : sendError(res, message, status, data);
 }
 
 const endpoint = (handler) => async (req, res) => {

@@ -14,6 +14,7 @@ const { comparePassword } = require('../utils/password');
 const { dateTime } = require('../utils/orderValues');
 const { effectiveProductionSections } = require('../utils/userProduction');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const { success: sendSuccess, error: sendError } = require('../utils/response');
 const BusinessError = require('../utils/BusinessError');
 
 function reply(req, res, ok, message, data = [], status = 200) {
@@ -23,7 +24,9 @@ function reply(req, res, ok, message, data = [], status = 200) {
         } catch (error) {
             console.error('Auth headers:', error.code || error.name);
         }
-    return res.status(status).json({ success: ok, message, data });
+    return ok
+        ? sendSuccess(res, data, message, status)
+        : sendError(res, message, status, data);
 }
 
 const endpoint = (handler) => async (req, res) => {

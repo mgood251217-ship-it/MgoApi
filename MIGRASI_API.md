@@ -264,13 +264,13 @@ Status awal di bawah hanya menunjukkan apakah nama action ditemukan dalam ekspor
 | [x] | `store_logo` | `storeLogo` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
 
 
-### SettingController â€” 3 action
+### Setting dan AppVersionController - 3 action
 
 | Selesai | Action | Fungsi PHP | Middleware PHP | Kondisi route Express awal |
 |---|---|---|---|---|
 | [x] | `theme` | `changeTheme` | auth | Lulus PHP-Express (fixture) |
 | [x] | `test` | `test` | Tanpa auth pada route | Usang: fungsi PHP tidak ada; Express tetap 404 |
-| [x] | `app_version` | `appVersion` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
+| [x] | `app_version` | `AppVersionController.index` | Tanpa auth pada route | Lulus PHP-Express (fixture) |
 
 
 ### ProductController â€” 19 action
@@ -476,7 +476,7 @@ Pengujian Store memakai kebutuhan dan override lokasi binary yang sama dengan Pr
 
 ## Hasil modul Setting
 
-Dua action aktif selesai: `theme` dan `app_version`. Seluruh metode model Setting serta helper controller `limit`/`updatePreviewPrint` juga diterjemahkan dan diuji langsung. Route `test` tercantum di PHP tetapi metodenya tidak ada; route ini ditandai usang, bukan dianggap fungsi yang sudah diterjemahkan.
+SettingController menangani tema; metadata `app_version` ditangani terpisah oleh AppVersionController. Seluruh metode model Setting serta helper controller `limit`/`updatePreviewPrint` juga diterjemahkan dan diuji langsung. Route `test` tercantum di PHP tetapi metodenya tidak ada; route ini ditandai usang, bukan dianggap fungsi yang sudah diterjemahkan.
 
 - [x] Tema disimpan untuk user dari autentikasi; parameter user_id dari form tidak boleh mengubah pengguna lain.
 - [x] Mendukung cookie/sesi PHP dan JWT melalui ApiAuthMiddleware. USER biasa juga boleh mengganti temanya sendiri.
@@ -488,7 +488,7 @@ Dua action aktif selesai: `theme` dan `app_version`. Seluruh metode model Settin
 - [x] `npm run test:settings`: 70 perbandingan PHP-Express menggunakan MariaDB sementara dan file metadata sementara. Membandingkan respons/status, database dan cache; pemeriksaan tambahan mencakup sesi/cookie/JWT, perpindahan toko, pembatasan user_id, multipart dan urlencoded.
 - [ ] Uji pergantian tema dan cek pembaruan dari MgoApp terpasang pada staging sebelum pengalihan production.
 
-Konfigurasi opsional `APP_VERSION_FILE` menunjuk file metadata versi bersama dengan PHP (misalnya path absolut admin/controllers/version.json selama transisi). Tanpa pengaturan ini, Express membaca src/controllers/version.json yang sudah disamakan dengan sumber PHP. Pilih satu file bersama atau perbarui kedua salinan ketika menerbitkan rilis baru.
+Express membaca metadata versi langsung dari src/config/version.json. Selama PHP lama masih dipakai, perbarui juga MgoAll/admin/controllers/version.json saat menerbitkan rilis baru.
 
 Route `limit` dan `update_preview_print` yang dulu ada pada kerangka Express dilepas karena tidak didaftarkan pada API PHP saat ini dan tidak dipanggil MgoApp yang diperiksa. Metode internalnya tetap tersedia dan sudah diuji, termasuk perilaku kolom yang belum diberikan berupa NULL. `test` tetap 404; koneksi server menggunakan action test_connection milik Auth.
 
@@ -711,7 +711,7 @@ Klien memilih EXE/APK/DEB sesuai platform dan tidak menggunakan EXE sebagai cada
 
 Validasi: endpoint production PHP/Express mengembalikan metadata identik; HEAD kedua installer Windows/Android pada GitHub mendapat HTTP 200. Rilis belum menyediakan DEB, sehingga tidak ditambahkan URL Linux fiktif. Uji terarah meliputi routing Express/PHP, 12 skenario updater klien, metadata publik/paritas PHP, perubahan file langsung, file rusak/hilang dan header cache; tidak menulis database atau menjalankan installer. Build Vite dan lint file yang diubah lulus.
 
-Sumber metadata default MgoApi/src/controllers/version.json; APP_VERSION_FILE opsional harus menunjuk file yang dapat dibaca proses Express. Selama PHP lama masih dipakai, perbarui juga MgoAll/admin/controllers/version.json pada rilis berikutnya. Uji pemasangan installer penuh dari aplikasi terpasang tetap diperlukan saat rilis baru.
+Sumber metadata MgoApi/src/config/version.json. Selama PHP lama masih dipakai, perbarui juga MgoAll/admin/controllers/version.json pada rilis berikutnya. Uji pemasangan installer penuh dari aplikasi terpasang tetap diperlukan saat rilis baru.
 
 
 ## Cache Express tanpa runtime PHP

@@ -146,10 +146,7 @@ const AuthController = {
             if (!app)
                 try {
                     const version = JSON.parse(
-                        await fs.readFile(
-                            env.appVersionFile || path.join(__dirname, 'version.json'),
-                            'utf8'
-                        )
+                        await fs.readFile(path.join(__dirname, '../config/version.json'), 'utf8')
                     );
                     data = {
                         ...data,

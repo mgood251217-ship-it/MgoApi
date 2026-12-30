@@ -1,9 +1,6 @@
 const SettingRequest = require('../requests/SettingRequest');
-const path = require('path');
-const fs = require('fs/promises');
 
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
-const env = require('../config/env');
 const Setting = require('../models/Setting');
 
 function respond(req, res, ok, message, data = [], status = 200) {
@@ -14,23 +11,6 @@ function respond(req, res, ok, message, data = [], status = 200) {
 // Metode PHP lama tetap diterjemahkan, tetapi tidak memiliki route API admin saat ini.
 
 const SettingController = {
-    async appVersion(req, res) {
-        res.set('Cache-Control', 'no-store');
-        const filePath = env.appVersionFile || path.join(__dirname, 'version.json');
-        let data;
-        try {
-            data = JSON.parse(await fs.readFile(filePath, 'utf8'));
-        } catch (e) {
-            if (['ENOENT', 'ENOTDIR'].includes(e.code))
-                return respond(req, res, false, 'Version info tidak ditemukan.', [], 404);
-            if (e instanceof SyntaxError)
-                return respond(req, res, false, 'Format version.json tidak valid.', [], 500);
-            throw e;
-        }
-        if (!data || typeof data !== 'object' || !Object.keys(data).length)
-            return respond(req, res, false, 'Format version.json tidak valid.', [], 500);
-        return respond(req, res, true, 'OK', data);
-    },
     async changeTheme(req, res) {
         if (req.body.mode == null)
             return respond(req, res, false, 'Gagal menyimpan data ke database');

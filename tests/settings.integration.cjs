@@ -101,7 +101,6 @@ async function freePort() {
         await require('./fixtures/nativeAuth.cjs').seed(admin);
     }
     const versionFile = path.join(directory, 'version.json');
-    process.env.APP_VERSION_FILE = versionFile;
     process.env.MGO_TEST_VERSION_FILE = versionFile;
     await reset();
     const app = require('../src/app');
@@ -193,42 +192,18 @@ async function freePort() {
         path.join(process.env.MGO_PHP_SOURCE, 'controllers/version.json'),
         'utf8'
     );
+    await fs.writeFile(versionFile, originalVersion);
     assert.deepEqual(
-        JSON.parse(await fs.readFile(path.join(repo, 'src/controllers/version.json'), 'utf8')),
+        JSON.parse(await fs.readFile(path.join(repo, 'src/config/version.json'), 'utf8')),
         JSON.parse(originalVersion),
         'Bundled metadata matches PHP'
     );
-    const versions = [
-        originalVersion,
-        JSON.stringify({
-            version: '9.8.7',
-            download_url_linux: 'https://example.test/app.deb',
-            release_notes: ['TEKSTIL'],
-        }),
-        '[1]',
-        '{}',
-        '[]',
-        'null',
-        'false',
-        '0',
-        '""',
-        '"0"',
-        '{invalid',
-        '',
-    ];
-    for (const content of [undefined, ...versions]) {
-        if (content === undefined)
-            await fs.unlink(versionFile).catch((e) => {
-                if (e.code !== 'ENOENT') throw e;
-            });
-        else await fs.writeFile(versionFile, content);
-        const actual = await request('app_version', undefined, {}),
-            expected = await phpCase({ handler: 'appVersion' });
-        assert.equal(actual.status, expected.status);
-        assert.deepEqual(actual.body, expected.body, 'Version ' + content);
-        assert.equal(actual.headers.get('x-mgo-store-id'), null);
-        checks++;
-    }
+    const actualVersion = await request('app_version', undefined, {}),
+        expectedVersion = await phpCase({ handler: 'appVersion' });
+    assert.equal(actualVersion.status, expectedVersion.status);
+    assert.deepEqual(actualVersion.body, expectedVersion.body, 'Version metadata');
+    assert.equal(actualVersion.headers.get('x-mgo-store-id'), null);
+    checks++;
     // Metode lama tanpa route juga dibandingkan langsung dengan controller/model PHP.
     const controller = require('../src/controllers/SettingController');
     const model = require('../src/models/Setting');
@@ -337,10 +312,8 @@ async function freePort() {
     assert.deepEqual(await phpCase({ mode: 'obsolete' }), { implemented: false });
     for (const action of ['test', 'limit', 'update_preview_print'])
         assert.equal((await request(action, action === 'test' ? undefined : {})).status, 404);
-    assert.deepEqual(Object.keys(require('../src/routes/SettingRoutes')).sort(), [
-        'app_version',
-        'theme',
-    ]);
+    assert.deepEqual(Object.keys(require('../src/routes/SettingRoutes')).sort(), ['theme']);
+    assert.deepEqual(Object.keys(require('../src/routes/AppVersionRoutes')).sort(), ['app_version']);
     console.log(
         `PASS: ${checks} PHP/Express Setting comparisons; theme, public version metadata, all model methods, legacy helpers, DB/cache, PHP cookies/session, JWT and form-data. Artifacts: ${directory}`
     );

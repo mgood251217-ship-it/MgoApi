@@ -49,7 +49,6 @@ module.exports = {
     centerOrigins,
     centerOrigin: centerOrigins[0],
     uploadUrl: (process.env.BASE_URL_UPLOAD || '').trim().replace(/\/+$/, ''),
-    appVersionFile: process.env.APP_VERSION_FILE || '',
     authStatePath:
         process.env.AUTH_STATE_PATH ||
         path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),

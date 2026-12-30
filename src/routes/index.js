@@ -5,6 +5,7 @@ const routeModules = [
     require('./AuthRoutes'),
     require('./UserRoutes'),
     require('./HelpRoutes'),
+    require('./AppVersionRoutes'),
     require('./TutorialRoutes'),
     require('./SettingRoutes'),
     require('./DatasetRoutes'),

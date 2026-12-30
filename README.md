@@ -63,7 +63,6 @@ Gunakan [.env.example](.env.example) sebagai daftar variabel. Nilai rahasia jang
 | `RECAPTCHA_SECRET_KEY`, `RECAPTCHA_SITE_KEY` | Validasi reCAPTCHA untuk login web/Center. Secret hanya berada di server. |
 | `ABLY_API_KEY`, `ABLY_CHANNEL_PREFIX` | Integrasi notifikasi Ably; key bersifat opsional. |
 | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REDIRECT_URI` | OAuth Drive untuk lampiran Maklun. Client secret hanya berada di server. |
-| `APP_VERSION_FILE` | Opsional, path metadata versi bersama. Jika kosong, metadata lokal `src/controllers/version.json` dipakai. |
 | `PHP_SESSION_PATH`, `PHP_SESSION_COOKIE`, `PHP_SESSION_SERIALIZER`, `PHP_SESSION_MAX_AGE` | Kompatibilitas sesi PHP pada jalur yang masih membutuhkannya. |
 
 Origin Tauri bawaan ditambahkan oleh konfigurasi aplikasi. Jangan memakai wildcard untuk origin produksi. Beri proses Node izin tulis ke direktori upload dan `AUTH_STATE_PATH`.

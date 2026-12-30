@@ -30,7 +30,6 @@ function delegate(method) {
             req.body = { ...req.body, order_id: order };
         }
         if (req.params.id) req.body = { ...req.body, order_item_id: Request.item(req) };
-        req.query.unit_schema ??= '4';
         return AppOrder[method](req, res, next);
     };
 }

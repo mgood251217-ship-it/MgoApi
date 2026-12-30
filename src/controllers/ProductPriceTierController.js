@@ -471,7 +471,7 @@ const ProductPriceTierController = {
         }
     },
 
-    describe(items, unitSchema = 0) {
+    describe(items) {
         const totals = {};
         for (const row of items) {
             const saved = this.snapshot(row);
@@ -516,8 +516,7 @@ const ProductPriceTierController = {
                     : ['M2', 'CM2'].includes(productUnitType(f))
                       ? 'area'
                       : 'pcs';
-                row.unit_type = unitSchema >= 4 || legacy ? f.unit_type : productUnitType(f);
-                if (legacy && unitSchema < 4) row.lebar = 1;
+                row.unit_type = f.unit_type;
                 row.price = f.price;
                 row.finishing_names = '';
             }

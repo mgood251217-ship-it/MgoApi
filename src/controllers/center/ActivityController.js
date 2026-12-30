@@ -50,7 +50,7 @@ function describe(row) {
 }
 async function archives(store, ids) {
     const rows = await ActivityReport.archives(store, ids),
-        items = Tier.describe(await ActivityReport.archiveItems(store, ids), 4);
+        items = Tier.describe(await ActivityReport.archiveItems(store, ids));
     return rows.map((r) => ({
         ...r,
         items: items.filter((i) => Number(i.order_id) === Number(r.order_id)),

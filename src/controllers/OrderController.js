@@ -291,7 +291,7 @@ const OrderController = {
                 laser_product_id: row.laser_product_id ?? null,
                 laser_material_name: row.laser_material_name ?? null,
             }));
-            const described = Tier.describe(rows, integer(req.query.unit_schema));
+            const described = Tier.describe(rows);
             return reply(req, res, true, 'Berhasil mengambil data item', {
                 order: record,
                 total: await items.orders.getOneValue(order, 'total'),

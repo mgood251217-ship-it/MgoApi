@@ -14,7 +14,6 @@ const ProductFinishingPriceController = require('./ProductFinishingPriceControll
 const ProductLaserConversionController = require('./ProductLaserConversionController');
 const ProductBundleController = require('./ProductBundleController');
 const finishingMigration = require('./FinishingMigrationController');
-const { productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
 
@@ -56,15 +55,10 @@ async function clientProductUnits(products, req) {
         req.user.store_id
     );
     const byId = new Map(prices.map((row) => [String(row.product_id), row]));
-    const schema = integer(req.query.unit_schema);
     return products.map((row) => {
         const price = byId.get(String(row.product_id));
-        let unit = row.unit_type;
-        if (schema < 2 && unit === 'KG') unit = 'PCS';
-        if (schema < 3) unit = productUnitType({ unit_type: unit });
         return {
             ...row,
-            unit_type: unit,
             reasonable_price: price?.reasonable_price ?? 0,
             failed_price: price?.failed_price ?? 0,
         };
@@ -82,7 +76,7 @@ async function clientFinishingUnits(rows, req, context) {
         ...row,
         reasonable_price: byId.get(String(row.finishing_id))?.reasonable_price ?? 0,
         failed_price: byId.get(String(row.finishing_id))?.failed_price ?? 0,
-        unit_type: integer(req.query.unit_schema) < 4 ? productUnitType(row) : row.unit_type,
+        unit_type: row.unit_type,
     }));
 }
 

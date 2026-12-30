@@ -94,7 +94,7 @@ const PaymentController = {
                 if (!branch) throw new BusinessError('Order tidak ditemukan');
                 const order = await getOrder(db, id, store, true);
                 totalCents = moneyCents(order.total);
-                paidCents = moneyCents(await Payment.getPaidByOrderId(id));
+                paidCents = moneyCents(await Payment.getPaidByOrderId(id, db));
                 if (totalCents === null || paidCents === null)
                     throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
                 const settle = body.lunas_method != null;
@@ -111,18 +111,18 @@ const PaymentController = {
                     status: complete ? 'LUNAS' : 'DP',
                     date: dateTime(),
                 };
-                if (!(await Payment.createPayment(data)))
+                if (!(await Payment.createPayment(data, db)))
                     throw new BusinessError('Pembayaran gagal disimpan.');
                 await refreshFinance(Finance, store, data.date.slice(0, 10), db);
-                const previous = await Project.getLastProjectProcessByOrderId(id);
+                const previous = await Project.getLastProjectProcessByOrderId(id, db);
                 const process =
                     truthy(previous) && previous !== 'BELUM BAYAR' ? previous : 'BELUM DIPROSES';
                 await Project.updateProject({
                     ...data,
                     process,
-                    user_id: null,
-                });
-                const status = await Project.getLastProjectStatusByOrderId(id);
+                    user_id: 0,
+                }, db);
+                const status = await Project.getLastProjectStatusByOrderId(id, db);
                 description = titleCase(
                     truthy(previous) ? previous : truthy(status) ? status : '-'
                 );
@@ -178,8 +178,8 @@ const PaymentController = {
                 await connection.beginTransaction();
                 const db = database(connection),
                     order = await getOrder(db, id, store);
-                const payments = await Payment.getPaymentByOrderId(id),
-                    paid = await Payment.getPaidByOrderId(id);
+                const payments = await Payment.getPaymentByOrderId(id, db),
+                    paid = await Payment.getPaidByOrderId(id, db);
                 const totalCents = moneyCents(order.total),
                     paidCents = moneyCents(paid);
                 await connection.commit();

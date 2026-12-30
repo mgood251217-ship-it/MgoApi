@@ -22,8 +22,8 @@ const Project = {
         return result.affectedRows > 0;
     },
 
-    async getLastProjectProcessByOrderId(id) {
-        const [rows] = await pool.query(
+    async getLastProjectProcessByOrderId(id, db = pool) {
+        const [rows] = await db.query(
             'SELECT process FROM projects WHERE order_id = ? ORDER BY date DESC LIMIT 1',
             [id]
         );

@@ -3,72 +3,72 @@ const Schema = require('./Schema');
 const ProductPriceTier = require('./ProductPriceTier');
 
 const Finance = {
-    async getPaymentsForFinance(start, end) {
-        const [rows] = await pool.query('SELECT * FROM payment WHERE date BETWEEN ? AND ?', [
+    async getPaymentsForFinance(start, end, db = pool) {
+        const [rows] = await db.query('SELECT * FROM payment WHERE date BETWEEN ? AND ?', [
             start,
             end,
         ]);
         return rows;
     },
 
-    async getOrderSystemsByIds(store, ids) {
+    async getOrderSystemsByIds(store, ids, db = pool) {
         if (!ids.length) return [];
-        const [rows] = await pool.query(
+        const [rows] = await db.query(
             'SELECT order_id,`system` FROM orders WHERE order_id IN (?) AND store_id=?',
             [ids, store]
         );
         return rows;
     },
 
-    async getFinanceBalanceByDate(store, date) {
-        const [[row]] = await pool.query(
+    async getFinanceBalanceByDate(store, date, db = pool) {
+        const [[row]] = await db.query(
             'SELECT saldo FROM finance WHERE store_id=? AND date=? LIMIT 1',
             [store, date]
         );
         return row?.saldo ?? 0;
     },
 
-    async saveAutomaticIncome(store, information, nominal, date) {
-        const [[row]] = await pool.query(
+    async saveAutomaticIncome(store, information, nominal, date, db = pool) {
+        const [[row]] = await db.query(
             'SELECT income_id,nominal FROM income WHERE store_id=? AND information=? AND DATE(date)=? LIMIT 1',
             [store, information, date]
         );
         if (row)
-            await pool.query('UPDATE income SET nominal=? WHERE income_id=?', [
+            await db.query('UPDATE income SET nominal=? WHERE income_id=?', [
                 nominal,
                 row.income_id,
             ]);
         else
-            await pool.query(
+            await db.query(
                 'INSERT INTO income (store_id,information,nominal,date) VALUES (?,?,?,?)',
                 [store, information, nominal, date]
             );
         return true;
     },
 
-    async getOtherIncomeTotal(store, date) {
-        const [[row]] = await pool.query(
+    async getOtherIncomeTotal(store, date, db = pool) {
+        const [[row]] = await db.query(
             "SELECT IFNULL(SUM(nominal),0) AS nominal FROM income WHERE store_id=? AND DATE(date)=? AND information NOT LIKE 'INPUT SALDO OTOMATIS%'",
             [store, date]
         );
         return row.nominal;
     },
 
-    async getExpenditureTotal(store, date) {
-        const [[row]] = await pool.query(
+    async getExpenditureTotal(store, date, db = pool) {
+        const [[row]] = await db.query(
             'SELECT IFNULL(SUM(nominal),0) AS nominal FROM expenditures WHERE store_id=? AND DATE(date)=?',
             [store, date]
         );
         return row.nominal;
     },
 
-    async saveDailyFinance(data) {
-        const [[row]] = await pool.query(
+    async saveDailyFinance(data, db = pool) {
+        const [[row]] = await db.query(
             'SELECT COUNT(*) AS total FROM finance WHERE store_id=? AND date=?',
             [data.store_id, data.date]
         );
         if (Number(row.total) > 0)
-            await pool.query(
+            await db.query(
                 'UPDATE finance SET omset_offline=?,omset_online=?,saldo=?,transfer=?,expenditure=? WHERE store_id=? AND date=?',
                 [
                     data.omset_offline,
@@ -81,7 +81,7 @@ const Finance = {
                 ]
             );
         else
-            await pool.query(
+            await db.query(
                 'INSERT INTO finance (store_id,omset_offline,omset_online,saldo,transfer,expenditure,date) VALUES (?,?,?,?,?,?,?)',
                 [
                     data.store_id,

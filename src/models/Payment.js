@@ -1,8 +1,8 @@
 const pool = require('../config/db');
 
 const Payment = {
-    async createPayment(data) {
-        const [result] = await pool.query(
+    async createPayment(data, db = pool) {
+        const [result] = await db.query(
             'INSERT INTO payment (order_id, store_id, nominal, payment_method, status, date) VALUES (?, ?, ?, ?, ?, ?)',
             [
                 data.order_id,
@@ -34,13 +34,13 @@ const Payment = {
         return rows[0] || null;
     },
 
-    async getPaymentByOrderId(id) {
-        const [rows] = await pool.query('SELECT * FROM payment WHERE order_id = ?', [Number(id)]);
+    async getPaymentByOrderId(id, db = pool) {
+        const [rows] = await db.query('SELECT * FROM payment WHERE order_id = ?', [Number(id)]);
         return rows;
     },
 
-    async getPaidByOrderId(id) {
-        const [rows] = await pool.query(
+    async getPaidByOrderId(id, db = pool) {
+        const [rows] = await db.query(
             'SELECT COALESCE(SUM(nominal), 0) AS total_nominal FROM payment WHERE order_id = ?',
             [Number(id)]
         );

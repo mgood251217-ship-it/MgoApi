@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const env = require('./src/config/env');
 const http = require('http');
 const app = require('./src/app');

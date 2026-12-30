@@ -10,21 +10,9 @@ const env = require('../config/env');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const { success, error } = require('../utils/response');
 
-const database = (connection) => ({
-    query: (sql, values) =>
-        connection.query(
-            {
-                sql,
-                dateStrings: true,
-            },
-            values
-        ),
-});
-
 function context(connection, req) {
-    const db = database(connection);
     return {
-        db,
+        db: connection,
         model: Finance,
         store: Number(req.user.store_id),
     };
@@ -326,7 +314,7 @@ const FinanceController = {
     },
     async refreshFinance(store, date, connection = pool) {
         try {
-            return await refreshDailyFinance(Finance, store, date, database(connection));
+            return await refreshDailyFinance(Finance, store, date, connection);
         } catch (error) {
             console.error('Finance refresh:', error);
             return {

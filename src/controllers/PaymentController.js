@@ -15,17 +15,6 @@ const {
 } = require('../utils/cacheHelpers');
 const { success, error } = require('../utils/response');
 
-const database = (connection) => ({
-    query: (sql, values) =>
-        connection.query(
-            {
-                sql,
-                dateStrings: true,
-            },
-            values
-        ),
-});
-
 const truthy = (value) => !!value && value !== '0';
 
 const titleCase = (value) =>
@@ -75,7 +64,7 @@ const PaymentController = {
             let data, totalCents, paidCents, totalPaidCents, complete, description;
             try {
                 await connection.beginTransaction();
-                const db = database(connection),
+                const db = connection,
                     store = Number(req.user.store_id);
                 // Serialisasi pembayaran satu cabang juga melindungi rekap harian dan saldo otomatis.
                 const [[branch]] = await db.query(
@@ -174,7 +163,7 @@ const PaymentController = {
                 // Baca total, daftar, dan jumlah dari snapshot yang sama ketika ada pembayaran bersamaan.
                 await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
                 await connection.beginTransaction();
-                const db = database(connection),
+                const db = connection,
                     order = await getOrder(db, id, store);
                 const payments = await Payment.getPaymentByOrderId(id, db),
                     paid = await Payment.getPaidByOrderId(id, db);

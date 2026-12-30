@@ -19,23 +19,12 @@ const {
 const BusinessError = require('../utils/BusinessError');
 const { success, error } = require('../utils/response');
 
-const dbFor = (connection) => ({
-    query: (sql, values) =>
-        connection.query(
-            {
-                sql,
-                dateStrings: true,
-            },
-            values
-        ),
-});
-
 const endpoint =
     (handler, status = 200) =>
     async (req, res) => {
         try {
             sendMgoNotificationHeaders(res, req.user.store_id);
-            await handler(req, res, Items.create(dbFor(pool), req.user.store_id));
+            await handler(req, res, Items.create(pool, req.user.store_id));
         } catch (e) {
             if (!e.business) console.error('Order:', e);
             return error(
@@ -48,9 +37,7 @@ const endpoint =
     };
 
 async function transaction(req, work) {
-    return retryTransaction((connection) =>
-        work(Items.create(dbFor(connection), req.user.store_id))
-    );
+    return retryTransaction((connection) => work(Items.create(connection, req.user.store_id)));
 }
 
 async function nomorator(items, system) {
@@ -225,7 +212,7 @@ const OrderController = {
         if (!Number(b.product_id) && b.item_type !== 'finishing')
             return error(res, 'Product ID tidak valid.', 200, []);
         try {
-            const items = Items.create(dbFor(pool), req.user.store_id);
+            const items = Items.create(pool, req.user.store_id);
             if (integer(b.order_id) > 0) await items.ownedOrder(integer(b.order_id));
             const item = await items.prepare(b, true);
             return success(

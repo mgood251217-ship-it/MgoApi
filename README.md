@@ -101,13 +101,14 @@ Route Drive tersedia di `/api/drive` dan `/api/center/drive`. Konfigurasi OAuth 
 
 ## Database dan migrasi
 
-Sebagian besar tabel domain berasal dari skema MGO yang sudah digunakan PHP. File SQL dalam `migrations/` menambahkan tabel pendukung API; tinjau dan jalankan sesuai fitur yang digunakan:
+Sebagian besar tabel domain berasal dari skema MGO yang sudah digunakan PHP. File SQL dalam `migrations/` menambahkan struktur yang diperlukan API; tinjau dan jalankan sebelum deploy versi yang memerlukannya:
 
 | File | Tabel/fungsi |
 | --- | --- |
 | `migrations/auth.sql` | Sesi autentikasi dan tiket login desktop MgoApp. |
 | `migrations/center-auth.sql` | Sesi administrator MgoCenter. |
 | `migrations/order-maklun-files.sql` | Metadata lampiran Maklun dan koneksi OAuth Drive. |
+| `migrations/products.sql` | Tabel katalog produk yang digunakan MgoApp dan MgoApi. Jalankan sebelum deploy API bila tabel `products` belum ada. |
 
 Jalankan SQL pada database yang benar sebelum mengaktifkan fitur terkait. Buat backup dan ikuti prosedur perubahan database deployment. Beberapa fitur katalog memiliki SQL tambahan di proyek PHP; petunjuk dan statusnya dicatat dalam [MIGRASI_API.md](MIGRASI_API.md).
 

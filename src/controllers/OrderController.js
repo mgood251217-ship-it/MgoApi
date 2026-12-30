@@ -17,7 +17,7 @@ const {
     sendMgoNotificationHeaders,
 } = require('../utils/cacheHelpers');
 const BusinessError = require('../utils/BusinessError');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
+const { success, error } = require('../utils/response');
 
 const dbFor = (connection) => ({
     query: (sql, values) =>
@@ -30,11 +30,9 @@ const dbFor = (connection) => ({
         ),
 });
 
-const reply = (req, res, success, message, data = [], status = 200) => {
+const reply = (req, res, ok, message, data = [], status = 200) => {
     sendMgoNotificationHeaders(res, req.user.store_id);
-    return success
-        ? sendSuccess(res, data, message, status)
-        : sendError(res, message, status, data);
+    return ok ? success(res, data, message, status) : error(res, message, status, data);
 };
 
 const endpoint =

@@ -6,16 +6,7 @@ const env = require('../config/env');
 const Model = require('../models/Help');
 const db = require('../config/db');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
-
-function respond(req, res, success, message, data = []) {
-    try {
-        sendMgoNotificationHeaders(res, req.user.store_id);
-    } catch (error) {
-        console.error('Help headers:', error.code || error.name);
-    }
-    return success ? sendSuccess(res, data, message) : sendError(res, message, 200, data);
-}
+const { success, error } = require('../utils/response');
 
 async function upload(file) {
     const ext = HelpRequest.picture(file);
@@ -60,7 +51,12 @@ const HelpController = {
                 row.picture && row.picture !== '0'
                     ? base + '/image/help_center/' + row.picture
                     : null;
-        return respond(req, res, true, 'Berhasil mengambil data pengajuan', rows);
+        try {
+            sendMgoNotificationHeaders(res, req.user.store_id);
+        } catch (error) {
+            console.error('Help headers:', error.code || error.name);
+        }
+        return success(res, rows, 'Berhasil mengambil data pengajuan');
     },
     async create(req, res) {
         let picture = null,
@@ -72,35 +68,48 @@ const HelpController = {
             const data = HelpRequest.input(req, picture);
             await Model.createHelp(data);
             saved = true;
-            return respond(req, res, true, 'Berhasil mengirim pengajuan');
-        } catch (error) {
+            try {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+            } catch (error) {
+                console.error('Help headers:', error.code || error.name);
+            }
+            return success(res, [], 'Berhasil mengirim pengajuan');
+        } catch (err) {
             if (picture && !saved)
                 await fs
                     .unlink(picture.path)
                     .catch((err) => console.error('Help cleanup:', err.code || err.name));
-            if (!error.business) console.error('Help:', error.code || error.name);
-            return respond(
-                req,
+            if (!err.business) console.error('Help:', err.code || err.name);
+            try {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+            } catch (headerError) {
+                console.error('Help headers:', headerError.code || headerError.name);
+            }
+            return error(
                 res,
-                false,
-                error.business
-                    ? error.message
+                err.business
+                    ? err.message
                     : uploading
                       ? 'Gagal mengupload gambar.'
-                      : 'Gagal mengirim pengajuan'
+                      : 'Gagal mengirim pengajuan',
+                200
             );
         }
     },
     picture(req, res, next) {
-        parsePicture(req, res, (error) => {
-            if (!error) return next();
-            return respond(
-                req,
+        parsePicture(req, res, (err) => {
+            if (!err) return next();
+            try {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+            } catch (headerError) {
+                console.error('Help headers:', headerError.code || headerError.name);
+            }
+            return error(
                 res,
-                false,
-                error.code === 'LIMIT_FILE_SIZE'
+                err.code === 'LIMIT_FILE_SIZE'
                     ? 'Ukuran gambar maksimal 5MB.'
-                    : 'Gagal mengupload gambar.'
+                    : 'Gagal mengupload gambar.',
+                200
             );
         });
     },

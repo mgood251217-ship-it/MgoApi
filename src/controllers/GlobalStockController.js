@@ -6,7 +6,7 @@ const Report = require('./GlobalStockReportController');
 const N = require('../utils/globalStockNumbers');
 const BusinessError = require('../utils/BusinessError');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
-const { success, error: sendError } = require('../utils/response');
+const { success, error } = require('../utils/response');
 
 function fail(message, status = 400) {
     const error = new BusinessError(message);
@@ -100,7 +100,7 @@ const endpoint =
             if (active) await connection.rollback();
             if (!error.business) console.error('Stock:', error.code || error.name);
             const business = error.business && (write || error.status !== 409);
-            return sendError(
+            return error(
                 res,
                 business ? error.message : ctx.failureMessage,
                 business ? error.status || 400 : 500,

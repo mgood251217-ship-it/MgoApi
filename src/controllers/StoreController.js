@@ -7,21 +7,15 @@ const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cache
 const env = require('../config/env');
 const BusinessError = require('../utils/BusinessError');
 const Store = require('../models/Store');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
-
-function respond(req, res, ok, message, data = [], status = 200) {
-    if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-    return ok
-        ? sendSuccess(res, data, message, status)
-        : sendError(res, message, status, data);
-}
+const { success, error } = require('../utils/response');
 
 const endpoint = (handler) => async (req, res) => {
     try {
         return await handler(req, res);
     } catch (e) {
         if (!e.business) throw e;
-        return respond(req, res, false, e.message);
+        if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+        return error(res, e.message, 200);
     }
 };
 
@@ -41,31 +35,33 @@ function logoMime(buffer) {
 
 const StoreController = {
     async store(req, res, next) {
-        return endpoint(async (req, res) =>
-            respond(
-                req,
-                res,
-                true,
-                'Berhasil mengambil data Store',
-                await Store.getStoreById(req.user.store_id)
-            )
-        )(req, res, next);
+        return endpoint(async (req, res) => {
+            const store = await Store.getStoreById(req.user.store_id);
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, store, 'Berhasil mengambil data Store');
+        })(req, res, next);
     },
     async createMachine(req, res, next) {
         return endpoint(async (req, res) => {
-            if (!(await Store.createMachine(StoreRequest.machine(req))))
-                return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
+            if (!(await Store.createMachine(StoreRequest.machine(req)))) {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return error(res, 'Gagal menyimpan data ke database', 500);
+            }
             updateStoreCache(req.user.store_id, 'machines');
-            return respond(req, res, true, 'Mesin baru berhasil ditambahkan.');
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, [], 'Mesin baru berhasil ditambahkan.');
         })(req, res, next);
     },
     async updateMachine(req, res, next) {
         return endpoint(async (req, res) => {
             const data = StoreRequest.updateMachine(req);
-            if (!(await Store.updateMachine(data)))
-                return respond(req, res, false, 'Gagal menyimpan data ke database', [], 500);
+            if (!(await Store.updateMachine(data))) {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return error(res, 'Gagal menyimpan data ke database', 500);
+            }
             updateStoreCache(req.user.store_id, 'machines');
-            return respond(req, res, true, 'Mesin berhasil diperbaharui.');
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, [], 'Mesin berhasil diperbaharui.');
         })(req, res, next);
     },
     async deleteMachine(req, res, next) {
@@ -75,38 +71,36 @@ const StoreController = {
                 throw new BusinessError(
                     'Mesin tidak bisa dihapus karena masih memiliki riwayat trouble.'
                 );
-            if (!(await Store.deleteMachine(id, req.user.store_id)))
-                return respond(req, res, false, 'Gagal menghapus mesin', [], 500);
+            if (!(await Store.deleteMachine(id, req.user.store_id))) {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return error(res, 'Gagal menghapus mesin', 500);
+            }
             updateStoreCache(req.user.store_id, 'machines');
-            return respond(req, res, true, 'Mesin berhasil dihapus.');
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, [], 'Mesin berhasil dihapus.');
         })(req, res, next);
     },
     async machines(req, res, next) {
-        return endpoint(async (req, res) =>
-            respond(
-                req,
-                res,
-                true,
-                'Berhasil mengambil data mesin',
-                await Store.getMachineByStoreId(req.user.store_id)
-            )
-        )(req, res, next);
+        return endpoint(async (req, res) => {
+            const machines = await Store.getMachineByStoreId(req.user.store_id);
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, machines, 'Berhasil mengambil data mesin');
+        })(req, res, next);
     },
     async storeName(req, res, next) {
-        return endpoint(async (req, res) =>
-            respond(
-                req,
-                res,
-                true,
-                'Berhasil mengambil data mesin',
-                await Store.getStoreForMaklun(req.user.store_id)
-            )
-        )(req, res, next);
+        return endpoint(async (req, res) => {
+            const stores = await Store.getStoreForMaklun(req.user.store_id);
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, stores, 'Berhasil mengambil data mesin');
+        })(req, res, next);
     },
     async storeLogo(req, res, next) {
         return endpoint(async (req, res) => {
-            const { filename, error, status } = StoreRequest.logo(req);
-            if (error) return respond(req, res, false, error, [], status);
+            const { filename, error: logoError, status } = StoreRequest.logo(req);
+            if (logoError) {
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return error(res, logoError, status);
+            }
             let file;
             try {
                 const root = await fs.realpath(path.join(env.uploadPath, 'image/store'));
@@ -117,15 +111,23 @@ const StoreController = {
                     resolved === '..' ||
                     resolved.startsWith('..' + path.sep) ||
                     path.isAbsolute(resolved)
-                )
-                    return respond(req, res, false, 'Logo not found', [], 404);
+                ) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, 'Logo not found', 404);
+                }
                 file = await fs.open(full, 'r');
                 const info = await file.stat();
-                if (!info.isFile()) return respond(req, res, false, 'Logo not found', [], 404);
+                if (!info.isFile()) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, 'Logo not found', 404);
+                }
                 const buffer = Buffer.alloc(512);
                 const { bytesRead } = await file.read(buffer, 0, 512, 0);
                 const mime = logoMime(buffer.subarray(0, bytesRead));
-                if (!mime) return respond(req, res, false, 'Logo not found', [], 404);
+                if (!mime) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, 'Logo not found', 404);
+                }
                 res.set({
                     'Content-Type': mime,
                     'Content-Length': String(info.size),
@@ -141,8 +143,10 @@ const StoreController = {
                 if (
                     ['ENOENT', 'ENOTDIR', 'EISDIR', 'EINVAL'].includes(e.code) ||
                     e instanceof TypeError
-                )
-                    return respond(req, res, false, 'Logo not found', [], 404);
+                ) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, 'Logo not found', 404);
+                }
                 throw e;
             } finally {
                 if (file) await file.close();

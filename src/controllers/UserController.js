@@ -12,21 +12,17 @@ const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cache
 const BusinessError = require('../utils/BusinessError');
 const env = require('../config/env');
 const userModel = require('../models/User');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
+const { success, error } = require('../utils/response');
 
 const uploadDir = path.join(env.uploadPath, 'image/user');
-
-function respond(req, res, ok, message = 'Success', data = []) {
-    sendMgoNotificationHeaders(res, req.user.store_id);
-    return ok ? sendSuccess(res, data, message) : sendError(res, message, 200, data);
-}
 
 const endpoint = (handler) => async (req, res) => {
     try {
         return await handler(req, res);
     } catch (e) {
         if (!e.business) throw e;
-        return respond(req, res, false, e.message);
+        sendMgoNotificationHeaders(res, req.user.store_id);
+        return error(res, e.message, 200);
     }
 };
 
@@ -53,11 +49,9 @@ const UserController = {
     async index(req, res, next) {
         return endpoint(async (req, res) => {
             const rows = await userModel.getUsersByStoreId(req.user.store_id);
-            return respond(
-                req,
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(
                 res,
-                true,
-                'Success',
                 rows.map((user) => ({
                     ...user,
                     production_sections:
@@ -70,7 +64,8 @@ const UserController = {
                         (user.picture == null || user.picture === ''
                             ? 'default.png'
                             : user.picture),
-                }))
+                })),
+                'Success'
             );
         })(req, res, next);
     },
@@ -104,29 +99,29 @@ const UserController = {
                 }
                 if (await userModel.checkDuplicateUser(data))
                     errors.push('Username sudah digunakan oleh user lain.');
-                if (errors.length) return respond(req, res, false, errors);
+                if (errors.length) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, errors, 200);
+                }
                 if (!(await userModel.updateUser(data)))
                     throw new BusinessError('Gagal memperbarui user.');
                 saved = true;
                 if (uploaded && req.body.old_picture === previous.picture)
                     await removePhoto(previous.picture);
                 updateStoreCache(data.store_id, 'users');
-                return respond(req, res, true, 'User berhasil diperbarui.');
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return success(res, [], 'User berhasil diperbarui.');
             } finally {
                 if (uploaded && !saved) await removePhoto(uploaded);
             }
         })(req, res, next);
     },
     async getInitial(req, res, next) {
-        return endpoint(async (req, res) =>
-            respond(
-                req,
-                res,
-                true,
-                'Berhasil mengambil Initial',
-                await userModel.getUsersInitial(req.user.store_id)
-            )
-        )(req, res, next);
+        return endpoint(async (req, res) => {
+            const rows = await userModel.getUsersInitial(req.user.store_id);
+            sendMgoNotificationHeaders(res, req.user.store_id);
+            return success(res, rows, 'Berhasil mengambil Initial');
+        })(req, res, next);
     },
 };
 

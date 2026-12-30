@@ -10,7 +10,7 @@ const BusinessError = require('../utils/BusinessError');
 const { integer, number } = require('../utils/orderValues');
 const { tracksStock, productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
-const { success, error: sendError } = require('../utils/response');
+const { success, error } = require('../utils/response');
 
 function parseSize(product, size) {
     const m = String(size).match(/^([\d.]+)[xX]([\d.]+)$/);
@@ -195,12 +195,12 @@ const endpoint =
             headers(req, res);
             return result.raw || (result.success ?? true)
                 ? success(res, result.data, result.raw ? 'Success' : result.message)
-                : sendError(res, result.message, 200, result.data ?? []);
+                : error(res, result.message, 200, result.data ?? []);
         } catch (error) {
             if (!saved) await connection.rollback();
             headers(req, res);
             if (!error.business) console.error('Failure:', error.code || error.name);
-            return sendError(
+            return error(
                 res,
                 error.business ? error.message : 'Gagal menyimpan kegagalan.',
                 error.business ? 400 : 500,
@@ -221,7 +221,7 @@ const FailureController = {
                     await ctx.model.products(
                         [...new Set(items.map((row) => row.product_id).filter(Boolean))],
                         ctx.store,
-                        false,
+                        false
                     )
                 ).map((row) => [row.product_id, row])
             );
@@ -229,7 +229,7 @@ const FailureController = {
                 (
                     await ctx.model.failureVariants(
                         [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
-                        ctx.store,
+                        ctx.store
                     )
                 ).map((row) => [row.id, row])
             );
@@ -242,7 +242,7 @@ const FailureController = {
                             ),
                         ],
                         ctx.store,
-                        false,
+                        false
                     )
                 ).map((row) => [row.finishing_id, row])
             );
@@ -352,7 +352,9 @@ const FailureController = {
             const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
             if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
             if (data.product_variant_id) {
-                const variant = (await ctx.model.failureVariants([data.product_variant_id], ctx.store))[0];
+                const variant = (
+                    await ctx.model.failureVariants([data.product_variant_id], ctx.store)
+                )[0];
                 if (!variant || Number(variant.product_id) !== data.product_id)
                     throw new BusinessError('Varian tidak sesuai dengan produk dan toko ini.');
                 if (variant.failed_price != null) product.failed_price = variant.failed_price;

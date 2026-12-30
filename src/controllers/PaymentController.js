@@ -13,7 +13,7 @@ const {
     updateOrderTrigger,
     sendMgoNotificationHeaders,
 } = require('../utils/cacheHelpers');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
+const { success, error } = require('../utils/response');
 
 const database = (connection) => ({
     query: (sql, values) =>
@@ -33,15 +33,13 @@ const titleCase = (value) =>
         .replace(/[A-Z]/g, (letter) => letter.toLowerCase())
         .replace(/(^|[ \t\r\n\f\v])([a-z])/g, (_, space, letter) => space + letter.toUpperCase());
 
-function reply(req, res, success, message, data = [], status = 200) {
+function reply(req, res, ok, message, data = [], status = 200) {
     try {
         sendMgoNotificationHeaders(res, req.user.store_id);
     } catch (error) {
         console.error('Payment headers:', error.code || error.name);
     }
-    return success
-        ? sendSuccess(res, data, message, status)
-        : sendError(res, message, status, data);
+    return ok ? success(res, data, message, status) : error(res, message, status, data);
 }
 
 const endpoint = (handler) => async (req, res) => {
@@ -116,11 +114,14 @@ const PaymentController = {
                 const previous = await Project.getLastProjectProcessByOrderId(id, db);
                 const process =
                     truthy(previous) && previous !== 'BELUM BAYAR' ? previous : 'BELUM DIPROSES';
-                await Project.updateProject({
-                    ...data,
-                    process,
-                    user_id: 0,
-                }, db);
+                await Project.updateProject(
+                    {
+                        ...data,
+                        process,
+                        user_id: 0,
+                    },
+                    db
+                );
                 const status = await Project.getLastProjectStatusByOrderId(id, db);
                 description = titleCase(
                     truthy(previous) ? previous : truthy(status) ? status : '-'

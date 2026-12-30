@@ -2,21 +2,16 @@ const SettingRequest = require('../requests/SettingRequest');
 
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 const Setting = require('../models/Setting');
-const { success: sendSuccess, error: sendError } = require('../utils/response');
-
-function respond(req, res, ok, message, data = [], status = 200) {
-    if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-    return ok
-        ? sendSuccess(res, data, message, status)
-        : sendError(res, message, status, data);
-}
+const { success, error } = require('../utils/response');
 
 // Metode PHP lama tetap diterjemahkan, tetapi tidak memiliki route API admin saat ini.
 
 const SettingController = {
     async changeTheme(req, res) {
-        if (req.body.mode == null)
-            return respond(req, res, false, 'Gagal menyimpan data ke database');
+        if (req.body.mode == null) {
+            if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+            return error(res, 'Gagal menyimpan data ke database', 200);
+        }
         const userId = req.user.user_id,
             mode = SettingRequest.themeMode(req.body.mode);
         const result = (await Setting.cekUserSetting(userId))
@@ -27,12 +22,9 @@ const SettingController = {
                   preview_print: 0,
                   customer_limit: 0,
               });
-        return respond(
-            req,
-            res,
-            !!result,
-            result ? 'Tema berhasil disimpan' : 'Gagal menyimpan data ke database'
-        );
+        if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+        if (!result) return error(res, 'Gagal menyimpan data ke database', 200);
+        return success(res, [], 'Tema berhasil disimpan');
     },
     async limit(req, res) {
         const userId = req.user.user_id,
@@ -40,7 +32,8 @@ const SettingController = {
         if (await Setting.cekUserSetting(userId))
             await Setting.updateOneValue(userId, 'customer_limit', customerLimit);
         else await Setting.create({ user_id: userId, customer_limit: customerLimit });
-        return respond(req, res, true, 'Berhasil diperbarui.');
+        if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+        return success(res, [], 'Berhasil diperbarui.');
     },
     async updatePreviewPrint(req, res) {
         const userId = req.user.user_id;
@@ -48,7 +41,8 @@ const SettingController = {
             const previous = Number(await Setting.getOneValue(userId, 'preview_print'));
             await Setting.updateOneValue(userId, 'preview_print', previous === 1 ? 0 : 1);
         } else await Setting.create({ user_id: userId, preview_print: 1 });
-        return respond(req, res, true, 'Berhasil diperbarui.');
+        if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
+        return success(res, [], 'Berhasil diperbarui.');
     },
 };
 

@@ -1,31 +1,23 @@
 const pool = require('../config/db');
 const { hashPassword } = require('../utils/password');
-const Schema = require('./Schema');
 
 const User = {
-    async hasProductionSections(schema = Schema) {
-        return schema.has('users', 'production_sections');
-    },
-
-    async getProductionSettings(id, storeId, schema = Schema) {
-        const field = (await User.hasProductionSections(schema))
-            ? 'production_sections'
-            : 'NULL AS production_sections';
+    async getProductionSettings(id, storeId) {
         const [[row]] = await pool.query(
-            `SELECT user_id,role,picture,${field} FROM users WHERE user_id=? AND store_id=? AND is_deleted=0`,
+            'SELECT user_id,role,picture,production_sections FROM users WHERE user_id=? AND store_id=? AND is_deleted=0',
             [id, storeId]
         );
         return row || null;
     },
 
-    async updateUser(data, schema = Schema) {
+    async updateUser(data) {
         const fields = ['name=?', 'username=?', 'role=?', 'initial=?', 'picture=?'];
         const values = [data.name, data.username, data.role, data.initial, data.picture];
         if (data.password && data.password !== '0') {
             fields.push('password=?');
             values.push(await hashPassword(data.password));
         }
-        if (data.production_sections != null && (await User.hasProductionSections(schema))) {
+        if (data.production_sections != null) {
             fields.push('production_sections=?');
             values.push(data.production_sections);
         }
@@ -55,12 +47,9 @@ const User = {
         return rows[0] ? rows[0][column] : '';
     },
 
-    async getUsersByStoreId(storeId, schema = Schema) {
-        const field = (await User.hasProductionSections(schema))
-            ? 'production_sections'
-            : 'NULL AS production_sections';
+    async getUsersByStoreId(storeId) {
         const [rows] = await pool.query(
-            `SELECT user_id,name,username,role,initial,picture,store_id,${field} FROM users WHERE store_id=? AND is_deleted=0`,
+            'SELECT user_id,name,username,role,initial,picture,store_id,production_sections FROM users WHERE store_id=? AND is_deleted=0',
             [storeId]
         );
         return rows;

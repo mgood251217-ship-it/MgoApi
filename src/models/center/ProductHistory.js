@@ -1,21 +1,11 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
-
 const ProductHistory = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
-    async listing(store, search, page, schema = ProductHistory.schemaFor()) {
-        const ready = await schema.has('product_creation_logs');
+    async listing(store, search, page) {
         let stores = [],
             rows = [],
             total = 0,
             totalPages = 1;
-        if (ready) {
+        {
             stores = (
                 await pool.query(
                     'SELECT DISTINCT s.store_id,s.name FROM product_creation_logs l JOIN products p ON p.product_id=l.product_id JOIN stores s ON s.store_id=p.store_id ORDER BY s.name,s.store_id'
@@ -51,7 +41,7 @@ const ProductHistory = {
                 )
             )[0];
         }
-        return { ready, rows, stores, total, totalPages, store, search, page, limit: 25 };
+        return { ready: true, rows, stores, total, totalPages, store, search, page, limit: 25 };
     },
 };
 

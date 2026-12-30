@@ -1,6 +1,5 @@
 const pool = require('../config/db');
 const crypto = require('crypto');
-const Schema = require('./Schema');
 const BusinessError = require('../utils/BusinessError');
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -13,14 +12,10 @@ const Auth = {
     },
 
     async user(id) {
-        const schema = Schema,
-            field = (await schema.has('users', 'production_sections'))
-                ? 'production_sections'
-                : 'NULL AS production_sections';
         return (
             (
                 await Auth.rows(
-                    `SELECT user_id,username,name,store_id,initial,role,picture,${field} FROM users WHERE user_id=? AND is_deleted=0`,
+                    'SELECT user_id,username,name,store_id,initial,role,picture,production_sections FROM users WHERE user_id=? AND is_deleted=0',
                     [id]
                 )
             )[0] || null
@@ -96,7 +91,7 @@ const Auth = {
         )
             throw new BusinessError('Anda tidak memiliki akses ke toko ini.');
         const permission = entry.type === 'user' ? 'set_user_session' : 'set_session';
-        if (access.access !== 'ALL' && (await Schema.has('administrator_permissions'))) {
+        if (access.access !== 'ALL') {
             const [rule] = await Auth.rows(
                 'SELECT allowed FROM administrator_permissions WHERE administrator_id=? AND permission=?',
                 [entry.administrator_id, permission]

@@ -1,16 +1,7 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
-
 const AdministratorAccess = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     async available() {
-        return AdministratorAccess.schemaFor().has('administrator_permissions');
+        return true;
     },
 
     async permissions(id) {

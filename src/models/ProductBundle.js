@@ -1,16 +1,8 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
+const countProducts = require('./ProductCatalogCounts');
 
 const ProductBundle = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
-    async find(store, product, schema = ProductBundle.schemaFor()) {
-        if (!(await ProductBundle.isAvailable(schema))) return null;
+    async find(store, product) {
         const [[row]] = await pool.query(
             'SELECT * FROM product_bundles WHERE store_id=? AND product_id=?',
             [store, product]
@@ -23,8 +15,8 @@ const ProductBundle = {
         return { ...row, items };
     },
 
-    async parentIds(store, ids, schema = ProductBundle.schemaFor()) {
-        if (!ids.length || !(await ProductBundle.isAvailable(schema))) return [];
+    async parentIds(store, ids) {
+        if (!ids.length) return [];
         const [rows] = await pool.query(
             'SELECT product_id FROM product_bundles WHERE store_id=? AND product_id IN (?)',
             [store, ids]
@@ -32,23 +24,15 @@ const ProductBundle = {
         return rows.map((row) => Number(row.product_id));
     },
 
-    async isAvailable(schema = ProductBundle.schemaFor()) {
-        return (
-            (await schema.has('product_bundles')) &&
-            (await schema.has('product_bundle_items')) &&
-            (await schema.has('product_price_tiers')) &&
-            (await schema.has('order_items', 'tier_price_data'))
-        );
+    async isAvailable() {
+        return true;
     },
 
-    async countsForProducts(store, ids, schema = ProductBundle.schemaFor()) {
-        return (await ProductBundle.isAvailable(schema))
-            ? schema.counts('product_bundles', store, ids)
-            : {};
+    async countsForProducts(store, ids) {
+        return countProducts('product_bundles', store, ids);
     },
 
-    async getByStore(store, schema = ProductBundle.schemaFor()) {
-        if (!(await ProductBundle.isAvailable(schema))) return [];
+    async getByStore(store) {
         const [rows] = await pool.query(
             'SELECT b.*,p.name,p.category_id FROM product_bundles b LEFT JOIN products p ON p.product_id=b.product_id AND p.store_id=? WHERE b.store_id=? ORDER BY b.id',
             [store, store]

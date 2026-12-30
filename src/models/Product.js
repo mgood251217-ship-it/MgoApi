@@ -1,5 +1,4 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
 const { saveStockTracking } = require('../utils/productStock');
 
 const Product = {
@@ -21,13 +20,13 @@ const Product = {
                     `UPDATE ${table} SET category_id=?,name=?,price=?,unit_type=? WHERE ${key}=? AND store_id=?`,
                     [data.category_id, data.name, data.price, data.unit, id, data.store_id]
                 );
-                await saveStockTracking(connection, Schema, table, id, data);
+                await saveStockTracking(connection, table, id, data);
             } else {
                 const [result] = await connection.query(
                     `INSERT INTO ${table} (store_id,category_id,name,price,unit_type) VALUES (?,?,?,?,?)`,
                     [data.store_id, data.category_id, data.name, data.price, data.unit]
                 );
-                await saveStockTracking(connection, Schema, table, result.insertId, data);
+                await saveStockTracking(connection, table, result.insertId, data);
             }
             await connection.commit();
             return true;

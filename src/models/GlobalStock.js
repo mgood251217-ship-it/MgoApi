@@ -1,15 +1,7 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
 const { conflict } = require('../utils/globalStockNumbers');
 
-const schemas = new WeakMap();
-
 const GlobalStock = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     monthRange(pattern) {
         const month = pattern.slice(0, 7);
         return [
@@ -22,16 +14,12 @@ const GlobalStock = {
         ];
     },
 
-    async catalogColumns(alias, prefix = '', schema = GlobalStock.schemaFor()) {
-        return (await schema.has('global_stocks', 'variant', 'unit_type'))
-            ? `${alias}.variant AS ${prefix}variant,${alias}.unit_type AS ${prefix}unit_type`
-            : `${alias}.size AS ${prefix}size`;
+    catalogColumns(alias, prefix = '') {
+        return `${alias}.variant AS ${prefix}variant,${alias}.unit_type AS ${prefix}unit_type`;
     },
 
-    async masterColumn(schema = GlobalStock.schemaFor()) {
-        return (await schema.has('global_stocks', 'global_stock_master_id'))
-            ? 'gs.global_stock_master_id'
-            : 'NULL AS global_stock_master_id';
+    masterColumn() {
+        return 'gs.global_stock_master_id';
     },
 
     catalogRows(data, prefix = '') {
@@ -69,45 +57,42 @@ const GlobalStock = {
         return data;
     },
 
-    async getGlobalStocksByStoreId(id, store, lock = false, schema = GlobalStock.schemaFor()) {
+    async getGlobalStocksByStoreId(id, store, lock = false) {
         const [rows] = await pool.query(
-            `SELECT gs.id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gs.price,gsc.name AS cat_name FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.id=? AND gs.store_id=?${lock ? ' FOR UPDATE' : ''}`,
+            `SELECT gs.id,gs.name,${GlobalStock.catalogColumns('gs')},${GlobalStock.masterColumn()},gs.price,gsc.name AS cat_name FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.id=? AND gs.store_id=?${lock ? ' FOR UPDATE' : ''}`,
             [id, store]
         );
         return GlobalStock.catalogRows(rows)[0] || null;
     },
 
-    async getOtherStoresStocks(store, schema = GlobalStock.schemaFor()) {
+    async getOtherStoresStocks(store) {
         const [rows] = await pool.query(
-            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id!=? ORDER BY gsc.name ASC,gs.name ASC`,
+            `SELECT gs.id,gs.store_id,gs.name,${GlobalStock.catalogColumns('gs')},${GlobalStock.masterColumn()},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id!=? ORDER BY gsc.name ASC,gs.name ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getStockByStoreId(store, schema = GlobalStock.schemaFor()) {
+    async getStockByStoreId(store) {
         const [rows] = await pool.query(
-            `SELECT gs.id,gs.store_id,gs.name,${await GlobalStock.catalogColumns('gs', '', schema)},${await GlobalStock.masterColumn(schema)},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC`,
+            `SELECT gs.id,gs.store_id,gs.name,${GlobalStock.catalogColumns('gs')},${GlobalStock.masterColumn()},gsc.name AS category_name,gs.price FROM global_stocks gs JOIN global_stock_categories gsc ON gs.global_stock_category_id=gsc.id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getStocks(store, schema = GlobalStock.schemaFor()) {
-        const variant = (await schema.has('global_stocks', 'variant', 'unit_type'))
-            ? 'gs.variant'
-            : 'gs.size';
+    async getStocks(store) {
         const [rows] = await pool.query(
-            `SELECT gs.*,gsc.name AS category_name FROM global_stocks gs JOIN global_stock_categories gsc ON gsc.id=gs.global_stock_category_id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC,${variant} ASC`,
+            `SELECT gs.*,gsc.name AS category_name FROM global_stocks gs JOIN global_stock_categories gsc ON gsc.id=gs.global_stock_category_id WHERE gs.store_id=? ORDER BY gsc.name ASC,gs.name ASC,gs.variant ASC`,
             [store]
         );
         return GlobalStock.catalogRows(rows);
     },
 
-    async getDeliveries(store, pattern, schema = GlobalStock.schemaFor()) {
+    async getDeliveries(store, pattern) {
         const [start, end] = GlobalStock.monthRange(pattern);
         const [rows] = await pool.query(
-            `SELECT d.id,d.qty,d.date,s_from.name AS from_store,s_to.name AS to_store,d.to_store_id,gs_from.name AS item_name,${await GlobalStock.catalogColumns('gs_from', 'item_', schema)},gs_from.price,d.store_id AS sender_id FROM global_stock_deliveries d JOIN stores s_from ON d.store_id=s_from.store_id JOIN stores s_to ON d.to_store_id=s_to.store_id JOIN global_stocks gs_from ON d.global_stock_id=gs_from.id WHERE (d.store_id=? OR d.to_store_id=?) AND d.date>=? AND d.date<=? ORDER BY d.date ASC,d.id ASC`,
+            `SELECT d.id,d.qty,d.date,s_from.name AS from_store,s_to.name AS to_store,d.to_store_id,gs_from.name AS item_name,${GlobalStock.catalogColumns('gs_from', 'item_')},gs_from.price,d.store_id AS sender_id FROM global_stock_deliveries d JOIN stores s_from ON d.store_id=s_from.store_id JOIN stores s_to ON d.to_store_id=s_to.store_id JOIN global_stocks gs_from ON d.global_stock_id=gs_from.id WHERE (d.store_id=? OR d.to_store_id=?) AND d.date>=? AND d.date<=? ORDER BY d.date ASC,d.id ASC`,
             [store, store, start, end]
         );
         return GlobalStock.catalogRows(rows, 'item_');
@@ -305,9 +290,9 @@ const GlobalStock = {
         return true;
     },
 
-    async getMonthlyValuesFrom(stock_id, store_id, month, schema = GlobalStock.schemaFor()) {
+    async getMonthlyValuesFrom(stock_id, store_id, month) {
         const [rows] = await pool.query(
-            `SELECT id, month_year, initial_stock, ${(await schema.has('global_stock_monthly_values', 'opening_adjustment')) ? 'opening_adjustment' : '0 AS opening_adjustment'} FROM global_stock_monthly_values WHERE global_stock_id = ? AND store_id = ? AND month_year >= ? ORDER BY month_year ASC`,
+            'SELECT id, month_year, initial_stock, opening_adjustment FROM global_stock_monthly_values WHERE global_stock_id = ? AND store_id = ? AND month_year >= ? ORDER BY month_year ASC',
             [stock_id, store_id, month]
         );
         return rows;

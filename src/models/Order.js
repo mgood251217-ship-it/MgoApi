@@ -1,16 +1,5 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-const ProductFinishingPrice = require('./ProductFinishingPrice');
-const ProductPriceTier = require('./ProductPriceTier');
-const ProductVariant = require('./ProductVariant');
-
-const schemas = new WeakMap();
-
 const Order = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
 
     async createOrder(data, db = pool) {
         const [result] = await db.query(
@@ -198,8 +187,8 @@ const Order = {
         return true;
     },
 
-    async updateMaklun(d, db = pool, schema = Order.schemaFor()) {
-        const reset = await schema.has('order_items', 'maklun_process');
+    async updateMaklun(d, db = pool) {
+        const reset = true;
         const values = [
             ...(reset ? [d.store_id_maklun] : []),
             d.store_id_maklun,
@@ -216,22 +205,14 @@ const Order = {
         return result.affectedRows > 0;
     },
 
-    async getOrderItemsWithDetails(orderId, schema = Order.schemaFor(), db = pool) {
-        const hasVariants = await ProductVariant.isAvailable(schema);
-        const hasMaterial = await schema.has('order_items', 'laser_product_id');
-        const fields = hasVariants
-            ? ',v.options_json AS variant_options_json,v.price AS variant_master_price,p.name AS variant_product_name,p.unit_type AS variant_unit_type,c.name AS variant_category_name'
-            : '';
-        const joins = hasVariants
-            ? 'LEFT JOIN product_variants v ON v.id=oi.product_variant_id AND v.product_id=oi.product_id AND v.store_id=oi.store_id'
-            : '';
+    async getOrderItemsWithDetails(orderId, schema = null, db = pool) {
         const [rows] = await db.query(
-            `SELECT oi.*,${hasMaterial ? 'laser.name' : 'NULL'} AS laser_material_name${fields},COALESCE(p.name,oi.judul) AS product_name,p.category_id,UPPER(COALESCE(c.name,'')) AS category,p.unit_type,p.price,
+            `SELECT oi.*,laser.name AS laser_material_name,v.options_json AS variant_options_json,v.price AS variant_master_price,p.name AS variant_product_name,p.unit_type AS variant_unit_type,c.name AS variant_category_name,COALESCE(p.name,oi.judul) AS product_name,p.category_id,UPPER(COALESCE(c.name,'')) AS category,p.unit_type,p.price,
     COALESCE(d.diskon,0) AS diskon,COALESCE(s.name,'') AS maklun_store,
     COALESCE((SELECT GROUP_CONCAT(f.name SEPARATOR ' ') FROM finishings f WHERE FIND_IN_SET(f.finishing_id,REPLACE(oi.finishing,' ',''))>0),'-') AS finishing_names
     FROM order_items oi LEFT JOIN products p ON p.product_id=oi.product_id LEFT JOIN categories c ON c.category_id=p.category_id
-    LEFT JOIN diskon_order_items d ON d.order_id=oi.order_id AND d.product_id=oi.product_id LEFT JOIN stores s ON s.store_id=oi.maklun ${joins}
-    ${hasMaterial ? 'LEFT JOIN products laser ON laser.product_id=oi.laser_product_id AND laser.store_id=oi.store_id' : ''} WHERE oi.order_id=?`,
+    LEFT JOIN diskon_order_items d ON d.order_id=oi.order_id AND d.product_id=oi.product_id LEFT JOIN stores s ON s.store_id=oi.maklun LEFT JOIN product_variants v ON v.id=oi.product_variant_id AND v.product_id=oi.product_id AND v.store_id=oi.store_id
+    LEFT JOIN products laser ON laser.product_id=oi.laser_product_id AND laser.store_id=oi.store_id WHERE oi.order_id=?`,
             [orderId]
         );
         return rows;
@@ -247,33 +228,30 @@ const Order = {
         unit = 0,
         matchPrice = false,
         material = null,
-        schema = Order.schemaFor(),
+        schema = null,
         db = pool
     ) {
         let sql =
                 'SELECT order_item_id,quantity,unit,amount FROM order_items WHERE order_id=? AND judul=? AND finishing=? AND size=?',
             values = [order, judul, finishing, size];
-        if (await ProductPriceTier.isAvailable(schema)) sql += ' AND tier_price_data IS NULL';
+        sql += ' AND tier_price_data IS NULL';
         if (packageId) {
             sql += ' AND product_finishing_price_id=? AND product_id=? AND unit=?';
             values.push(packageId, product, unit);
         } else {
-            if (await ProductFinishingPrice.table(schema))
-                sql += ' AND product_finishing_price_id IS NULL';
+            sql += ' AND product_finishing_price_id IS NULL';
             if (matchPrice) {
                 sql += ' AND product_id=? AND unit=?';
                 values.push(product, unit);
             }
         }
-        if (await schema.has('order_items', 'laser_product_id')) {
-            sql += ' AND laser_product_id <=> ?';
-            values.push(material);
-        }
+        sql += ' AND laser_product_id <=> ?';
+        values.push(material);
         const [[row]] = await db.query(sql, values);
         return row || null;
     },
 
-    async createOrderItem(data, schema = Order.schemaFor(), db = pool) {
+    async createOrderItem(data, schema = null, db = pool) {
         const fields = [
             'store_id',
             'order_id',
@@ -296,11 +274,9 @@ const Order = {
             data.amount,
             data.finishing_str,
         ];
-        if (await schema.has('order_items', 'maklun')) {
-            fields.push('maklun');
-            values.push(Number(data.maklun) || 0);
-        }
-        if (data.laser_product_id && (await schema.has('order_items', 'laser_product_id'))) {
+        fields.push('maklun');
+        values.push(Number(data.maklun) || 0);
+        if (data.laser_product_id) {
             fields.push('laser_product_id');
             values.push(data.laser_product_id);
         } else if (data.product_finishing_price_id) {
@@ -366,7 +342,7 @@ const Order = {
         end,
         system,
         categories = [],
-        schema = Order.schemaFor()
+        schema = null
     ) {
         let where = 'store_id=? AND date BETWEEN ? AND ?',
             values = [store, start, end];
@@ -376,19 +352,8 @@ const Order = {
         }
         if (search !== '') {
             const searchableItems = ['oi.judul LIKE ?', 'p.name LIKE ?'];
-            if (await schema.has('order_items', 'product_variant_data'))
-                searchableItems.push('oi.product_variant_data LIKE ?');
-            if (
-                (await schema.has('order_items', 'product_variant_id')) &&
-                (await schema.has(
-                    'product_variants',
-                    'id',
-                    'product_id',
-                    'store_id',
-                    'options_json'
-                ))
-            )
-                searchableItems.push(
+            searchableItems.push('oi.product_variant_data LIKE ?');
+            searchableItems.push(
                     'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.id=oi.product_variant_id AND pv.product_id=oi.product_id AND pv.store_id=oi.store_id AND pv.options_json LIKE ?)'
                 );
             where += ` AND (customer_name LIKE ? OR nomorator LIKE ? OR EXISTS (SELECT 1 FROM order_items oi LEFT JOIN products p ON p.product_id=oi.product_id AND p.store_id=oi.store_id WHERE oi.order_id=orders.order_id AND oi.store_id=orders.store_id AND (${searchableItems.join(' OR ')})))`;
@@ -421,24 +386,10 @@ const Order = {
         startDate,
         endDate,
         db = pool,
-        schema = Order.schemaFor()
+        schema = null
     ) {
-        const variants =
-            (await schema.has('product_variants')) &&
-            (await schema.has('product_variant_components')) &&
-            (await schema.has('order_items', 'product_variant_id', 'product_variant_data'));
-        const material = await schema.has('order_items', 'laser_product_id');
-        const variantFields = variants
-            ? ', variant_master.options_json AS variant_options_json,variant_master.price AS variant_master_price,variant_product.name AS variant_product_name,variant_product.unit_type AS variant_unit_type,variant_category.name AS variant_category_name'
-            : '';
-        const variantJoins = variants
-            ? 'LEFT JOIN product_variants variant_master ON variant_master.id=i.product_variant_id AND variant_master.product_id=i.product_id AND variant_master.store_id=i.store_id LEFT JOIN products variant_product ON variant_product.product_id=i.product_id AND variant_product.store_id=i.store_id LEFT JOIN categories variant_category ON variant_category.category_id=variant_product.category_id AND variant_category.store_id=i.store_id'
-            : '';
-        const materialJoin = material
-            ? 'LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=i.store_id'
-            : '';
         const [rows] = await db.query(
-            `SELECT i.*, ${material ? 'laser.name' : 'NULL'} AS laser_material_name${variantFields}, o.nomorator, o.customer_name, o.date, o.order_id, p.price, COALESCE(p.name,i.judul) AS product_name,
+            `SELECT i.*, laser.name AS laser_material_name, variant_master.options_json AS variant_options_json,variant_master.price AS variant_master_price,variant_product.name AS variant_product_name,variant_product.unit_type AS variant_unit_type,variant_category.name AS variant_category_name, o.nomorator, o.customer_name, o.date, o.order_id, p.price, COALESCE(p.name,i.judul) AS product_name,
           COALESCE(
               (SELECT GROUP_CONCAT(f.name SEPARATOR ' ')
                FROM finishings f
@@ -446,7 +397,10 @@ const Order = {
               ), '-'
           ) AS finishing_names
        FROM order_items i
-       ${materialJoin} ${variantJoins}
+       LEFT JOIN products laser ON laser.product_id=i.laser_product_id AND laser.store_id=i.store_id
+       LEFT JOIN product_variants variant_master ON variant_master.id=i.product_variant_id AND variant_master.product_id=i.product_id AND variant_master.store_id=i.store_id
+       LEFT JOIN products variant_product ON variant_product.product_id=i.product_id AND variant_product.store_id=i.store_id
+       LEFT JOIN categories variant_category ON variant_category.category_id=variant_product.category_id AND variant_category.store_id=i.store_id
        INNER JOIN orders o ON i.order_id = o.order_id
        LEFT JOIN products p ON i.product_id = p.product_id
        WHERE o.store_id = ? AND o.date BETWEEN ? AND ?

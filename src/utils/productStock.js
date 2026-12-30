@@ -20,9 +20,8 @@ const finishingUsesLegacyLength = (finishing, size) =>
     ['M', 'CM'].includes(finishing.unit_type) &&
     /^\d+(?:\.\d+)?(?:\s*(?:M|CM))?$/i.test(String(size).trim());
 
-async function saveStockTracking(db, schema, table, id, input) {
+async function saveStockTracking(db, table, id, input) {
     if (!['products', 'finishings'].includes(table)) throw Error('Tabel stok tidak valid.');
-    if (!(await schema.has(table, 'track_stock'))) return;
     const key = table === 'products' ? 'product_id' : 'finishing_id';
     const [[row]] = await db.query(`SELECT unit_type, track_stock FROM ${table} WHERE ${key}=?`, [
         id,

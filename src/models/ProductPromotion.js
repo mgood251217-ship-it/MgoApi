@@ -1,14 +1,6 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
 
 const ProductPromotion = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     eligible(product) {
         const time =
             String(product.category || '')
@@ -27,8 +19,8 @@ const ProductPromotion = {
         );
     },
 
-    async rulesForProducts(store, ids, schema = ProductPromotion.schemaFor()) {
-        if (!ids.length || !(await schema.has('product_promotions'))) return [];
+    async rulesForProducts(store, ids) {
+        if (!ids.length) return [];
         const [rows] = await pool.query(
             'SELECT product_id,buy_quantity,free_quantity FROM product_promotions WHERE store_id=? AND product_id IN (?)',
             [store, ids]

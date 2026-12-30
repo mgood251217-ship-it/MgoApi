@@ -225,7 +225,6 @@ const FailureController = {
                         [...new Set(items.map((row) => row.product_id).filter(Boolean))],
                         ctx.store,
                         false,
-                        ctx.schema
                     )
                 ).map((row) => [row.product_id, row])
             );
@@ -234,7 +233,6 @@ const FailureController = {
                     await ctx.model.failureVariants(
                         [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
                         ctx.store,
-                        ctx.schema
                     )
                 ).map((row) => [row.id, row])
             );
@@ -248,7 +246,6 @@ const FailureController = {
                         ],
                         ctx.store,
                         false,
-                        ctx.schema
                     )
                 ).map((row) => [row.finishing_id, row])
             );
@@ -355,22 +352,10 @@ const FailureController = {
                 [data.user_id_fail, ctx.store]
             );
             if (!operators.length) throw new BusinessError('Operator tidak ditemukan di toko ini.');
-            const product = (
-                await ctx.model.products([data.product_id], ctx.store, true, ctx.schema)
-            )[0];
+            const product = (await ctx.model.products([data.product_id], ctx.store, true))[0];
             if (!product) throw new BusinessError('Produk tidak ditemukan di toko ini.');
             if (data.product_variant_id) {
-                if (!(await ctx.model.hasVariantColumn(ctx.schema)))
-                    throw new BusinessError(
-                        'Jalankan SQL global_variant_failure_prices.sql sebelum menyimpan kegagalan dengan varian.'
-                    );
-                const variant = (
-                    await ctx.model.failureVariants(
-                        [data.product_variant_id],
-                        ctx.store,
-                        ctx.schema
-                    )
-                )[0];
+                const variant = (await ctx.model.failureVariants([data.product_variant_id], ctx.store))[0];
                 if (!variant || Number(variant.product_id) !== data.product_id)
                     throw new BusinessError('Varian tidak sesuai dengan produk dan toko ini.');
                 if (variant.failed_price != null) product.failed_price = variant.failed_price;
@@ -379,7 +364,7 @@ const FailureController = {
             data.size = item.size;
             data.finishing_str = item.finishing_str;
             data.failure_reason_ids = JSON.stringify(await ctx.reasons.resolve(data));
-            if (!(await ctx.model.createFailure(data, ctx.schema))) throw Error('Insert gagal');
+            if (!(await ctx.model.createFailure(data))) throw Error('Insert gagal');
             if (tracksStock(product)) {
                 if (Number(product.stock) < item.stock)
                     throw new BusinessError('Stok produk tidak mencukupi.');

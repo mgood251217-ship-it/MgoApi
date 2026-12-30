@@ -124,11 +124,8 @@ const OrderController = {
             const initials = Object.fromEntries(users.map((row) => [row.user_id, row.initial]));
             let categories = [];
             if (role === 'PRODUKSI') {
-                const field = (await items.schema.has('users', 'production_sections'))
-                    ? 'production_sections'
-                    : 'NULL AS production_sections';
                 const [[production]] = await items.db.query(
-                    `SELECT ${field} FROM users WHERE user_id=? AND store_id=? AND is_deleted=0`,
+                    'SELECT production_sections FROM users WHERE user_id=? AND store_id=? AND is_deleted=0',
                     [user.user_id, store]
                 );
                 categories = productionOrderCategories(production?.production_sections ?? null);
@@ -544,15 +541,6 @@ const OrderController = {
     async updateMaklunProcess(req, res, next) {
         return endpoint(async (req, res, items) => {
             const { itemId, status } = OrderRequest.maklunProcess(req.body);
-            if (!(await items.schema.has('order_items', 'maklun_process')))
-                return reply(
-                    req,
-                    res,
-                    false,
-                    'Proses maklun belum disiapkan. Jalankan SQL maklun_process.sql terlebih dahulu.',
-                    [],
-                    409
-                );
             let saved;
             try {
                 saved = await transaction(req, async (ctx) => {

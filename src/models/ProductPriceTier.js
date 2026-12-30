@@ -1,17 +1,9 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
 const ProductFinishingPrice = require('./ProductFinishingPrice');
 const ProductVariant = require('./ProductVariant');
 
-const schemas = new WeakMap();
-
 const ProductPriceTier = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
-    async rules(store, product, variant = 0, schema = ProductPriceTier.schemaFor()) {
+    async rules(store, product, variant = 0, schema = null) {
         if (!(await ProductPriceTier.isAvailable(schema))) return [];
         if (variant)
             return (await ProductPriceTier.rulesForVariants(store, product, schema))
@@ -21,7 +13,7 @@ const ProductPriceTier = {
         return rows.map(({ product_id, ...row }) => row);
     },
 
-    async getItems(store, order, product = 0, schema = ProductPriceTier.schemaFor(), db = pool) {
+    async getItems(store, order, product = 0, schema = null, db = pool) {
         if (!(await ProductPriceTier.isAvailable(schema))) return [];
         const [rows] = await db.query(
             'SELECT * FROM order_items WHERE store_id=? AND order_id=? AND (?=0 OR product_id=?) AND tier_price_data IS NOT NULL ORDER BY order_item_id',
@@ -52,7 +44,7 @@ const ProductPriceTier = {
         id,
         item,
         update,
-        schema = ProductPriceTier.schemaFor(),
+        schema = null,
         db = pool
     ) {
         const fields = [
@@ -75,28 +67,26 @@ const ProductPriceTier = {
             item.finishing_str,
             item.tier_price_data ?? null,
         ];
-        if (await ProductVariant.isAvailable(schema)) {
-            fields.push('product_variant_id', 'product_variant_data');
-            values.push(item.product_variant_id ?? null, item.product_variant_data ?? null);
-        }
-        if (await ProductFinishingPrice.table(schema)) {
-            fields.push('product_finishing_price_id');
-            values.push(item.product_finishing_price_id ?? null);
-        }
-        if (await schema.has('order_items', 'laser_product_id')) {
-            fields.push('laser_product_id');
-            values.push(item.laser_product_id ?? null);
-        }
+        fields.push(
+            'product_variant_id',
+            'product_variant_data',
+            'product_finishing_price_id',
+            'laser_product_id'
+        );
+        values.push(
+            item.product_variant_id ?? null,
+            item.product_variant_data ?? null,
+            item.product_finishing_price_id ?? null,
+            item.laser_product_id ?? null
+        );
         if (update)
             await db.query(
                 `UPDATE order_items SET ${fields.map((field) => field + '=?').join(',')} WHERE order_item_id=? AND store_id=?`,
                 [...values, id, store]
             );
         else {
-            if (await schema.has('order_items', 'maklun')) {
-                fields.push('maklun');
-                values.push(0);
-            }
+            fields.push('maklun');
+            values.push(0);
             await db.query(
                 `INSERT INTO order_items (${fields.join(',')},store_id,order_id) VALUES (${fields.map(() => '?').join(',')},?,?)`,
                 [...values, store, order]
@@ -104,15 +94,12 @@ const ProductPriceTier = {
         }
     },
 
-    async isAvailable(schema = ProductPriceTier.schemaFor()) {
-        return (
-            (await schema.has('product_price_tiers')) &&
-            (await schema.has('order_items', 'tier_price_data'))
-        );
+    async isAvailable() {
+        return true;
     },
 
-    async rulesForProducts(store, ids, schema = ProductPriceTier.schemaFor()) {
-        if (!ids.length || !(await ProductPriceTier.isAvailable(schema))) return [];
+    async rulesForProducts(store, ids, schema = null) {
+        if (!ids.length) return [];
         const [rows] = await pool.query(
             'SELECT product_id,quantity_above,price FROM product_price_tiers WHERE store_id=? AND product_id IN (?) ORDER BY product_id,quantity_above',
             [store, ids]
@@ -120,13 +107,8 @@ const ProductPriceTier = {
         return rows;
     },
 
-    async rulesForVariants(store, product, schema = ProductPriceTier.schemaFor()) {
-        if (
-            !(await ProductPriceTier.isAvailable(schema)) ||
-            !(await schema.has('product_variant_price_tiers')) ||
-            !(await ProductVariant.isAvailable(schema))
-        )
-            return [];
+    async rulesForVariants(store, product, schema = null) {
+        if (!(await ProductPriceTier.isAvailable(schema))) return [];
         const [rows] = await pool.query(
             'SELECT product_variant_id,quantity_above,price FROM product_variant_price_tiers WHERE store_id=? AND product_id=? ORDER BY product_variant_id,quantity_above',
             [store, product]

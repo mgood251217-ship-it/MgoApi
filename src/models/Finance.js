@@ -1,6 +1,4 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-const ProductPriceTier = require('./ProductPriceTier');
 
 const Finance = {
     async getPaymentsForFinance(start, end, db = pool) {
@@ -122,7 +120,7 @@ const Finance = {
         return true;
     },
 
-    async getOmsetItemByIntervalDate(store, start, end, schema = Schema) {
+    async getOmsetItemByIntervalDate(store, start, end) {
         const [rows] = await pool.query(
             `SELECT p.name AS nama_barang,p.unit_type AS satuan,COALESCE(SUM(CASE
       WHEN p.unit_type='KG' AND UPPER(TRIM(oi.size)) REGEXP '^[0-9]+([.][0-9]+)?[[:space:]]*KG$' THEN oi.quantity*CAST(TRIM(SUBSTRING_INDEX(UPPER(oi.size),'KG',1)) AS DECIMAL(15,4))
@@ -132,7 +130,6 @@ const Finance = {
       WHERE p.store_id=? AND p.track_stock=1 AND DATE(o.date) BETWEEN ? AND ? GROUP BY p.product_id ORDER BY total_omset DESC`,
             [store, store, store, start, end]
         );
-        if (!(await ProductPriceTier.isAvailable(schema))) return rows;
         const [finishing] = await pool.query(
             `SELECT oi.judul AS nama_barang,JSON_UNQUOTE(JSON_EXTRACT(oi.tier_price_data,'$.standalone_finishing.unit_type')) AS satuan,
       SUM(oi.quantity*COALESCE(JSON_EXTRACT(oi.tier_price_data,'$.factor'),1)) AS total_terjual,SUM(oi.amount) AS total_omset

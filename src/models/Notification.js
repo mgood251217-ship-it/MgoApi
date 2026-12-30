@@ -1,16 +1,9 @@
 const pool = require('../config/db');
 const { dateTime } = require('../utils/orderValues');
-const Schema = require('./Schema');
 
-const schemas = new WeakMap();
 const typeCache = new WeakMap();
 
 const Notification = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     parseData(value) {
         try {
             const data = typeof value === 'string' ? JSON.parse(value) : value;
@@ -20,10 +13,8 @@ const Notification = {
         }
     },
 
-    async isAvailable(schema = Notification.schemaFor()) {
-        return (
-            (await schema.has('notification_types')) && (await schema.has('store_notifications'))
-        );
+    async isAvailable() {
+        return true;
     },
 
     async getType(code) {

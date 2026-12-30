@@ -1,14 +1,6 @@
 const pool = require('../config/db');
 const { integer } = require('../utils/orderValues');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
-
 const Report = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
 
     toText(rows) {
         return rows.map((row) =>
@@ -21,41 +13,19 @@ const Report = {
         );
     },
 
-    async hasVariants(schema) {
-        return (
-            (await schema.has('product_variants')) &&
-            (await schema.has('product_variant_components')) &&
-            (await schema.has('order_items', 'product_variant_id', 'product_variant_data'))
-        );
-    },
-
-    async getMaklunPricing(schema) {
-        const global =
-            (await schema.has('global_products')) &&
-            (await schema.has('global_product_variants')) &&
-            (await schema.has('products', 'global_product_id')) &&
-            (await schema.has('product_variants', 'global_variant_id'));
-        const variants = global || (await Report.hasVariants(schema));
+    async getMaklunPricing() {
         return {
-            fields: variants
-                ? 'oi.product_variant_id,v.options_json AS variant_options_json'
-                : 'NULL AS product_variant_id,NULL AS variant_options_json',
-            price: global ? 'COALESCE(gv.maklun_price,gp.maklun_price,0)' : '0',
+            fields: 'oi.product_variant_id,v.options_json AS variant_options_json',
+            price: 'COALESCE(gv.maklun_price,gp.maklun_price,0)',
             joins:
-                (variants
-                    ? 'LEFT JOIN product_variants v ON v.id=oi.product_variant_id AND v.product_id=p.product_id AND v.store_id=p.store_id '
-                    : '') +
-                (global
-                    ? 'LEFT JOIN global_products gp ON gp.id=p.global_product_id LEFT JOIN global_product_variants gv ON gv.id=v.global_variant_id AND gv.global_product_id=gp.id'
-                    : ''),
+                'LEFT JOIN product_variants v ON v.id=oi.product_variant_id AND v.product_id=p.product_id AND v.store_id=p.store_id ' +
+                'LEFT JOIN global_products gp ON gp.id=p.global_product_id LEFT JOIN global_product_variants gv ON gv.id=v.global_variant_id AND gv.global_product_id=gp.id',
         };
     },
 
-    async getMaklun(store, start, end, incoming, schema) {
-        const pricing = await Report.getMaklunPricing(schema);
-        const process = (await schema.has('order_items', 'maklun_process'))
-            ? 'oi.maklun_process'
-            : 'NULL';
+    async getMaklun(store, start, end, incoming) {
+        const pricing = await Report.getMaklunPricing();
+        const process = 'oi.maklun_process';
         const sql = `SELECT oi.order_item_id,oi.order_id,o.nomorator,o.customer_name,u.initial AS operator_initial,${process} AS maklun_process,oi.judul,${incoming ? '' : 'oi.maklun,'}oi.product_id,oi.size,oi.quantity,oi.finishing,${incoming ? 'o.store_id,' : ''}o.date,o.deadline,${pricing.fields},COALESCE(p.name,oi.judul) AS product_name,p.unit_type,${pricing.price} AS reasonable_price,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category,s.name AS branch_name FROM order_items oi JOIN orders o ON o.order_id=oi.order_id LEFT JOIN users u ON u.user_id=o.user_id AND u.store_id=o.store_id LEFT JOIN products p ON p.product_id=oi.product_id ${pricing.joins} LEFT JOIN categories c ON c.category_id=p.category_id LEFT JOIN stores s ON s.store_id=${incoming ? 'o.store_id' : 'oi.maklun'} WHERE ${incoming ? 'oi.maklun=?' : 'o.store_id=? AND oi.maklun!=0'} AND o.date BETWEEN ? AND ? ORDER BY o.date ASC`;
         const [rows] = await pool.query({ sql, dateStrings: true }, [store, start, end]);
         return rows;
@@ -419,20 +389,20 @@ const Report = {
         return result;
     },
 
-    async getMaklunFileCounts(ids, schema = Report.schemaFor()) {
-        if (!ids.length || !(await schema.has('order_maklun_files'))) return null;
+    async getMaklunFileCounts(ids) {
+        if (!ids.length) return null;
         const sql =
             'SELECT order_id,SUM(ready=1) AS file_count,SUM(ready=0) AS pending_count FROM order_maklun_files WHERE order_id IN (?) GROUP BY order_id';
         const [rows] = await pool.query({ sql, dateStrings: true }, [ids]);
         return rows;
     },
 
-    async getMaklunIn(storeId, start, end, schema = Report.schemaFor()) {
-        return Report.getMaklun(storeId, start, end, true, schema);
+    async getMaklunIn(storeId, start, end) {
+        return Report.getMaklun(storeId, start, end, true);
     },
 
-    async getMaklunOut(storeId, start, end, schema = Report.schemaFor()) {
-        return Report.getMaklun(storeId, start, end, false, schema);
+    async getMaklunOut(storeId, start, end) {
+        return Report.getMaklun(storeId, start, end, false);
     },
 
     async getMaklunFinishingNames(ids) {
@@ -442,20 +412,15 @@ const Report = {
         return rows;
     },
 
-    async getMaklunFinishingPrices(ids, schema = Report.schemaFor()) {
+    async getMaklunFinishingPrices(ids) {
         if (!ids.length) return [];
         const sql = 'SELECT finishing_id,unit_type FROM finishings WHERE finishing_id IN (?)';
         const [finishings] = await pool.query({ sql, dateStrings: true }, [ids.map(integer)]);
 
-        const available =
-            (await schema.has('global_finishings')) &&
-            (await schema.has('finishings', 'global_finishing_id'));
         let prices = [];
-        if (available) {
-            const priceSql =
-                'SELECT f.finishing_id,g.maklun_price FROM finishings f JOIN global_finishings g ON g.id=f.global_finishing_id WHERE f.finishing_id IN (?)';
-            [prices] = await pool.query({ sql: priceSql, dateStrings: true }, [ids.map(integer)]);
-        }
+        const priceSql =
+            'SELECT f.finishing_id,g.maklun_price FROM finishings f JOIN global_finishings g ON g.id=f.global_finishing_id WHERE f.finishing_id IN (?)';
+        [prices] = await pool.query({ sql: priceSql, dateStrings: true }, [ids.map(integer)]);
 
         const map = new Map(prices.map((row) => [row.finishing_id, row.maklun_price]));
         return finishings.map((row) => ({

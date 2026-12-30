@@ -2,8 +2,8 @@ const ProductRequest = require('../requests/ProductRequest');
 const { integer, positive } = ProductRequest;
 
 const db = require('../config/db');
-const Schema = require('../models/Schema');
 const Product = require('../models/Product');
+const countProducts = require('../models/ProductCatalogCounts');
 const globalProducts = require('../models/GlobalProduct');
 const GlobalFinishing = require('../models/GlobalFinishing');
 const ProductPromotion = require('../models/ProductPromotion');
@@ -21,16 +21,14 @@ const { success, error } = require('../utils/response');
 const reply = (data = [], message = 'Success') => ({ data, message });
 
 function catalog(req) {
-    const schema = Schema;
     return {
         store: req.user.store_id,
-        schema,
-        variants: ProductVariantController.create(db, schema),
-        tiers: ProductPriceTierController.create(db, schema),
-        finishing: ProductFinishingController.create(db, schema),
-        packages: ProductFinishingPriceController.create(db, schema),
-        laser: ProductLaserConversionController.create(db, schema),
-        bundles: ProductBundleController.create(db, schema),
+        variants: ProductVariantController.create(db),
+        tiers: ProductPriceTierController.create(db),
+        finishing: ProductFinishingController.create(db),
+        packages: ProductFinishingPriceController.create(db),
+        laser: ProductLaserConversionController.create(db),
+        bundles: ProductBundleController.create(db),
     };
 }
 
@@ -65,8 +63,7 @@ async function clientProductUnits(products, req) {
 async function clientFinishingUnits(rows, req, context) {
     const prices = await GlobalFinishing.pricesForFinishings(
         rows.map((row) => row.finishing_id),
-        context.store,
-        context.schema
+        context.store
     );
     const byId = new Map(prices.map((row) => [String(row.finishing_id), row]));
     return rows.map((row) => ({
@@ -85,12 +82,10 @@ const groupBy = (rows, field) =>
 
 async function addProductDetails(rows, context) {
     const ids = rows.map((row) => row.product_id);
-    const variants = (await context.variants.isAvailable())
-        ? await context.schema.counts('product_variants', context.store, ids)
-        : {};
+    const variants = await countProducts('product_variants', context.store, ids);
     const tiers = groupBy(await context.tiers.rulesForProducts(context.store, ids), 'product_id');
     const promotions = new Map(
-        (await ProductPromotion.rulesForProducts(context.store, ids, context.schema)).map((row) => [
+        (await ProductPromotion.rulesForProducts(context.store, ids)).map((row) => [
             String(row.product_id),
             row,
         ])

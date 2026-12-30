@@ -1,14 +1,6 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
 
 const ProductFinishing = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     ids(value) {
         if (value == null) return [];
         const ids = typeof value === 'string' ? JSON.parse(value) : value;
@@ -17,31 +9,22 @@ const ProductFinishing = {
         return [...new Set(ids.map(Number))].sort((a, b) => a - b);
     },
 
-    async allowedIdsByProducts(store, ids, schema = ProductFinishing.schemaFor()) {
+    async allowedIdsByProducts(store, ids) {
         if (!ids.length) return {};
         const allowed = {};
-        if (await schema.has('products', 'finishing_ids')) {
-            const [products] = await pool.query(
-                'SELECT product_id,finishing_ids FROM products WHERE store_id=? AND product_id IN (?)',
-                [store, ids]
+        const [products] = await pool.query(
+            'SELECT product_id,finishing_ids FROM products WHERE store_id=? AND product_id IN (?)',
+            [store, ids]
+        );
+        const [rows] = await pool.query(
+            'SELECT finishing_id FROM finishings WHERE store_id=?',
+            [store]
+        );
+        const existing = new Set(rows.map((row) => Number(row.finishing_id)));
+        for (const product of products)
+            allowed[product.product_id] = ProductFinishing.ids(product.finishing_ids).filter(
+                (id) => existing.has(id)
             );
-            const [rows] = await pool.query(
-                'SELECT finishing_id FROM finishings WHERE store_id=?',
-                [store]
-            );
-            const existing = new Set(rows.map((row) => Number(row.finishing_id)));
-            for (const product of products)
-                allowed[product.product_id] = ProductFinishing.ids(product.finishing_ids).filter(
-                    (id) => existing.has(id)
-                );
-        } else {
-            const [rows] = await pool.query(
-                `SELECT p.product_id,f.finishing_id FROM products p JOIN finishings f
-        ON f.store_id=? AND f.category_id=p.category_id WHERE p.store_id=? AND p.product_id IN (?)`,
-                [store, store, ids]
-            );
-            for (const row of rows) (allowed[row.product_id] ||= []).push(Number(row.finishing_id));
-        }
         return allowed;
     },
 
@@ -54,34 +37,25 @@ const ProductFinishing = {
         return rows;
     },
 
-    async product(store, id, schema = ProductFinishing.schemaFor()) {
-        const field = (await schema.has('products', 'finishing_ids'))
-            ? 'finishing_ids'
-            : 'NULL AS finishing_ids';
+    async product(store, id) {
         const [[row]] = await pool.query(
-            `SELECT product_id,category_id,${field} FROM products WHERE store_id=? AND product_id=?`,
+            'SELECT product_id,category_id,finishing_ids FROM products WHERE store_id=? AND product_id=?',
             [store, id]
         );
         return row;
     },
 
-    async getByProduct(store, id, schema = ProductFinishing.schemaFor()) {
-        const product = await ProductFinishing.product(store, id, schema);
+    async getByProduct(store, id) {
+        const product = await ProductFinishing.product(store, id);
         if (!product) {
             const e = Error('Produk tidak tersedia pada toko ini.');
             e.business = true;
             throw e;
         }
-        if (await schema.has('products', 'finishing_ids'))
-            return ProductFinishing.finishingsByIds(
-                store,
-                ProductFinishing.ids(product.finishing_ids)
-            );
-        const [rows] = await pool.query(
-            'SELECT * FROM finishings WHERE store_id=? AND category_id=? ORDER BY name,finishing_id',
-            [store, product.category_id]
+        return ProductFinishing.finishingsByIds(
+            store,
+            ProductFinishing.ids(product.finishing_ids)
         );
-        return rows;
     },
 
     async previousIds(store, product, item) {

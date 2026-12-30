@@ -1,14 +1,14 @@
 const ProductFinishing = require('../models/ProductFinishing');
 
 const ProductFinishingController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductFinishingController);
-        Object.assign(controller, { db, schema, model: ProductFinishing });
+        Object.assign(controller, { db, model: ProductFinishing });
         return controller;
     },
 
     async getByProduct(store, product, item = 0) {
-        const rows = await this.model.getByProduct(store, product, this.schema);
+        const rows = await this.model.getByProduct(store, product);
         const previous = await this.model.previousIds(store, product, item);
         return rows.concat(
             await this.model.finishingsByIds(
@@ -25,7 +25,6 @@ const ProductFinishingController = {
             throw new BusinessError(
                 'Ada finishing yang sudah dihapus atau tidak tersedia. Muat ulang data produk.'
             );
-        if (!(await this.schema.has('products', 'finishing_ids'))) return;
         const allowed = (await this.getByProduct(store, product, item)).map((row) =>
             Number(row.finishing_id)
         );

@@ -1,24 +1,12 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
 
 const ProductVariant = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
+    async isAvailable() {
+        return true;
     },
 
-    async isAvailable(schema = ProductVariant.schemaFor()) {
-        return (
-            (await schema.has('product_variants')) &&
-            (await schema.has('product_variant_components')) &&
-            (await schema.has('order_items', 'product_variant_id', 'product_variant_data'))
-        );
-    },
-
-    async getByProducts(store, ids, schema = ProductVariant.schemaFor()) {
-        if (!ids.length || !(await ProductVariant.isAvailable(schema))) return [];
+    async getByProducts(store, ids) {
+        if (!ids.length) return [];
         const [rows] = await pool.query(
             `SELECT v.* FROM product_variants v JOIN products p ON p.product_id=v.product_id AND p.store_id=?
       WHERE v.store_id=? AND v.product_id IN (?) ORDER BY v.id`,

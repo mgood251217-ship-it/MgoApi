@@ -1,29 +1,18 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
+const countProducts = require('./ProductCatalogCounts');
 
 const ProductLaserConversion = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
+    async hasVariants() {
+        return true;
     },
 
-    async hasVariants(schema = ProductLaserConversion.schemaFor()) {
-        return schema.has('product_laser_conversion', 'size', 'finishing_ids', 'price');
+    async countsForProducts(store, ids) {
+        return countProducts('product_laser_conversion', store, ids);
     },
 
-    async countsForProducts(store, ids, schema = ProductLaserConversion.schemaFor()) {
-        return schema.counts('product_laser_conversion', store, ids);
-    },
-
-    async getByStore(store, schema = ProductLaserConversion.schemaFor()) {
-        if (!(await schema.has('product_laser_conversion'))) return [];
-        const legacy = (await ProductLaserConversion.hasVariants(schema))
-            ? ''
-            : ",'' AS size,'' AS finishing_ids,NULL AS price";
+    async getByStore(store) {
         const [rows] = await pool.query(
-            `SELECT r.*,p.name AS product_name,c.name AS category,p.category_id,p.price AS product_price,lp.name AS laser_name ${legacy},
+            `SELECT r.*,p.name AS product_name,c.name AS category,p.category_id,p.price AS product_price,lp.name AS laser_name,
       (p.product_id IS NOT NULL AND c.category_id IS NOT NULL AND UPPER(TRIM(c.name))='ANEKA CETAK' AND p.unit_type='PCS'
         AND lp.product_id IS NOT NULL AND UPPER(TRIM(lc.name))='LASER A3' AND lp.unit_type='PCS' AND r.product_quantity>0 AND r.print_quantity>0) AS valid
       FROM product_laser_conversion r LEFT JOIN products p ON p.product_id=r.product_id AND p.store_id=?
@@ -42,8 +31,8 @@ const ProductLaserConversion = {
         return rows;
     },
 
-    async hasOrderMaterials(schema = ProductLaserConversion.schemaFor()) {
-        return schema.has('order_items', 'laser_product_id');
+    async hasOrderMaterials() {
+        return true;
     },
 };
 

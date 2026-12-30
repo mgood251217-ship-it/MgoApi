@@ -3,11 +3,10 @@ const ProductLaserConversion = require('../models/ProductLaserConversion');
 const ProductFinishing = require('../models/ProductFinishing');
 
 const ProductLaserConversionController = {
-    create(db, schema) {
+    create(db) {
         const controller = Object.create(ProductLaserConversionController);
         Object.assign(controller, {
             db,
-            schema,
             model: ProductLaserConversion,
             finishings: ProductFinishing,
         });
@@ -52,18 +51,7 @@ const ProductLaserConversionController = {
                 String(ProductLaserConversionController.finishingIds(row.finishing_ids)) ===
                     String(ProductLaserConversionController.finishingIds(finishing))
         );
-        const legacy = !(await this.model.hasVariants(this.schema))
-            ? valid.filter(
-                  (row) => row.price === null && row.size === '' && row.finishing_ids === ''
-              )
-            : [];
-        const result = matched.length
-            ? matched.length === 1
-                ? matched[0]
-                : null
-            : legacy.length === 1
-              ? legacy[0]
-              : null;
+        const result = matched.length === 1 ? matched[0] : null;
         if (!result)
             throw new BusinessError(
                 'Pilih kombinasi bahan, ukuran, dan finishing yang tersedia. Jika pilihan bahan belum muncul, perbarui aplikasi.'
@@ -72,19 +60,16 @@ const ProductLaserConversionController = {
     },
 
     async getByStore(store, validOnly = false) {
-        const rows = await this.model.getByStore(store, this.schema);
+        const rows = await this.model.getByStore(store);
         if (!rows.length) return rows;
         const allowed = await this.finishings.allowedIdsByProducts(
             store,
             rows.map((row) => row.product_id),
-            this.schema
         );
         const names = new Map(
             (await this.model.getFinishings(store)).map((row) => [Number(row.finishing_id), row])
         );
-        const legacy = !(await this.model.hasVariants(this.schema));
         for (const row of rows) {
-            row.legacy_fallback = legacy;
             row.finishing_names = ProductLaserConversionController.finishingIds(row.finishing_ids)
                 .map((id) => {
                     if (!names.has(id) || !(allowed[row.product_id] || []).includes(id))
@@ -97,7 +82,7 @@ const ProductLaserConversionController = {
     },
 
     hasOrderMaterials() {
-        return this.model.hasOrderMaterials(this.schema);
+        return this.model.hasOrderMaterials();
     },
 
     matchRule(rules, size, finishing, allowLegacyFallback = true, material = 0) {

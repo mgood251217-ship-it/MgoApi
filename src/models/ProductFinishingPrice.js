@@ -1,41 +1,16 @@
 const pool = require('../config/db');
-const Schema = require('./Schema');
-
-const schemas = new WeakMap();
+const countProducts = require('./ProductCatalogCounts');
 
 const ProductFinishingPrice = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
+    async table() {
+        return 'product_package';
     },
 
-    async table(schema = ProductFinishingPrice.schemaFor()) {
-        if (!(await schema.has('order_items', 'product_finishing_price_id'))) return null;
-        for (const name of ['product_package', 'product_finishing_prices'])
-            if (
-                await schema.has(
-                    name,
-                    'id',
-                    'store_id',
-                    'product_id',
-                    'finishing_id',
-                    'panjang',
-                    'lebar',
-                    'price'
-                )
-            )
-                return name;
-        return null;
+    async countsForProducts(store, ids) {
+        return countProducts('product_package', store, ids);
     },
 
-    async countsForProducts(store, ids, schema = ProductFinishingPrice.schemaFor()) {
-        const table = await ProductFinishingPrice.table(schema);
-        return table ? schema.counts(table, store, ids) : {};
-    },
-
-    async getByStore(store, category = 0, schema = ProductFinishingPrice.schemaFor()) {
-        const table = await ProductFinishingPrice.table(schema);
-        if (!table) return [];
+    async getByStore(store, category = 0) {
         const [rows] = await pool.query(
             `SELECT r.*,p.name AS product_name,p.category_id,c.name AS category,f.name AS finishing_name,
       f.unit_type AS finishing_unit_type,(f.track_stock=1) AS finishing_track_stock,
@@ -45,7 +20,7 @@ const ProductFinishingPrice = {
         (c.name IN ('INDOOR','OUTDOOR') AND p.unit_type='M' AND r.panjang>0 AND r.lebar>0)
         OR (c.name='LASER' AND p.unit_type='PCS' AND r.panjang=0 AND r.lebar=0)
         OR (c.name='LASER A3' AND p.unit_type='PCS' AND ((r.panjang=0 AND r.lebar=0) OR (r.panjang>0 AND r.lebar>0))))) AS valid
-      FROM ${table} r LEFT JOIN products p ON p.product_id=r.product_id AND p.store_id=?
+      FROM product_package r LEFT JOIN products p ON p.product_id=r.product_id AND p.store_id=?
       LEFT JOIN categories c ON c.category_id=p.category_id AND c.store_id=? LEFT JOIN finishings f ON f.finishing_id=r.finishing_id AND f.store_id=?
       WHERE r.store_id=? AND (?=0 OR p.category_id=?) ORDER BY c.name,p.name,r.panjang,r.lebar`,
             [store, store, store, store, category, category]

@@ -1,37 +1,22 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
-
 const User = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
+    async productionAvailable() {
+        return true;
     },
 
-    async productionAvailable(schema = User.schemaFor()) {
-        return schema.has('users', 'production_sections');
-    },
-
-    async listing(access, deleted = false, schema = User.schemaFor()) {
-        const production = (await User.productionAvailable(schema))
-            ? 'u.production_sections'
-            : 'NULL AS production_sections';
+    async listing(access, deleted = false) {
         return (
             await pool.query(
-                `SELECT u.user_id,u.name,u.username,u.initial,u.role,${production},u.picture,u.store_id,s.name AS store_name,(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id AND o.store_id=u.store_id) AS order_count FROM users u LEFT JOIN stores s ON s.store_id=u.store_id WHERE u.is_deleted=? ${access === 'ALL' ? '' : 'AND s.administrator=?'} ORDER BY ${deleted ? 'u.name' : 's.name,u.name'}`,
+                `SELECT u.user_id,u.name,u.username,u.initial,u.role,u.production_sections,u.picture,u.store_id,s.name AS store_name,(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id AND o.store_id=u.store_id) AS order_count FROM users u LEFT JOIN stores s ON s.store_id=u.store_id WHERE u.is_deleted=? ${access === 'ALL' ? '' : 'AND s.administrator=?'} ORDER BY ${deleted ? 'u.name' : 's.name,u.name'}`,
                 [Number(deleted), ...(access === 'ALL' ? [] : [access])]
             )
         )[0];
     },
 
-    async find(id, lock = false, schema = User.schemaFor()) {
-        const production = (await User.productionAvailable(schema))
-            ? 'production_sections'
-            : 'NULL AS production_sections';
+    async find(id, lock = false) {
         return (
             await pool.query(
-                `SELECT user_id,store_id,name,role,picture,is_deleted,${production} FROM users WHERE user_id=?${lock ? ' FOR UPDATE' : ''}`,
+                `SELECT user_id,store_id,name,role,picture,is_deleted,production_sections FROM users WHERE user_id=?${lock ? ' FOR UPDATE' : ''}`,
                 [id]
             )
         )[0][0];
@@ -48,11 +33,11 @@ const User = {
         );
     },
 
-    async save(data, id = null, schema = User.schemaFor()) {
+    async save(data, id = null) {
         const fields = ['name', 'username', 'initial', 'role', 'store_id'];
         if (data.password !== undefined) fields.push('password');
         if (data.picture !== undefined) fields.push('picture');
-        if (await User.productionAvailable(schema)) fields.push('production_sections');
+        fields.push('production_sections');
         const values = fields.map((key) => data[key]);
         if (id) {
             await pool.query(

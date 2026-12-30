@@ -1,19 +1,8 @@
 const pool = require('../../config/db');
-const Schema = require('../Schema');
-
-const schemas = new WeakMap();
-
 const OperationsReport = {
-    schemaFor() {
-        if (!schemas.has(pool)) schemas.set(pool, Schema);
-        return schemas.get(pool);
-    },
-
     async production(stores, period) {
         if (!stores.length) return [];
-        const tracking = (await OperationsReport.schemaFor().has('products', 'track_stock'))
-            ? 'p.track_stock=1'
-            : "p.unit_type<>'~'";
+        const tracking = 'p.track_stock=1';
         return (
             await pool.query(
                 `SELECT p.name AS nama_barang,p.unit_type AS satuan,COALESCE(SUM(CASE WHEN p.unit_type IN ('M','M2') AND oi.size LIKE '%x%' THEN oi.quantity*CAST(SUBSTRING_INDEX(oi.size,'x',1) AS DECIMAL(10,4))*CAST(SUBSTRING_INDEX(oi.size,'x',-1) AS DECIMAL(10,4)) ELSE oi.quantity END),0) AS total_terjual,COALESCE(SUM(oi.amount),0) AS total_omset FROM products p JOIN order_items oi ON oi.product_id=p.product_id JOIN orders o ON o.order_id=oi.order_id WHERE ${tracking} AND o.date>=? AND o.date<? AND p.store_id IN (?) AND oi.store_id IN (?) AND o.store_id IN (?) GROUP BY p.name,p.unit_type ORDER BY total_omset DESC`,

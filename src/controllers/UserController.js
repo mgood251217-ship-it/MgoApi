@@ -22,7 +22,7 @@ const endpoint = (handler) => async (req, res) => {
     } catch (e) {
         if (!e.business) throw e;
         sendMgoNotificationHeaders(res, req.user.store_id);
-        return error(res, e.message, 200);
+        return error(res, e.message, 200, []);
     }
 };
 
@@ -101,7 +101,7 @@ const UserController = {
                     errors.push('Username sudah digunakan oleh user lain.');
                 if (errors.length) {
                     sendMgoNotificationHeaders(res, req.user.store_id);
-                    return error(res, errors, 200);
+                    return error(res, errors, 200, []);
                 }
                 if (!(await userModel.updateUser(data)))
                     throw new BusinessError('Gagal memperbarui user.');

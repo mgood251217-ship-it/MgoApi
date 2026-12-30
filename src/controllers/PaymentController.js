@@ -33,27 +33,21 @@ const titleCase = (value) =>
         .replace(/[A-Z]/g, (letter) => letter.toLowerCase())
         .replace(/(^|[ \t\r\n\f\v])([a-z])/g, (_, space, letter) => space + letter.toUpperCase());
 
-function reply(req, res, ok, message, data = [], status = 200) {
-    try {
-        sendMgoNotificationHeaders(res, req.user.store_id);
-    } catch (error) {
-        console.error('Payment headers:', error.code || error.name);
-    }
-    return ok ? success(res, data, message, status) : error(res, message, status, data);
-}
-
 const endpoint = (handler) => async (req, res) => {
     try {
+        try {
+            sendMgoNotificationHeaders(res, req.user.store_id);
+        } catch (failure) {
+            console.error('Payment headers:', failure.code || failure.name);
+        }
         return await handler(req, res);
-    } catch (error) {
-        if (!error.business) console.error('Payment:', error.code || error.name);
-        return reply(
-            req,
+    } catch (failure) {
+        if (!failure.business) console.error('Payment:', failure.code || failure.name);
+        return error(
             res,
-            false,
-            error.business ? error.message : 'Pembayaran gagal disimpan.',
-            [],
-            error.business ? error.status || 200 : 500
+            failure.business ? failure.message : 'Pembayaran gagal disimpan.',
+            failure.business ? failure.status || 200 : 500,
+            []
         );
     }
 };
@@ -151,20 +145,24 @@ const PaymentController = {
                 message =
                     'Pembayaran berhasil, tetapi cache belum diperbarui. Muat ulang data order.';
             }
-            return reply(req, res, true, message, {
-                status: data.status,
-                bayar: label,
-                keterangan: description,
-                isLunas: complete,
-                payment: {
-                    payment_id: data.payment_id,
-                    order_id: id,
-                    nominal: data.nominal,
-                    payment_method: data.payment_method,
+            return success(
+                res,
+                {
                     status: data.status,
-                    date: data.date,
+                    bayar: label,
+                    keterangan: description,
+                    isLunas: complete,
+                    payment: {
+                        payment_id: data.payment_id,
+                        order_id: id,
+                        nominal: data.nominal,
+                        payment_method: data.payment_method,
+                        status: data.status,
+                        date: data.date,
+                    },
                 },
-            });
+                message
+            );
         })(req, res, next);
     },
     async orderPayment(req, res, next) {
@@ -183,15 +181,19 @@ const PaymentController = {
                 const totalCents = moneyCents(order.total),
                     paidCents = moneyCents(paid);
                 await connection.commit();
-                return reply(req, res, true, 'Success', {
-                    payments,
-                    paid,
-                    is_lunas:
-                        totalCents !== null &&
-                        totalCents > 0n &&
-                        paidCents !== null &&
-                        paidCents >= totalCents,
-                });
+                return success(
+                    res,
+                    {
+                        payments,
+                        paid,
+                        is_lunas:
+                            totalCents !== null &&
+                            totalCents > 0n &&
+                            paidCents !== null &&
+                            paidCents >= totalCents,
+                    },
+                    'Success'
+                );
             } catch (error) {
                 await connection.rollback();
                 throw error;

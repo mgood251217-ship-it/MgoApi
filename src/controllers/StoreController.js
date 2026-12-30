@@ -15,7 +15,7 @@ const endpoint = (handler) => async (req, res) => {
     } catch (e) {
         if (!e.business) throw e;
         if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-        return error(res, e.message, 200);
+        return error(res, e.message, 200, []);
     }
 };
 
@@ -45,7 +45,7 @@ const StoreController = {
         return endpoint(async (req, res) => {
             if (!(await Store.createMachine(StoreRequest.machine(req)))) {
                 sendMgoNotificationHeaders(res, req.user.store_id);
-                return error(res, 'Gagal menyimpan data ke database', 500);
+                return error(res, 'Gagal menyimpan data ke database', 500, []);
             }
             updateStoreCache(req.user.store_id, 'machines');
             sendMgoNotificationHeaders(res, req.user.store_id);
@@ -57,7 +57,7 @@ const StoreController = {
             const data = StoreRequest.updateMachine(req);
             if (!(await Store.updateMachine(data))) {
                 sendMgoNotificationHeaders(res, req.user.store_id);
-                return error(res, 'Gagal menyimpan data ke database', 500);
+                return error(res, 'Gagal menyimpan data ke database', 500, []);
             }
             updateStoreCache(req.user.store_id, 'machines');
             sendMgoNotificationHeaders(res, req.user.store_id);
@@ -73,7 +73,7 @@ const StoreController = {
                 );
             if (!(await Store.deleteMachine(id, req.user.store_id))) {
                 sendMgoNotificationHeaders(res, req.user.store_id);
-                return error(res, 'Gagal menghapus mesin', 500);
+                return error(res, 'Gagal menghapus mesin', 500, []);
             }
             updateStoreCache(req.user.store_id, 'machines');
             sendMgoNotificationHeaders(res, req.user.store_id);
@@ -99,7 +99,7 @@ const StoreController = {
             const { filename, error: logoError, status } = StoreRequest.logo(req);
             if (logoError) {
                 sendMgoNotificationHeaders(res, req.user.store_id);
-                return error(res, logoError, status);
+                return error(res, logoError, status, []);
             }
             let file;
             try {
@@ -113,20 +113,20 @@ const StoreController = {
                     path.isAbsolute(resolved)
                 ) {
                     sendMgoNotificationHeaders(res, req.user.store_id);
-                    return error(res, 'Logo not found', 404);
+                    return error(res, 'Logo not found', 404, []);
                 }
                 file = await fs.open(full, 'r');
                 const info = await file.stat();
                 if (!info.isFile()) {
                     sendMgoNotificationHeaders(res, req.user.store_id);
-                    return error(res, 'Logo not found', 404);
+                    return error(res, 'Logo not found', 404, []);
                 }
                 const buffer = Buffer.alloc(512);
                 const { bytesRead } = await file.read(buffer, 0, 512, 0);
                 const mime = logoMime(buffer.subarray(0, bytesRead));
                 if (!mime) {
                     sendMgoNotificationHeaders(res, req.user.store_id);
-                    return error(res, 'Logo not found', 404);
+                    return error(res, 'Logo not found', 404, []);
                 }
                 res.set({
                     'Content-Type': mime,
@@ -145,7 +145,7 @@ const StoreController = {
                     e instanceof TypeError
                 ) {
                     sendMgoNotificationHeaders(res, req.user.store_id);
-                    return error(res, 'Logo not found', 404);
+                    return error(res, 'Logo not found', 404, []);
                 }
                 throw e;
             } finally {

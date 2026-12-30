@@ -10,7 +10,7 @@ const SettingController = {
     async changeTheme(req, res) {
         if (req.body.mode == null) {
             if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-            return error(res, 'Gagal menyimpan data ke database', 200);
+            return error(res, 'Gagal menyimpan data ke database', 200, []);
         }
         const userId = req.user.user_id,
             mode = SettingRequest.themeMode(req.body.mode);
@@ -23,7 +23,7 @@ const SettingController = {
                   customer_limit: 0,
               });
         if (req.user) sendMgoNotificationHeaders(res, req.user.store_id);
-        if (!result) return error(res, 'Gagal menyimpan data ke database', 200);
+        if (!result) return error(res, 'Gagal menyimpan data ke database', 200, []);
         return success(res, [], 'Tema berhasil disimpan');
     },
     async limit(req, res) {

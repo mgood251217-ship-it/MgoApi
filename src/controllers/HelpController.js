@@ -92,7 +92,8 @@ const HelpController = {
                     : uploading
                       ? 'Gagal mengupload gambar.'
                       : 'Gagal mengirim pengajuan',
-                200
+                200,
+                []
             );
         }
     },
@@ -109,7 +110,8 @@ const HelpController = {
                 err.code === 'LIMIT_FILE_SIZE'
                     ? 'Ukuran gambar maksimal 5MB.'
                     : 'Gagal mengupload gambar.',
-                200
+                200,
+                []
             );
         });
     },

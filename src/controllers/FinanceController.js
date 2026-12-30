@@ -30,27 +30,21 @@ function context(connection, req) {
     };
 }
 
-function reply(req, res, ok, message, data = [], status = 200) {
-    try {
-        sendMgoNotificationHeaders(res, req.user.store_id);
-    } catch (error) {
-        console.error('Finance headers:', error.code || error.name);
-    }
-    return ok ? success(res, data, message, status) : error(res, message, status, data);
-}
-
 const endpoint = (handler) => async (req, res) => {
     try {
+        try {
+            sendMgoNotificationHeaders(res, req.user.store_id);
+        } catch (failure) {
+            console.error('Finance headers:', failure.code || failure.name);
+        }
         return await handler(req, res);
-    } catch (error) {
-        if (!error.business) console.error('Finance:', error.code || error.name);
-        return reply(
-            req,
+    } catch (failure) {
+        if (!failure.business) console.error('Finance:', failure.code || failure.name);
+        return error(
             res,
-            false,
-            error.business ? error.message : 'Gagal menyimpan ke database',
-            [],
-            error.business ? error.status || 200 : 500
+            failure.business ? failure.message : 'Gagal menyimpan ke database',
+            failure.business ? failure.status || 200 : 500,
+            []
         );
     }
 };
@@ -156,11 +150,15 @@ const FinanceController = {
                 }));
                 const income = await ctx.model.getIncomeByIntervalDate(ctx.store, start, end);
                 await connection.commit();
-                return reply(req, res, true, 'Success', {
-                    finance: rows,
-                    expenditure,
-                    income,
-                });
+                return success(
+                    res,
+                    {
+                        finance: rows,
+                        expenditure,
+                        income,
+                    },
+                    'Success'
+                );
             } catch (error) {
                 await connection.rollback();
                 throw error;
@@ -171,7 +169,7 @@ const FinanceController = {
     },
     async expenditureCategories(req, res, next) {
         return endpoint(async (req, res) =>
-            reply(req, res, true, 'Sukses Mengambil data', await Finance.getExpenditureCategories())
+            success(res, await Finance.getExpenditureCategories(), 'Sukses Mengambil data')
         )(req, res, next);
     },
     async createIncome(req, res, next) {
@@ -187,10 +185,9 @@ const FinanceController = {
                 });
                 await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
             });
-            return reply(
-                req,
+            return success(
                 res,
-                true,
+                [],
                 notify(req.user.store_id, ['finance', 'payments'], 'Berhasil Menambahkan Pemasukan')
             );
         })(req, res, next);
@@ -228,10 +225,9 @@ const FinanceController = {
                 await discard(pending);
                 throw error;
             }
-            return reply(
-                req,
+            return success(
                 res,
-                true,
+                [],
                 notify(
                     req.user.store_id,
                     ['finance', 'payments'],
@@ -274,12 +270,7 @@ const FinanceController = {
                 await discard(pending);
                 throw error;
             }
-            return reply(
-                req,
-                res,
-                true,
-                notify(req.user.store_id, ['payments'], 'Pembayaran berhasil')
-            );
+            return success(res, [], notify(req.user.store_id, ['payments'], 'Pembayaran berhasil'));
         })(req, res, next);
     },
     async deleteTf(req, res, next) {
@@ -312,7 +303,7 @@ const FinanceController = {
                     message = 'Data transfer dihapus, tetapi berkas bukti belum dapat dihapus.';
                 }
             }
-            return reply(req, res, true, notify(req.user.store_id, ['payments'], message));
+            return success(res, [], notify(req.user.store_id, ['payments'], message));
         })(req, res, next);
     },
     async syncFinanceInterval(req, res, next) {
@@ -326,10 +317,9 @@ const FinanceController = {
                 for (const date of dates)
                     await refreshDailyFinance(ctx.model, ctx.store, date, ctx.db);
             });
-            return reply(
-                req,
+            return success(
                 res,
-                true,
+                [],
                 notify(req.user.store_id, ['finance', 'payments'], 'Sinkron Berhasil')
             );
         })(req, res, next);

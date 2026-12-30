@@ -30,25 +30,19 @@ const dbFor = (connection) => ({
         ),
 });
 
-const reply = (req, res, ok, message, data = [], status = 200) => {
-    sendMgoNotificationHeaders(res, req.user.store_id);
-    return ok ? success(res, data, message, status) : error(res, message, status, data);
-};
-
 const endpoint =
     (handler, status = 200) =>
     async (req, res) => {
         try {
+            sendMgoNotificationHeaders(res, req.user.store_id);
             await handler(req, res, Items.create(dbFor(pool), req.user.store_id));
         } catch (e) {
             if (!e.business) console.error('Order:', e);
-            return reply(
-                req,
+            return error(
                 res,
-                false,
                 e.business ? e.message : 'Gagal memproses order. Silakan coba lagi.',
-                [],
-                e.business ? (e.status ?? status) : 500
+                e.business ? (e.status ?? status) : 500,
+                []
             );
         }
     };
@@ -174,7 +168,7 @@ const OrderController = {
                 });
                 result[row.system === 'ONLINE' ? 'online' : 'offline'].push(row);
             }
-            return reply(req, res, true, 'Success', result);
+            return success(res, result, 'Success');
         })(req, res, next);
     },
     async create(req, res, next) {
@@ -198,10 +192,14 @@ const OrderController = {
                 return id;
             });
             updateStoreCache(req.user.store_id, 'orders');
-            return reply(req, res, true, 'Order berhasil ditambahkan', {
-                order_id: order,
-                id: encrypt(order),
-            });
+            return success(
+                res,
+                {
+                    order_id: order,
+                    id: encrypt(order),
+                },
+                'Order berhasil ditambahkan'
+            );
         })(req, res, next);
     },
     async update(req, res, next) {
@@ -218,29 +216,34 @@ const OrderController = {
                 await items.orders.updateOrder(data, items.db);
             });
             updateStoreCache(req.user.store_id, 'orders');
-            return reply(req, res, true, 'Berhasil edit order');
+            return success(res, [], 'Berhasil edit order');
         })(req, res, next);
     },
     async fullPrice(req, res) {
+        sendMgoNotificationHeaders(res, req.user.store_id);
         const b = req.body || {};
         if (!Number(b.product_id) && b.item_type !== 'finishing')
-            return reply(req, res, false, 'Product ID tidak valid.');
+            return error(res, 'Product ID tidak valid.', 200, []);
         try {
             const items = Items.create(dbFor(pool), req.user.store_id);
             if (integer(b.order_id) > 0) await items.ownedOrder(integer(b.order_id));
             const item = await items.prepare(b, true);
-            return reply(req, res, true, 'Berhasil menghitung harga total', {
-                total: item.amount,
-                tier_pricing: item.tier_pricing ?? null,
-                promotion: item.promotion ?? null,
-            });
+            return success(
+                res,
+                {
+                    total: item.amount,
+                    tier_pricing: item.tier_pricing ?? null,
+                    promotion: item.promotion ?? null,
+                },
+                'Berhasil menghitung harga total'
+            );
         } catch (e) {
             if (!e.business) console.error('Order price:', e);
-            return reply(
-                req,
+            return error(
                 res,
-                false,
-                e.business ? e.message : 'Gagal menghitung harga. Silakan coba lagi.'
+                e.business ? e.message : 'Gagal menghitung harga. Silakan coba lagi.',
+                200,
+                []
             );
         }
     },
@@ -248,7 +251,7 @@ const OrderController = {
         return endpoint(async (req, res) => {
             const result = await transaction(req, (items) => items.save(req.body));
             notifyItems(req.user.store_id, result.order);
-            return reply(req, res, true, result.message);
+            return success(res, [], result.message);
         }, 400)(req, res, next);
     },
     async updateItem(req, res, next) {
@@ -256,7 +259,7 @@ const OrderController = {
             OrderItemRequest.updateId(req.body);
             const result = await transaction(req, (items) => items.save(req.body, true));
             notifyItems(req.user.store_id, result.order);
-            return reply(req, res, true, result.message);
+            return success(res, [], result.message);
         }, 400)(req, res, next);
     },
     async deleteItem(req, res, next) {
@@ -264,7 +267,7 @@ const OrderController = {
             const id = OrderItemRequest.deleteId(req.body);
             const result = await transaction(req, (items) => items.delete(id));
             notifyItems(req.user.store_id, result.order);
-            return reply(req, res, true, result.message);
+            return success(res, [], result.message);
         }, 400)(req, res, next);
     },
     async orderDetail(req, res, next) {
@@ -285,28 +288,32 @@ const OrderController = {
                 laser_material_name: row.laser_material_name ?? null,
             }));
             const described = Tier.describe(rows);
-            return reply(req, res, true, 'Berhasil mengambil data item', {
-                order: record,
-                total: await items.orders.getOneValue(order, 'total'),
-                items: described.map((row) => {
-                    const unit = String(row.unit_type || '')
-                        .trim()
-                        .toLowerCase();
-                    const size = String(row.size || '').trim();
-                    const match = size.match(/^(\d+(?:\.\d+)?)(?:\s*(kg|menit|m|cm))?$/i);
-                    let displaySize = size;
-                    if (match && ['kg', 'menit', 'm', 'cm'].includes(unit))
-                        displaySize = `${match[1]} ${unit}`;
-                    return {
-                        ...row,
-                        size_value: size,
-                        size: displaySize,
-                    };
-                }),
-                diskon_per_produk: Object.keys(discounts).length ? discounts : [],
-                discounts: await Discount.getByOrder(order, items.store),
-                note: note.note ?? '',
-            });
+            return success(
+                res,
+                {
+                    order: record,
+                    total: await items.orders.getOneValue(order, 'total'),
+                    items: described.map((row) => {
+                        const unit = String(row.unit_type || '')
+                            .trim()
+                            .toLowerCase();
+                        const size = String(row.size || '').trim();
+                        const match = size.match(/^(\d+(?:\.\d+)?)(?:\s*(kg|menit|m|cm))?$/i);
+                        let displaySize = size;
+                        if (match && ['kg', 'menit', 'm', 'cm'].includes(unit))
+                            displaySize = `${match[1]} ${unit}`;
+                        return {
+                            ...row,
+                            size_value: size,
+                            size: displaySize,
+                        };
+                    }),
+                    diskon_per_produk: Object.keys(discounts).length ? discounts : [],
+                    discounts: await Discount.getByOrder(order, items.store),
+                    note: note.note ?? '',
+                },
+                'Berhasil mengambil data item'
+            );
         })(req, res, next);
     },
     async deleteDiscount(req, res, next) {
@@ -321,11 +328,11 @@ const OrderController = {
                 );
             } catch (e) {
                 if (e.business) throw e;
-                return reply(req, res, false, 'Gagal menghapus diskon.', [], 500);
+                return error(res, 'Gagal menghapus diskon.', 500, []);
             }
             updateStoreCache(req.user.store_id, 'orders');
             updateOrderTrigger(req.user.store_id, integer(req.body.order_id));
-            return reply(req, res, true, 'Diskon produk berhasil dihapus.');
+            return success(res, [], 'Diskon produk berhasil dihapus.');
         }, 409)(req, res, next);
     },
     async createNote(req, res, next) {
@@ -345,9 +352,13 @@ const OrderController = {
                 else await items.orders.createNote(order, note, 'CTM', items.db);
             });
             updateOrderTrigger(req.user.store_id, order);
-            return reply(req, res, true, 'Note saved successfully.', {
-                note,
-            });
+            return success(
+                res,
+                {
+                    note,
+                },
+                'Note saved successfully.'
+            );
         })(req, res, next);
     },
     async createNoteDetail(req, res, next) {
@@ -397,7 +408,9 @@ const OrderController = {
                     },
                 };
             });
-            return reply(req, res, result.ok, result.message, result.data);
+            return result.ok
+                ? success(res, result.data, result.message)
+                : error(res, result.message, 200, result.data);
         })(req, res, next);
     },
     async updateProject(req, res, next) {
@@ -419,25 +432,23 @@ const OrderController = {
                 }
             });
             updateStoreCache(req.user.store_id, 'orders');
-            return reply(req, res, true, 'Berhasil Update Prosess');
+            return success(res, [], 'Berhasil Update Prosess');
         })(req, res, next);
     },
     async getHistoryNameAndNomor(req, res, next) {
         return endpoint(async (req, res, items) => {
             const name = String(req.query.name ?? '');
-            return reply(
-                req,
+            return success(
                 res,
-                true,
-                name !== '' && Buffer.byteLength(name) < 3
-                    ? 'Nama terlalu pendek.'
-                    : 'History retrieved successfully.',
                 name !== '' && Buffer.byteLength(name) < 3
                     ? []
                     : await items.orders.getHistoryNameAndNomor({
                           name,
                           store_id: items.store,
-                      })
+                      }),
+                name !== '' && Buffer.byteLength(name) < 3
+                    ? 'Nama terlalu pendek.'
+                    : 'History retrieved successfully.'
             );
         })(req, res, next);
     },
@@ -458,22 +469,14 @@ const OrderController = {
             let { target } = data;
             const item = await items.orders.getOrderItem(itemId, items.store, false);
             if (!item || Number(item.order_id) !== order)
-                return reply(
-                    req,
-                    res,
-                    false,
-                    'Item tidak ditemukan pada order dan toko ini.',
-                    [],
-                    404
-                );
+                return error(res, 'Item tidak ditemukan pada order dan toko ini.', 404, []);
             if (target === items.store) target = 0;
             if (target) {
                 const [[row]] = await items.db.query(
                     'SELECT store_id FROM stores WHERE store_id=?',
                     [target]
                 );
-                if (!row)
-                    return reply(req, res, false, 'Toko tujuan maklun tidak tersedia.', [], 404);
+                if (!row) return error(res, 'Toko tujuan maklun tidak tersedia.', 404, []);
             }
             let result;
             try {
@@ -508,13 +511,11 @@ const OrderController = {
                     };
                 });
             } catch (e) {
-                return reply(
-                    req,
+                return error(
                     res,
-                    false,
                     e.business ? e.message : 'Maklun gagal disimpan. Coba lagi.',
-                    [],
-                    e.business ? 409 : 500
+                    e.business ? 409 : 500,
+                    []
                 );
             }
             let message = 'Maklun berhasil diperbarui.';
@@ -530,7 +531,7 @@ const OrderController = {
                 message =
                     'Maklun sudah tersimpan, tetapi cache belum diperbarui. Muat ulang data order.';
             }
-            return reply(req, res, true, message);
+            return success(res, [], message);
         })(req, res, next);
     },
     async updateMaklunProcess(req, res, next) {
@@ -562,16 +563,14 @@ const OrderController = {
                     };
                 });
             } catch {
-                return reply(req, res, false, 'Proses maklun gagal disimpan. Coba lagi.', [], 500);
+                return error(res, 'Proses maklun gagal disimpan. Coba lagi.', 500, []);
             }
             if (!saved)
-                return reply(
-                    req,
+                return error(
                     res,
-                    false,
                     'Item maklun tidak tersedia untuk toko ini. Muat ulang laporan.',
-                    [],
-                    404
+                    404,
+                    []
                 );
             let message = 'Proses maklun berhasil diperbarui.';
             try {
@@ -584,10 +583,14 @@ const OrderController = {
                 message =
                     'Proses maklun sudah tersimpan, tetapi cache belum diperbarui. Muat ulang data order.';
             }
-            return reply(req, res, true, message, {
-                order_item_id: itemId,
-                maklun_process: status,
-            });
+            return success(
+                res,
+                {
+                    order_item_id: itemId,
+                    maklun_process: status,
+                },
+                message
+            );
         })(req, res, next);
     },
 };

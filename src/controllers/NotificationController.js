@@ -33,7 +33,8 @@ const NotificationController = {
             !destination ||
             destination === source ||
             destination === previous ||
-            !(await this.model.isAvailable(this.schema))
+            !(await this.model.isAvailable(this.schema)) ||
+            !(await this.model.getType('MAKLUN_IN'))
         )
             return false;
         await this.model.create('MAKLUN_IN', destination, source, order, item, null);

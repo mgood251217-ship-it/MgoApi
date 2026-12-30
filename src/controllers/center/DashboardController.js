@@ -1,5 +1,5 @@
 const Dashboard = require('../../models/center/Dashboard');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const { success } = require('../../utils/response');
 

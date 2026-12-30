@@ -1,7 +1,7 @@
 const pool = require('../config/db');
 const Model = require('../models/MachineTrouble');
 const Media = require('../utils/centerMedia');
-const transaction = require('../utils/centerTransaction');
+const transaction = require('../utils/transaction');
 
 const BusinessError = require('../utils/BusinessError');
 const { success } = require('../utils/response');
@@ -80,7 +80,7 @@ async function addPhotos(files, row, storeName, date) {
             saved.push(filename);
         }
         await transaction(async (db) => {
-            for (const filename of saved) await Model.addPhoto(row, filename, date);
+            for (const filename of saved) await Model.addPhoto(row, filename, date, db);
         });
         return saved.map((file_name) => ({ url: Media.url(folder, file_name) }));
     } catch (error) {

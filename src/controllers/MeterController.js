@@ -1,5 +1,4 @@
 const MeterRequest = require('../requests/MeterRequest');
-const pool = require('../config/db');
 const Meter = require('../models/Meter');
 const VariantModel = require('../models/ProductVariant');
 const Order = require('../models/Order');
@@ -9,6 +8,7 @@ const Laser = require('./ProductLaserConversionController');
 const Components = require('../models/ProductionComponent');
 const { round, integer } = require('../utils/orderValues');
 const { productUnitType } = require('../utils/productStock');
+const transaction = require('../utils/transaction');
 const { success } = require('../utils/response');
 const { sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
 
@@ -29,48 +29,29 @@ const natural = (a, b) =>
 const sorted = (totals) => [...totals].sort(([a], [b]) => natural(a, b));
 
 const endpoint = (handler) => async (req, res) => {
-    const connection = await pool.getConnection();
-    try {
-        await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-        await connection.query('SET TRANSACTION READ ONLY');
-        await connection.beginTransaction();
-        const db = {
-                query: (sql, values) =>
-                    connection.query(
-                        typeof sql === 'string'
-                            ? {
-                                  sql,
-                                  dateStrings: true,
-                              }
-                            : sql,
-                        values
-                    ),
+    const data = await transaction(
+        async (db) => {
+            const context = {
+                db,
+                store: Number(req.user.store_id),
+                dates: MeterRequest.range(req),
+                model: Meter,
+                variants: Variant.create(db),
+                bundles: Bundle.create(db),
+                laser: Laser.create(db),
+                components: Components,
+                order: Order,
             };
-        const context = {
-            db,
-            store: Number(req.user.store_id),
-            dates: MeterRequest.range(req),
-            model: Meter,
-            variants: Variant.create(db),
-            bundles: Bundle.create(db),
-            laser: Laser.create(db),
-            components: Components,
-            order: Order,
-        };
-        const data = await handler(context);
-        await connection.commit();
-        try {
-            sendMgoNotificationHeaders(res, req.user.store_id);
-        } catch (error) {
-            console.error('Meter headers:', error.code || error.name);
-        }
-        return success(res, data);
+            return handler(context);
+        },
+        { readOnly: true }
+    );
+    try {
+        sendMgoNotificationHeaders(res, req.user.store_id);
     } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
+        console.error('Meter headers:', error.code || error.name);
     }
+    return success(res, data);
 };
 
 async function areaData(ctx, category) {

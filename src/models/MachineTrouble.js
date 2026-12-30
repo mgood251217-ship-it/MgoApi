@@ -84,8 +84,8 @@ const MachineTrouble = {
         return { ...row, photos };
     },
 
-    async addPhoto(troubleId, fileName, fileDate) {
-        const [result] = await pool.query(
+    async addPhoto(troubleId, fileName, fileDate, db = pool) {
+        const [result] = await db.query(
             'INSERT INTO machine_trouble_photos (trouble_id,file_name,file_date) VALUES (?,?,?)',
             [troubleId, fileName, fileDate]
         );

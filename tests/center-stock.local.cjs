@@ -17,7 +17,7 @@ let connection,
         'SELECT store_id FROM stores ORDER BY store_id LIMIT 1'
     );
     assert(administrator && store);
-    const txPath = require.resolve('../src/utils/centerTransaction'),
+    const txPath = require.resolve('../src/utils/transaction'),
         cachePath = require.resolve('../src/utils/centerCache');
     require(txPath);
     require(cachePath);

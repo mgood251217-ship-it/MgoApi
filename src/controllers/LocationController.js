@@ -1,5 +1,5 @@
 const LocationRequest = require('../requests/LocationRequest');
-const pool = require('../config/db');
+const transaction = require('../utils/transaction');
 
 const { success } = require('../utils/response');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
@@ -21,9 +21,7 @@ const LocationController = {
     },
     async setLocation(req, res) {
         const data = LocationRequest.input(req);
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
+        await transaction(async (connection) => {
             // Satu cabang dikunci agar dua penyimpanan pertama tidak membuat baris ganda.
             const [[store]] = await connection.query(
                 'SELECT store_id FROM stores WHERE store_id=? FOR UPDATE',
@@ -33,13 +31,7 @@ const LocationController = {
             if (await Location.checkLocation(data.store_id, connection))
                 await Location.updateLocation(data, connection);
             else await Location.createLocation(data, connection);
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
+        });
         let message = 'Lokasi berhasil diperbarui.';
         try {
             updateStoreCache(data.store_id, 'locations');

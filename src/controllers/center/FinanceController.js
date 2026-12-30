@@ -5,7 +5,7 @@ const Finance = require('../../models/Finance');
 const { refreshFinance } = require('../FinanceRefreshController');
 const Input = require('../../requests/center/ManagementRequest');
 const Request = require('../../requests/center/FinanceRequest');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const publish = require('../../utils/centerCache');
 
 const { success } = require('../../utils/response');

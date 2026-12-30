@@ -1,7 +1,7 @@
 const AdministratorAccess = require('../../models/center/AdministratorAccess');
 const Request = require('../../requests/center/AdministratorAccessRequest');
 const { definitions, keys } = require('../../utils/centerPermissions');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const BusinessError = require('../../utils/BusinessError');
 
 const { success } = require('../../utils/response');

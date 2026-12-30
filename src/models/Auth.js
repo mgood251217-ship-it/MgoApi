@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const crypto = require('crypto');
 const BusinessError = require('../utils/BusinessError');
+const transaction = require('../utils/transaction');
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -59,23 +60,14 @@ const Auth = {
     },
 
     async consumeTicket(ticket) {
-        const connection = await pool.getConnection();
-        let entry;
-        try {
-            await connection.beginTransaction();
+        const entry = await transaction(async (connection) => {
             const [[row]] = await connection.query(
                 'SELECT * FROM desktop_login_tickets WHERE id=? FOR UPDATE',
                 [hash(ticket)]
             );
-            entry = row;
             await connection.query('DELETE FROM desktop_login_tickets WHERE id=?', [hash(ticket)]);
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
+            return row;
+        });
         return entry && Number(entry.expires_at) > Math.floor(Date.now() / 1000) ? entry : null;
     },
 

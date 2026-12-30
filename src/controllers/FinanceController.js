@@ -8,6 +8,7 @@ const { dateTime, integer } = require('../utils/orderValues');
 const files = require('../utils/financeFiles');
 const env = require('../config/env');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const withTransaction = require('../utils/transaction');
 const { success, error } = require('../utils/response');
 
 function context(connection, req) {
@@ -38,24 +39,15 @@ const endpoint = (handler) => async (req, res) => {
 };
 
 async function transaction(req, work) {
-    const connection = await pool.getConnection();
-    try {
-        await connection.beginTransaction();
+    return withTransaction(async (connection) => {
         const ctx = context(connection, req);
         const [[branch]] = await ctx.db.query(
             'SELECT store_id FROM stores WHERE store_id=? FOR UPDATE',
             [ctx.store]
         );
         if (!branch) throw new BusinessError('Toko tidak tersedia.');
-        const result = await work(ctx);
-        await connection.commit();
-        return result;
-    } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
-    }
+        return work(ctx);
+    });
 }
 
 function notify(store, modules, message) {
@@ -110,49 +102,39 @@ const FinanceController = {
     async finance(req, res, next) {
         return endpoint(async (req, res) => {
             const { start, end } = FinanceRequest.interval(req.query);
-            const connection = await pool.getConnection();
-            try {
-                await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-                await connection.beginTransaction();
-                const ctx = context(connection, req),
-                    name = await storeName(req, ctx);
-                const rows = (await ctx.model.getFinanceByIntervalDate(ctx.store, start, end)).map(
-                    (row) => ({
+            const data = await withTransaction(
+                async (connection) => {
+                    const ctx = context(connection, req),
+                        name = await storeName(req, ctx);
+                    const rows = (
+                        await ctx.model.getFinanceByIntervalDate(ctx.store, start, end)
+                    ).map((row) => ({
                         ...row,
                         total_omset: Number(row.omset_offline) + Number(row.omset_online),
                         cash_masuk:
                             Number(row.omset_offline) +
                             Number(row.omset_online) -
                             Number(row.transfer),
-                    })
-                );
-                const expenditure = (
-                    await ctx.model.getExpenditureByIntervalDate(ctx.store, start, end)
-                ).map((row) => ({
-                    ...row,
-                    img_link:
-                        row.img && row.img !== '0'
-                            ? files.datedFolder(env.uploadUrl + '/image/bukti/', name, row.date) +
-                              row.img
-                            : '',
-                }));
-                const income = await ctx.model.getIncomeByIntervalDate(ctx.store, start, end);
-                await connection.commit();
-                return success(
-                    res,
-                    {
-                        finance: rows,
-                        expenditure,
-                        income,
-                    },
-                    'Success'
-                );
-            } catch (error) {
-                await connection.rollback();
-                throw error;
-            } finally {
-                connection.release();
-            }
+                    }));
+                    const expenditure = (
+                        await ctx.model.getExpenditureByIntervalDate(ctx.store, start, end)
+                    ).map((row) => ({
+                        ...row,
+                        img_link:
+                            row.img && row.img !== '0'
+                                ? files.datedFolder(
+                                      env.uploadUrl + '/image/bukti/',
+                                      name,
+                                      row.date
+                                  ) + row.img
+                                : '',
+                    }));
+                    const income = await ctx.model.getIncomeByIntervalDate(ctx.store, start, end);
+                    return { finance: rows, expenditure, income };
+                },
+                { readOnly: true }
+            );
+            return success(res, data, 'Success');
         })(req, res, next);
     },
     async expenditureCategories(req, res, next) {

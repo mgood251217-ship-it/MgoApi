@@ -1,4 +1,4 @@
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const ProductHistory = require('../../models/center/ProductHistory');
 const Input = require('../../requests/center/CatalogRequest');
 

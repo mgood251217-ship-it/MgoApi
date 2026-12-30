@@ -1,21 +1,17 @@
 const pool = require('../config/db');
 const { saveStockTracking } = require('../utils/productStock');
+const transaction = require('../utils/transaction');
 
 const Product = {
     async writeCatalog(table, key, data, updating) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
+        return transaction(async (connection) => {
             const id = table === 'products' ? data.id : data.finishing_id;
             if (updating) {
                 const [[row]] = await connection.query(
                     `SELECT ${key} FROM ${table} WHERE ${key}=? AND store_id=? FOR UPDATE`,
                     [id, data.store_id]
                 );
-                if (!row) {
-                    await connection.rollback();
-                    return false;
-                }
+                if (!row) return false;
                 await connection.query(
                     `UPDATE ${table} SET category_id=?,name=?,price=?,unit_type=? WHERE ${key}=? AND store_id=?`,
                     [data.category_id, data.name, data.price, data.unit, id, data.store_id]
@@ -28,14 +24,8 @@ const Product = {
                 );
                 await saveStockTracking(connection, table, result.insertId, data);
             }
-            await connection.commit();
             return true;
-        } catch (e) {
-            await connection.rollback();
-            throw e;
-        } finally {
-            connection.release();
-        }
+        });
     },
 
     async createProduct(data) {

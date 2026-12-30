@@ -1,7 +1,7 @@
 const Input = require('../../requests/center/StockRequest');
 const ActivityReport = require('../../models/center/ActivityReport');
 const Tier = require('../ProductPriceTierController');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');

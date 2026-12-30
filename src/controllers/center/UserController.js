@@ -12,7 +12,7 @@ const {
 const { hashPassword } = require('../../utils/password');
 const { compressImage } = require('../../utils/imageHelpers');
 const env = require('../../config/env');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const publish = require('../../utils/centerCache');
 
 const { success } = require('../../utils/response');

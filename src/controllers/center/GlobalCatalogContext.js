@@ -1,5 +1,5 @@
 const Model = require('../../models/center/GlobalCatalog');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const publish = require('../../utils/centerCache');
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');

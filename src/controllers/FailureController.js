@@ -1,5 +1,4 @@
 const FailureRequest = require('../requests/FailureRequest');
-const pool = require('../config/db');
 const Failure = require('../models/Failure');
 const Reasons = require('./FailureReasonController');
 const OrderItem = require('./OrderItemController');
@@ -10,6 +9,7 @@ const BusinessError = require('../utils/BusinessError');
 const { integer, number } = require('../utils/orderValues');
 const { tracksStock, productUnitType } = require('../utils/productStock');
 const { updateStoreCache, sendMgoNotificationHeaders } = require('../utils/cacheHelpers');
+const transaction = require('../utils/transaction');
 const { success, error } = require('../utils/response');
 
 function parseSize(product, size) {
@@ -156,34 +156,21 @@ function headers(req, res) {
 const endpoint =
     (handler, write = false) =>
     async (req, res) => {
-        const connection = await pool.getConnection();
-        let saved = false;
         try {
-            if (!write) await connection.query('SET TRANSACTION READ ONLY');
-            await connection.beginTransaction();
-            const db = {
-                    query: (sql, values) =>
-                        connection.query(
-                            typeof sql === 'string'
-                                ? {
-                                      sql,
-                                      dateStrings: true,
-                                  }
-                                : sql,
-                            values
-                        ),
-                },
-                store = Number(req.user.store_id);
-            const ctx = {
-                db,
-                store,
-                model: Failure,
-                reasons: Reasons,
-                items: OrderItem.create(db, store),
-            };
-            const result = await handler(req, ctx);
-            await connection.commit();
-            saved = write;
+            const store = Number(req.user.store_id),
+                result = await transaction(
+                    async (db) => {
+                        const ctx = {
+                            db,
+                            store,
+                            model: Failure,
+                            reasons: Reasons,
+                            items: OrderItem.create(db, store),
+                        };
+                        return handler(req, ctx);
+                    },
+                    { readOnly: !write }
+                );
             if (result.modules)
                 try {
                     for (const name of result.modules) updateStoreCache(store, name);
@@ -196,18 +183,15 @@ const endpoint =
             return result.raw || (result.success ?? true)
                 ? success(res, result.data, result.raw ? 'Success' : result.message)
                 : error(res, result.message, 200, result.data ?? []);
-        } catch (error) {
-            if (!saved) await connection.rollback();
+        } catch (failure) {
             headers(req, res);
-            if (!error.business) console.error('Failure:', error.code || error.name);
+            if (!failure.business) console.error('Failure:', failure.code || failure.name);
             return error(
                 res,
-                error.business ? error.message : 'Gagal menyimpan kegagalan.',
-                error.business ? 400 : 500,
+                failure.business ? failure.message : 'Gagal menyimpan kegagalan.',
+                failure.business ? 400 : 500,
                 []
             );
-        } finally {
-            connection.release();
         }
     };
 

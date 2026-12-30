@@ -1,7 +1,7 @@
 const Checklist = require('../../models/center/Checklist');
 const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/OperationsRequest');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');

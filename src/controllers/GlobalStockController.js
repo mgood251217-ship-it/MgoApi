@@ -96,14 +96,14 @@ const endpoint =
                 console.error('Stock headers:', error.code || error.name);
             }
             return success(res, result.data ?? [], result.message ?? 'Success');
-        } catch (error) {
+        } catch (failure) {
             if (active) await connection.rollback();
-            if (!error.business) console.error('Stock:', error.code || error.name);
-            const business = error.business && (write || error.status !== 409);
+            if (!failure.business) console.error('Stock:', failure.code || failure.name);
+            const business = failure.business && (write || failure.status !== 409);
             return error(
                 res,
-                business ? error.message : ctx.failureMessage,
-                business ? error.status || 400 : 500,
+                business ? failure.message : ctx.failureMessage,
+                business ? failure.status || 400 : 500,
                 []
             );
         } finally {

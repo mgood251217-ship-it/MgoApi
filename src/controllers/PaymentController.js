@@ -1,9 +1,9 @@
 const PaymentRequest = require('../requests/PaymentRequest');
-const pool = require('../config/db');
 const Payment = require('../models/Payment');
 const Project = require('../models/Project');
 const Finance = require('../models/Finance');
 const { refreshFinance } = require('./FinanceRefreshController');
+const withTransaction = require('../utils/transaction');
 
 const BusinessError = require('../utils/BusinessError');
 const { moneyCents, moneyDecimal, formatMoneyNumber } = require('../utils/money');
@@ -60,62 +60,57 @@ const PaymentController = {
         return endpoint(async (req, res) => {
             const body = req.body || {},
                 id = PaymentRequest.validateCreate(body);
-            const connection = await pool.getConnection();
-            let data, totalCents, paidCents, totalPaidCents, complete, description;
-            try {
-                await connection.beginTransaction();
-                const db = connection,
-                    store = Number(req.user.store_id);
-                // Serialisasi pembayaran satu cabang juga melindungi rekap harian dan saldo otomatis.
-                const [[branch]] = await db.query(
-                    'SELECT store_id FROM stores WHERE store_id=? FOR UPDATE',
-                    [store]
-                );
-                if (!branch) throw new BusinessError('Order tidak ditemukan');
-                const order = await getOrder(db, id, store, true);
-                totalCents = moneyCents(order.total);
-                paidCents = moneyCents(await Payment.getPaidByOrderId(id, db));
-                if (totalCents === null || paidCents === null)
-                    throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
-                const settle = body.lunas_method != null;
-                const nominal = settle ? totalCents - paidCents : PaymentRequest.nominal(body);
-                PaymentRequest.validateNominal(nominal, settle);
-                const method = PaymentRequest.method(body, settle);
-                totalPaidCents = paidCents + nominal;
-                complete = totalPaidCents >= totalCents;
-                data = {
-                    order_id: id,
-                    store_id: store,
-                    nominal: moneyDecimal(nominal),
-                    payment_method: method,
-                    status: complete ? 'LUNAS' : 'DP',
-                    date: dateTime(),
-                };
-                if (!(await Payment.createPayment(data, db)))
-                    throw new BusinessError('Pembayaran gagal disimpan.');
-                await refreshFinance(Finance, store, data.date.slice(0, 10), db);
-                const previous = await Project.getLastProjectProcessByOrderId(id, db);
-                const process =
-                    truthy(previous) && previous !== 'BELUM BAYAR' ? previous : 'BELUM DIPROSES';
-                await Project.updateProject(
-                    {
-                        ...data,
-                        process,
-                        user_id: 0,
-                    },
-                    db
-                );
-                const status = await Project.getLastProjectStatusByOrderId(id, db);
-                description = titleCase(
-                    truthy(previous) ? previous : truthy(status) ? status : '-'
-                );
-                await connection.commit();
-            } catch (error) {
-                await connection.rollback();
-                throw error;
-            } finally {
-                connection.release();
-            }
+            const { data, totalCents, totalPaidCents, complete, description } =
+                await withTransaction(async (connection) => {
+                    const db = connection,
+                        store = Number(req.user.store_id);
+                    // Serialisasi pembayaran satu cabang juga melindungi rekap harian dan saldo otomatis.
+                    const [[branch]] = await db.query(
+                        'SELECT store_id FROM stores WHERE store_id=? FOR UPDATE',
+                        [store]
+                    );
+                    if (!branch) throw new BusinessError('Order tidak ditemukan');
+                    const order = await getOrder(db, id, store, true);
+                    const totalCents = moneyCents(order.total),
+                        paidCents = moneyCents(await Payment.getPaidByOrderId(id, db));
+                    if (totalCents === null || paidCents === null)
+                        throw new BusinessError('Nilai tagihan atau pembayaran tidak valid.');
+                    const settle = body.lunas_method != null;
+                    const nominal = settle ? totalCents - paidCents : PaymentRequest.nominal(body);
+                    PaymentRequest.validateNominal(nominal, settle);
+                    const method = PaymentRequest.method(body, settle);
+                    const totalPaidCents = paidCents + nominal,
+                        complete = totalPaidCents >= totalCents,
+                        data = {
+                            order_id: id,
+                            store_id: store,
+                            nominal: moneyDecimal(nominal),
+                            payment_method: method,
+                            status: complete ? 'LUNAS' : 'DP',
+                            date: dateTime(),
+                        };
+                    if (!(await Payment.createPayment(data, db)))
+                        throw new BusinessError('Pembayaran gagal disimpan.');
+                    await refreshFinance(Finance, store, data.date.slice(0, 10), db);
+                    const previous = await Project.getLastProjectProcessByOrderId(id, db);
+                    const process =
+                        truthy(previous) && previous !== 'BELUM BAYAR'
+                            ? previous
+                            : 'BELUM DIPROSES';
+                    await Project.updateProject(
+                        {
+                            ...data,
+                            process,
+                            user_id: 0,
+                        },
+                        db
+                    );
+                    const status = await Project.getLastProjectStatusByOrderId(id, db),
+                        description = titleCase(
+                            truthy(previous) ? previous : truthy(status) ? status : '-'
+                        );
+                    return { data, totalCents, totalPaidCents, complete, description };
+                });
             const label = complete
                 ? titleCase('LUNAS ' + data.payment_method)
                 : "<div style='font-size: 12px; line-height: 12px;'>DP: Rp " +
@@ -158,21 +153,15 @@ const PaymentController = {
         return endpoint(async (req, res) => {
             const id = PaymentRequest.orderId(req.query.order_id),
                 store = Number(req.user.store_id);
-            const connection = await pool.getConnection();
-            try {
-                // Baca total, daftar, dan jumlah dari snapshot yang sama ketika ada pembayaran bersamaan.
-                await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-                await connection.beginTransaction();
-                const db = connection,
-                    order = await getOrder(db, id, store);
-                const payments = await Payment.getPaymentByOrderId(id, db),
-                    paid = await Payment.getPaidByOrderId(id, db);
-                const totalCents = moneyCents(order.total),
-                    paidCents = moneyCents(paid);
-                await connection.commit();
-                return success(
-                    res,
-                    {
+            const data = await withTransaction(
+                async (connection) => {
+                    const db = connection,
+                        order = await getOrder(db, id, store);
+                    const payments = await Payment.getPaymentByOrderId(id, db),
+                        paid = await Payment.getPaidByOrderId(id, db);
+                    const totalCents = moneyCents(order.total),
+                        paidCents = moneyCents(paid);
+                    return {
                         payments,
                         paid,
                         is_lunas:
@@ -180,15 +169,11 @@ const PaymentController = {
                             totalCents > 0n &&
                             paidCents !== null &&
                             paidCents >= totalCents,
-                    },
-                    'Success'
-                );
-            } catch (error) {
-                await connection.rollback();
-                throw error;
-            } finally {
-                connection.release();
-            }
+                    };
+                },
+                { isolationLevel: 'REPEATABLE READ' }
+            );
+            return success(res, data, 'Success');
         })(req, res, next);
     },
 };

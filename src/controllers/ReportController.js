@@ -1,5 +1,5 @@
 const ReportRequest = require('../requests/ReportRequest');
-const pool = require('../config/db');
+const transaction = require('../utils/transaction');
 const Report = require('../models/Report');
 const Order = require('../models/Order');
 const Finance = require('../models/Finance');
@@ -18,39 +18,21 @@ const todayDate = () => dateTime().slice(0, 10);
 
 // Satu snapshot untuk seluruh bagian laporan, termasuk tanggal berbentuk string seperti PHP.
 const endpoint = (handler) => async (req, res) => {
-    const connection = await pool.getConnection();
+    const data = await transaction(
+        async (db) => {
+            req.report = db;
+            req.order = Order;
+            req.finance = Finance;
+            return handler(req, db);
+        },
+        { readOnly: true }
+    );
     try {
-        await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-        await connection.beginTransaction();
-        const db = {
-            query: (sql, values) =>
-                connection.query(
-                    typeof sql === 'string'
-                        ? {
-                              sql,
-                              dateStrings: true,
-                          }
-                        : sql,
-                    values
-                ),
-        };
-        req.report = db;
-        req.order = Order;
-        req.finance = Finance;
-        const data = await handler(req, db);
-        await connection.commit();
-        try {
-            sendMgoNotificationHeaders(res, req.user.store_id);
-        } catch (error) {
-            console.error('Report headers:', error.code || error.name);
-        }
-        return success(res, data);
+        sendMgoNotificationHeaders(res, req.user.store_id);
     } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
+        console.error('Report headers:', error.code || error.name);
     }
+    return success(res, data);
 };
 
 function phpMap(value) {

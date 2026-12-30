@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const env = require('../config/env');
 const BusinessError = require('./BusinessError');
+const transaction = require('./transaction');
 const { dateTime } = require('./orderValues');
 const key = () => crypto.createHash('sha256').update(env.jwt.secret).digest();
 function seal(text) {
@@ -139,7 +140,8 @@ async function findOrCreateFolder(parent, name, storeId) {
     });
     do {
         const response = await request('drive/v3/files?' + params);
-        if (!response.ok) throw new BusinessError('Folder Maklun di Google Drive tidak dapat dibaca.');
+        if (!response.ok)
+            throw new BusinessError('Folder Maklun di Google Drive tidak dapat dibaca.');
         const { files, nextPageToken } = await response.json();
         if (files?.[0]?.id) return files[0].id;
         if (!nextPageToken) break;
@@ -163,29 +165,28 @@ async function findOrCreateFolder(parent, name, storeId) {
 }
 
 async function folder(storeId, storeName, now = new Date()) {
-    const name = String(storeName ?? '').replace(/[\x00-\x1f/\\]/g, '-').trim() || `TOKO-${storeId}`;
+    const name =
+        String(storeName ?? '')
+            .replace(/[\x00-\x1f/\\]/g, '-')
+            .trim() || `TOKO-${storeId}`;
     const dateParts = dateTime(now).slice(0, 10).split('-');
     await accessToken();
-    const connection = await db.getConnection();
-    try {
-        await connection.beginTransaction();
-        const [[root]] = await connection.query(
-            'SELECT root_folder_id FROM mgo_drive_connection WHERE id=1 FOR UPDATE'
-        );
-        const rootId = await findOrCreateFolder('root', 'MGO_Maklun');
-        if (root.root_folder_id !== rootId)
-            await connection.query('UPDATE mgo_drive_connection SET root_folder_id=? WHERE id=1', [
-                rootId,
-            ]);
-        let id = await findOrCreateFolder(rootId, name, storeId);
-        for (const part of dateParts) id = await findOrCreateFolder(id, part);
-        await connection.commit();
-        return id;
-    } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
-    }
+    return transaction(
+        async (connection) => {
+            const [[root]] = await connection.query(
+                'SELECT root_folder_id FROM mgo_drive_connection WHERE id=1 FOR UPDATE'
+            );
+            const rootId = await findOrCreateFolder('root', 'MGO_Maklun');
+            if (root.root_folder_id !== rootId)
+                await connection.query(
+                    'UPDATE mgo_drive_connection SET root_folder_id=? WHERE id=1',
+                    [rootId]
+                );
+            let id = await findOrCreateFolder(rootId, name, storeId);
+            for (const part of dateParts) id = await findOrCreateFolder(id, part);
+            return id;
+        },
+        { pool: db }
+    );
 }
 module.exports = { request, authorize, callback, configured, redirect, folder };

@@ -1,4 +1,4 @@
-const pool = require('../config/db');
+const transaction = require('../utils/transaction');
 const FinishingMigration = require('../models/FinishingMigration');
 const ProductFinishing = require('../models/ProductFinishing');
 const { finishingIds } = require('./ProductLaserConversionController');
@@ -15,10 +15,8 @@ const references = [
 
 const FinishingMigrationController = {
     async delete(store, source) {
-        const db = await pool.getConnection(),
-            model = FinishingMigration;
-        try {
-            await db.beginTransaction();
+        await transaction(async (db) => {
+            const model = FinishingMigration;
             await db.query('SELECT administrator FROM stores WHERE store_id=? FOR UPDATE', [store]);
             const [[finishing]] = await db.query(
                 'SELECT * FROM finishings WHERE store_id=? AND finishing_id=? FOR UPDATE',
@@ -28,7 +26,7 @@ const FinishingMigrationController = {
             const usage = [];
             for (const [table, csv, snapshot, label] of references) {
                 let count = 0;
-                for (const row of await model.rows(table, store, source, csv, snapshot)) {
+                for (const row of await model.rows(table, store, source, csv, snapshot, db)) {
                     const direct = finishingIds(row[csv]).includes(source);
                     let referenced = false;
                     if (snapshot && row[snapshot]) {
@@ -57,7 +55,7 @@ const FinishingMigrationController = {
                         usage.join(', ') +
                         '. Migrasikan referensinya ke finishing pengganti sebelum dihapus. Jumlah Item Order hanya menghitung order aktif.'
                 );
-            for (const product of await model.linkedProducts(store, source)) {
+            for (const product of await model.linkedProducts(store, source, db)) {
                 const ids = ProductFinishing.ids(product.finishing_ids).filter(
                     (id) => id !== source
                 );
@@ -70,13 +68,7 @@ const FinishingMigrationController = {
                 store,
                 source,
             ]);
-            await db.commit();
-        } catch (e) {
-            await db.rollback();
-            throw e;
-        } finally {
-            db.release();
-        }
+        });
     },
     snapshotReferences(node, source, parent = '') {
         if (!node || typeof node !== 'object') return false;

@@ -1,7 +1,7 @@
 const Model = require('../../models/center/Tutorial');
 const Input = require('../../requests/center/OperationsRequest');
 const Media = require('../../utils/centerMedia');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');

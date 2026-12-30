@@ -1,6 +1,6 @@
 const Helpdesk = require('../../models/center/Helpdesk');
 const Request = require('../../requests/center/HelpdeskRequest');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const BusinessError = require('../../utils/BusinessError');
 const { success } = require('../../utils/response');

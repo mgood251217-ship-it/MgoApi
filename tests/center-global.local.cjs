@@ -14,7 +14,7 @@ let connection,
         "SELECT administrator_id,access FROM administrator WHERE access='ALL' LIMIT 1"
     );
     assert(administrator, 'Administrator ALL lokal diperlukan.');
-    const txPath = require.resolve('../src/utils/centerTransaction'),
+    const txPath = require.resolve('../src/utils/transaction'),
         cachePath = require.resolve('../src/utils/centerCache');
     require(txPath);
     require(cachePath);

@@ -21,7 +21,7 @@ let pool, connection;
         ),
         [[store]] = await db.query('SELECT store_id FROM stores ORDER BY store_id LIMIT 1');
     assert(administrator && store);
-    const txPath = require.resolve('../src/utils/centerTransaction');
+    const txPath = require.resolve('../src/utils/transaction');
     require(txPath);
     const original = require.cache[txPath].exports;
     require.cache[txPath].exports = (work) => work(db);

@@ -1,6 +1,6 @@
 const LoginActivity = require('../../models/center/LoginActivity');
 const Request = require('../../requests/center/LoginActivityRequest');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 
 const BusinessError = require('../../utils/BusinessError');
 const { success } = require('../../utils/response');

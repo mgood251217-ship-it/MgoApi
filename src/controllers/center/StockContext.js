@@ -1,7 +1,7 @@
 const GlobalStock = require('../../models/center/GlobalStock');
 const Stores = require('../../models/center/Store');
 const Input = require('../../requests/center/StockRequest');
-const transaction = require('../../utils/centerTransaction');
+const transaction = require('../../utils/transaction');
 const publish = require('../../utils/centerCache');
 const { success } = require('../../utils/response');
 const BusinessError = require('../../utils/BusinessError');

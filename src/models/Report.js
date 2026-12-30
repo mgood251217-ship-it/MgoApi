@@ -174,7 +174,7 @@ const Report = {
                 p.order_id,
                 o.nomorator,
                 o.customer_name,
-                o.system,
+                o.\`system\`,
                 p.nominal,
                 p.payment_method,
                 p.status,
@@ -183,7 +183,7 @@ const Report = {
             FROM payment p
             JOIN orders o ON p.order_id = o.order_id
             WHERE o.store_id = ? AND p.date BETWEEN ? AND ?
-            ORDER BY o.system ASC, p.date ASC`;
+            ORDER BY o.\`system\` ASC, p.date ASC`;
         const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
         return rows;
     },
@@ -253,7 +253,7 @@ const Report = {
 
     async getTransactionOrders(storeId, start, end, search) {
         const filter = search !== '' ? 'AND (o.nomorator=? OR o.customer_name LIKE ?)' : '';
-        const sql = `SELECT o.order_id,o.nomorator,o.nomor,o.customer_name,o.date,o.total,o.system,u.name AS operator FROM orders o LEFT JOIN users u ON o.user_id=u.user_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? ${filter} ORDER BY o.system ASC,o.order_id DESC`;
+        const sql = `SELECT o.order_id,o.nomorator,o.nomor,o.customer_name,o.date,o.total,o.\`system\`,u.name AS operator FROM orders o LEFT JOIN users u ON o.user_id=u.user_id WHERE o.store_id=? AND o.date BETWEEN ? AND ? ${filter} ORDER BY o.\`system\` ASC,o.order_id DESC`;
         const values = [storeId, start, end];
         if (search !== '') values.push(search, '%' + search + '%');
         const [rows] = await pool.query({ sql, dateStrings: true }, values);

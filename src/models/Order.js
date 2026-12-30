@@ -14,7 +14,7 @@ const Order = {
 
     async createOrder(data, db = pool) {
         const [result] = await db.query(
-            'INSERT INTO orders (store_id, nomorator, customer_name, nomor, total, deadline, user_id, system, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO orders (store_id, nomorator, customer_name, nomor, total, deadline, user_id, `system`, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 data.store_id,
                 data.nomorator,
@@ -32,7 +32,7 @@ const Order = {
 
     async updateOrder(data, db = pool) {
         await db.query(
-            'UPDATE orders SET customer_name=?,nomor=?,deadline=?,user_id=?,date=?,system=? WHERE order_id=? AND store_id=?',
+            'UPDATE orders SET customer_name=?,nomor=?,deadline=?,user_id=?,date=?,`system`=? WHERE order_id=? AND store_id=?',
             [
                 data.customer_name,
                 data.nomor,
@@ -54,7 +54,7 @@ const Order = {
 
     async archiveOrder(order, administratorId, date, db = pool) {
         await db.query(
-            'INSERT INTO deleted_orders (order_id, store_id, nomorator, nomor, customer_name, total, deadline, user_id, system, date, deleted_by, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO deleted_orders (order_id, store_id, nomorator, nomor, customer_name, total, deadline, user_id, `system`, date, deleted_by, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 order.order_id,
                 order.store_id,
@@ -367,7 +367,7 @@ const Order = {
         let where = 'store_id=? AND date BETWEEN ? AND ?',
             values = [store, start, end];
         if (!all) {
-            where += ' AND system=?';
+            where += ' AND `system`=?';
             values.push(system);
         }
         if (search !== '') {
@@ -401,7 +401,7 @@ const Order = {
         let query = `SELECT * FROM orders WHERE ${where} ORDER BY order_id DESC`;
         if (search === '' && limit > 0) {
             if (all) {
-                query = `(SELECT * FROM orders WHERE ${where} AND system='OFFLINE' ORDER BY order_id DESC LIMIT ?) UNION ALL (SELECT * FROM orders WHERE ${where} AND system='ONLINE' ORDER BY order_id DESC LIMIT ?)`;
+                query = `(SELECT * FROM orders WHERE ${where} AND \`system\`='OFFLINE' ORDER BY order_id DESC LIMIT ?) UNION ALL (SELECT * FROM orders WHERE ${where} AND \`system\`='ONLINE' ORDER BY order_id DESC LIMIT ?)`;
                 values = [...values, Math.trunc(limit), ...values, Math.trunc(limit)];
             } else {
                 query += ' LIMIT ?';

@@ -65,7 +65,7 @@ async function transaction(req, work) {
 async function nomorator(items, system) {
     await items.db.query('SELECT store_id FROM stores WHERE store_id=? FOR UPDATE', [items.store]);
     const [[old]] = await items.db.query(
-        'SELECT session,last_nomorator FROM nomorator_sessions WHERE store_id=? AND system=? ORDER BY session DESC LIMIT 1 FOR UPDATE',
+        'SELECT session,last_nomorator FROM nomorator_sessions WHERE store_id=? AND `system`=? ORDER BY session DESC LIMIT 1 FOR UPDATE',
         [items.store, system]
     );
     const start = system === 'OFFLINE' ? 100001 : 200001,
@@ -74,12 +74,12 @@ async function nomorator(items, system) {
         next = old && Number(old.last_nomorator) < max ? Number(old.last_nomorator) + 1 : start;
     if (!old || Number(old.last_nomorator) >= max)
         await items.db.query(
-            'INSERT INTO nomorator_sessions (store_id,system,session,last_nomorator) VALUES (?,?,?,?)',
+            'INSERT INTO nomorator_sessions (store_id,`system`,session,last_nomorator) VALUES (?,?,?,?)',
             [items.store, system, session, next]
         );
     else
         await items.db.query(
-            'UPDATE nomorator_sessions SET last_nomorator=? WHERE store_id=? AND system=? AND session=?',
+            'UPDATE nomorator_sessions SET last_nomorator=? WHERE store_id=? AND `system`=? AND session=?',
             [next, items.store, system, session]
         );
     return String(next).padStart(6, '0');

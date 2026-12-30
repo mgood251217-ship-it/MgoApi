@@ -14,7 +14,7 @@ const Finance = {
     async getOrderSystemsByIds(store, ids) {
         if (!ids.length) return [];
         const [rows] = await pool.query(
-            'SELECT order_id,system FROM orders WHERE order_id IN (?) AND store_id=?',
+            'SELECT order_id,`system` FROM orders WHERE order_id IN (?) AND store_id=?',
             [ids, store]
         );
         return rows;

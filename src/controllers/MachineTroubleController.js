@@ -38,8 +38,9 @@ function fields(body, storeId, troubleId = null) {
     if (!damage) throw new BusinessError('Kerusakan wajib diisi.');
     if (damage.length > 10000) throw new BusinessError('Deskripsi kerusakan terlalu panjang.');
     const repair = String(body.repair ?? '').trim();
+    const replacedComponents = String(body.replaced_components ?? '').trim();
     const notes = String(body.notes ?? '').trim();
-    if (repair.length > 10000 || notes.length > 10000)
+    if (repair.length > 10000 || replacedComponents.length > 10000 || notes.length > 10000)
         throw new BusinessError('Keterangan terlalu panjang.');
     return {
         trouble_id: troubleId,
@@ -49,6 +50,7 @@ function fields(body, storeId, troubleId = null) {
         occurred_date: occurredDay,
         damage,
         repair,
+        replaced_components: replacedComponents,
         repair_date: day(body.repair_date, true),
         notes,
         created_by: null,

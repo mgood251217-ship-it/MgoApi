@@ -9,7 +9,7 @@ const MachineTrouble = {
             values.push(machineId);
         }
         const [rows] = await pool.query(
-            `SELECT t.trouble_id,t.store_id,t.machine_id,DATE_FORMAT(t.occurred_at,'%Y-%m-%d %H:%i:%s') AS occurred_at,t.damage,t.repair,DATE_FORMAT(t.repair_date,'%Y-%m-%d') AS repair_date,t.notes,t.created_by,t.created_at,t.updated_at,m.name AS machine_name,m.type AS machine_type,s.name AS store_name FROM machine_troubles t JOIN machine m ON m.machine_id=t.machine_id AND m.store_id=t.store_id JOIN stores s ON s.store_id=t.store_id ${where} ORDER BY t.occurred_at DESC,t.trouble_id DESC`,
+            `SELECT t.trouble_id,t.store_id,t.machine_id,DATE_FORMAT(t.occurred_at,'%Y-%m-%d %H:%i:%s') AS occurred_at,t.damage,t.repair,t.replaced_components,DATE_FORMAT(t.repair_date,'%Y-%m-%d') AS repair_date,t.notes,t.created_by,t.created_at,t.updated_at,m.name AS machine_name,m.type AS machine_type,s.name AS store_name FROM machine_troubles t JOIN machine m ON m.machine_id=t.machine_id AND m.store_id=t.store_id JOIN stores s ON s.store_id=t.store_id ${where} ORDER BY t.occurred_at DESC,t.trouble_id DESC`,
             values
         );
         if (!rows.length) return [];
@@ -40,13 +40,14 @@ const MachineTrouble = {
 
     async create(data) {
         const [result] = await pool.query(
-            'INSERT INTO machine_troubles (store_id,machine_id,occurred_at,damage,repair,repair_date,notes,created_by) VALUES (?,?,?,?,?,?,?,?)',
+            'INSERT INTO machine_troubles (store_id,machine_id,occurred_at,damage,repair,replaced_components,repair_date,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?)',
             [
                 data.store_id,
                 data.machine_id,
                 data.occurred_at,
                 data.damage,
                 data.repair,
+                data.replaced_components,
                 data.repair_date,
                 data.notes,
                 data.created_by,
@@ -57,11 +58,12 @@ const MachineTrouble = {
 
     async update(data) {
         const [result] = await pool.query(
-            'UPDATE machine_troubles SET occurred_at=?,damage=?,repair=?,repair_date=?,notes=? WHERE trouble_id=? AND store_id=?',
+            'UPDATE machine_troubles SET occurred_at=?,damage=?,repair=?,replaced_components=?,repair_date=?,notes=? WHERE trouble_id=? AND store_id=?',
             [
                 data.occurred_at,
                 data.damage,
                 data.repair,
+                data.replaced_components,
                 data.repair_date,
                 data.notes,
                 data.trouble_id,
@@ -73,7 +75,7 @@ const MachineTrouble = {
 
     async find(troubleId, storeId) {
         const [[row]] = await pool.query(
-            `SELECT t.trouble_id,t.store_id,t.machine_id,DATE_FORMAT(t.occurred_at,'%Y-%m-%d %H:%i:%s') AS occurred_at,t.damage,t.repair,DATE_FORMAT(t.repair_date,'%Y-%m-%d') AS repair_date,t.notes,t.created_by,t.created_at,t.updated_at,s.name AS store_name FROM machine_troubles t JOIN stores s ON s.store_id=t.store_id WHERE t.trouble_id=? AND t.store_id=? LIMIT 1`,
+            `SELECT t.trouble_id,t.store_id,t.machine_id,DATE_FORMAT(t.occurred_at,'%Y-%m-%d %H:%i:%s') AS occurred_at,t.damage,t.repair,t.replaced_components,DATE_FORMAT(t.repair_date,'%Y-%m-%d') AS repair_date,t.notes,t.created_by,t.created_at,t.updated_at,s.name AS store_name FROM machine_troubles t JOIN stores s ON s.store_id=t.store_id WHERE t.trouble_id=? AND t.store_id=? LIMIT 1`,
             [troubleId, storeId]
         );
         if (!row) return null;

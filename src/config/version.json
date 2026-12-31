@@ -4,6 +4,7 @@
   "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0_x64-setup.exe",
   "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0.apk",
   "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0_amd64.deb",
+  "download_url_macos": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0_universal.dmg",
   "force_update": false,
   "release_notes": [
     "🧾 feat: Custom Tampilan Kwitansi: Menambahkan pengaturan untuk menyesuaikan tampilan kwitansi, mulai dari ukuran font, jenis font, logo pada nota, dan pengaturan lainnya supaya hasil cetak bisa disesuaikan dengan kebutuhan toko.",

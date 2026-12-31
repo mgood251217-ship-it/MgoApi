@@ -146,6 +146,8 @@ const AuthController = {
                         show_desktop_promo: true,
                         download_url_desktop: version.download_url ?? null,
                         download_url_mobile: version.download_url_mobile ?? null,
+                        download_url_linux: version.download_url_linux ?? null,
+                        download_url_macos: version.download_url_macos ?? null,
                     };
                 } catch (error) {
                     if (!['ENOENT', 'ENOTDIR'].includes(error.code))

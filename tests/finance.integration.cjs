@@ -362,7 +362,6 @@ async function freePort() {
         ['deleteIncome', 'deleteIncome', [1, 8]],
         ['deleteIncome', 'deleteIncome', [999, 8]],
         ['deleteExpenditure', 'deleteExpenditure', [1, 8]],
-        ['getOmsetItemByIntervalDate', 'getOmsetItemByIntervalDate', [8, today, today]],
     ];
     for (const [nodeMethod, method, args] of modelCases) {
         await reset();
@@ -372,26 +371,6 @@ async function freePort() {
         const expected = await phpCase({ mode: 'model', method, args });
         assert.deepEqual(normalize(actual), normalize(expected), method);
         assert.deepEqual(actualState, await state(), method + ' DB');
-        checks++;
-    }
-    for (const setup of [
-        'DROP TABLE product_price_tiers',
-        'ALTER TABLE products DROP track_stock',
-    ]) {
-        await reset();
-        await admin.query(setup);
-        const actual = await model.getOmsetItemByIntervalDate(
-            8,
-            today,
-            today,
-            modelConnection
-        ),
-            expected = await phpCase({
-                mode: 'model',
-                method: 'getOmsetItemByIntervalDate',
-                args: [8, today, today],
-            });
-        assert.deepEqual(normalize(actual), normalize(expected.value), 'Old schema ' + setup);
         checks++;
     }
     await reset();

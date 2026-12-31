@@ -120,24 +120,37 @@ const Finance = {
         return true;
     },
 
-    async getOmsetItemByIntervalDate(store, start, end) {
-        const [rows] = await pool.query(
-            `SELECT p.name AS nama_barang,p.unit_type AS satuan,COALESCE(SUM(CASE
-      WHEN p.unit_type='KG' AND UPPER(TRIM(oi.size)) REGEXP '^[0-9]+([.][0-9]+)?[[:space:]]*KG$' THEN oi.quantity*CAST(TRIM(SUBSTRING_INDEX(UPPER(oi.size),'KG',1)) AS DECIMAL(15,4))
-      WHEN p.unit_type='M' AND oi.size LIKE '%x%' THEN oi.quantity*CAST(SUBSTRING_INDEX(oi.size,'x',1) AS DECIMAL(10,4))*CAST(SUBSTRING_INDEX(oi.size,'x',-1) AS DECIMAL(10,4))
-      ELSE oi.quantity END),0) AS total_terjual,COALESCE(SUM(oi.amount),0) AS total_omset
+    async getOmsetItemRowsByIntervalDate(store, start, end) {
+        try {
+            const [rows] = await pool.query(
+                `SELECT p.product_id,p.name,p.unit_type,oi.product_variant_id,oi.quantity,oi.size,oi.amount,oi.product_variant_data,v.options_json
       FROM products p INNER JOIN order_items oi ON oi.product_id=p.product_id AND oi.store_id=? INNER JOIN orders o ON oi.order_id=o.order_id AND o.store_id=?
-      WHERE p.store_id=? AND p.track_stock=1 AND DATE(o.date) BETWEEN ? AND ? GROUP BY p.product_id ORDER BY total_omset DESC`,
-            [store, store, store, start, end]
-        );
-        const [finishing] = await pool.query(
+      LEFT JOIN product_variants v ON v.id=COALESCE(oi.product_variant_id,JSON_EXTRACT(IF(JSON_VALID(oi.product_variant_data),oi.product_variant_data,'{}'),'$.id'),0) AND v.product_id=p.product_id AND v.store_id=p.store_id
+      WHERE p.store_id=? AND oi.store_id=? AND o.store_id=? AND DATE(o.date) BETWEEN ? AND ?`,
+                [store, store, store, store, store, start, end]
+            );
+            return rows;
+        } catch (error) {
+            if (!['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE'].includes(error.code)) throw error;
+            const [rows] = await pool.query(
+                `SELECT p.product_id,p.name,p.unit_type,oi.quantity,oi.size,oi.amount
+      FROM products p INNER JOIN order_items oi ON oi.product_id=p.product_id AND oi.store_id=? INNER JOIN orders o ON oi.order_id=o.order_id AND o.store_id=?
+      WHERE p.store_id=? AND oi.store_id=? AND o.store_id=? AND DATE(o.date) BETWEEN ? AND ?`,
+                [store, store, store, store, store, start, end]
+            );
+            return rows;
+        }
+    },
+
+    async getOmsetFinishingRowsByIntervalDate(store, start, end) {
+        const [rows] = await pool.query(
             `SELECT oi.judul AS nama_barang,JSON_UNQUOTE(JSON_EXTRACT(oi.tier_price_data,'$.standalone_finishing.unit_type')) AS satuan,
       SUM(oi.quantity*COALESCE(JSON_EXTRACT(oi.tier_price_data,'$.factor'),1)) AS total_terjual,SUM(oi.amount) AS total_omset
       FROM order_items oi JOIN orders o ON o.order_id=oi.order_id AND o.store_id=oi.store_id WHERE oi.store_id=? AND oi.product_id IS NULL AND DATE(o.date) BETWEEN ? AND ?
       AND JSON_EXTRACT(IF(JSON_VALID(oi.tier_price_data),oi.tier_price_data,'{}'),'$.standalone_finishing') IS NOT NULL GROUP BY oi.finishing,oi.judul,satuan`,
             [store, start, end]
         );
-        return rows.concat(finishing).sort((a, b) => Number(b.total_omset) - Number(a.total_omset));
+        return rows;
     },
 
     async getExpenditureCategories() {

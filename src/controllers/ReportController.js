@@ -16,6 +16,82 @@ const fs = require('fs/promises');
 
 const todayDate = () => dateTime().slice(0, 10);
 
+function parseOmsetJson(value) {
+    if (!value) return null;
+    if (typeof value === 'object') return value;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return null;
+    }
+}
+
+function omsetVariantLabel(row) {
+    const options = parseOmsetJson(row.options_json);
+    if (options && typeof options === 'object') {
+        const label = Object.values(options).filter(Boolean).join(' / ');
+        if (label) return label;
+    }
+    const snapshot = parseOmsetJson(row.product_variant_data);
+    const snapshotOptions = snapshot?.options ?? snapshot?.legacy_options;
+    if (snapshotOptions && typeof snapshotOptions === 'object') {
+        const label = Object.values(snapshotOptions).filter(Boolean).join(' / ');
+        if (label) return label;
+    }
+    return snapshot?.label ? String(snapshot.label) : '';
+}
+
+function aggregateOmsetItems(rows, finishingRows) {
+    const grouped = new Map();
+    for (const row of rows) {
+        const snapshot = parseOmsetJson(row.product_variant_data);
+        const variantId = Number(row.product_variant_id || snapshot?.id || 0);
+        const key = `${row.product_id}:${variantId}`;
+        const label = variantId ? omsetVariantLabel(row) : '';
+        const name = String(row.name || '').trim();
+        const namaBarang = name + (variantId
+            ? ` - ${label || 'Varian #' + variantId}`
+            : '');
+        const current = grouped.get(key) || {
+            nama_barang: namaBarang,
+            satuan: row.unit_type,
+            total_terjual: 0,
+            total_omset: 0,
+            decimal_terjual: false,
+        };
+        const quantity = Number(row.quantity) || 0;
+        const size = String(row.size || '').trim();
+        let sold = quantity;
+        if (String(row.unit_type).toUpperCase() === 'KG') {
+            const kg = size.match(/^([\d.]+)\s*kg$/i);
+            if (kg) {
+                sold = quantity * Number(kg[1]);
+                current.decimal_terjual = true;
+            }
+        } else if (['M', 'M2'].includes(String(row.unit_type).toUpperCase()) && size.includes('x')) {
+            const dimensions = size.match(/^([\d.]+)\s*[x×]\s*([\d.]+)(?:\s*(?:m|cm|m2|cm2))?$/i);
+            if (dimensions) {
+                sold = quantity * Number(dimensions[1]) * Number(dimensions[2]);
+                current.decimal_terjual = true;
+            }
+        }
+        current.total_terjual += sold;
+        current.total_omset += Number(row.amount) || 0;
+        grouped.set(key, current);
+    }
+    const aggregated = [...grouped.values()].map((row) => ({
+        nama_barang: row.nama_barang,
+        satuan: row.satuan,
+        total_terjual: row.decimal_terjual
+            ? row.total_terjual.toFixed(4)
+            : String(row.total_terjual),
+        total_omset: row.total_omset.toFixed(2),
+    }));
+    return aggregated.concat(finishingRows).sort(
+        (a, b) => Number(b.total_omset) - Number(a.total_omset)
+    );
+}
+
 // Satu snapshot untuk seluruh bagian laporan, termasuk tanggal berbentuk string seperti PHP.
 const endpoint = (handler) => async (req, res) => {
     const data = await transaction(
@@ -353,7 +429,19 @@ const ReportController = {
     async omsetItem(req, res, next) {
         return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req);
-            return req.finance.getOmsetItemByIntervalDate(req.user.store_id, startDate, endDate);
+            const [rows, finishingRows] = await Promise.all([
+                req.finance.getOmsetItemRowsByIntervalDate(
+                    req.user.store_id,
+                    startDate,
+                    endDate
+                ),
+                req.finance.getOmsetFinishingRowsByIntervalDate(
+                    req.user.store_id,
+                    startDate,
+                    endDate
+                ),
+            ]);
+            return aggregateOmsetItems(rows, finishingRows);
         })(req, res, next);
     },
     async productUsed(req, res, next) {

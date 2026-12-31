@@ -33,6 +33,21 @@ const legacyActions = {
         middlewares: mw,
         handler: reportController.transactionsCapture,
     },
+    transactions_daily: {
+        method: 'GET',
+        middlewares: mw,
+        handler: reportController.transactionsDaily,
+    },
+    transactions_monthly: {
+        method: 'GET',
+        middlewares: mw,
+        handler: reportController.transactionsMonthly,
+    },
+    transactions_settlement: {
+        method: 'GET',
+        middlewares: mw,
+        handler: reportController.transactionsSettlement,
+    },
     order_analysis: {
         method: 'GET',
         middlewares: mw,
@@ -86,6 +101,21 @@ router.get(
     '/reports/transactions/capture',
     ...legacyActions.transactions_capture.middlewares,
     legacyActions.transactions_capture.handler
+);
+router.get(
+    '/reports/transactions/daily',
+    ...legacyActions.transactions_daily.middlewares,
+    legacyActions.transactions_daily.handler
+);
+router.get(
+    '/reports/transactions/monthly',
+    ...legacyActions.transactions_monthly.middlewares,
+    legacyActions.transactions_monthly.handler
+);
+router.get(
+    '/reports/transactions/settlement',
+    ...legacyActions.transactions_settlement.middlewares,
+    legacyActions.transactions_settlement.handler
 );
 router.get(
     '/reports/orders/analysis',

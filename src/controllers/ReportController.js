@@ -195,11 +195,12 @@ function captureData(rawPayments, dpResult) {
                 TF: 0,
             };
         }
+
         rekapPerTanggal[tanggalBayar].total_nominal += nominal;
         rekapPerTanggal[tanggalBayar].jumlah_transaksi += 1;
         if (!uniqueOrdersPerDay[tanggalBayar]) uniqueOrdersPerDay[tanggalBayar] = {};
         uniqueOrdersPerDay[tanggalBayar][oid] = true;
-        if (method === 'TF' || method === 'TRANSFER') {
+        if (method === 'TF') {
             rekapPerTanggal[tanggalBayar].TF += nominal;
             totalRekapTf += nominal;
         } else {
@@ -219,7 +220,7 @@ function captureData(rawPayments, dpResult) {
             statusLabel = 'LUNAS';
         }
         row.status_label = statusLabel;
-        if (method === 'TF' || method === 'TRANSFER') {
+        if (method === 'TF') {
             harianTf += nominal;
         } else {
             harianCash += nominal;
@@ -234,7 +235,7 @@ function captureData(rawPayments, dpResult) {
             row.dp_nominal = punyaDp ? dp.dp_nominal : 0;
             row.dp_method = punyaDp ? dp.dp_method : '-';
             row.dp_date = punyaDp ? dp.dp_date : '-';
-            if (method === 'TF' || method === 'TRANSFER') {
+            if (method === 'TF') {
                 pelunasanTf += nominal;
             } else {
                 pelunasanCash += nominal;
@@ -397,6 +398,112 @@ const ReportController = {
                 ...new Set(rawPayments.map((row) => row.order_id)),
             ]);
             return captureData(rawPayments, dpResult);
+        })(req, res, next);
+    },
+    async transactionsDaily(req, res, next) {
+        return endpoint(async (req) => {
+            const { startDate, endDate } = ReportRequest.dateRange(req),
+                rawPayments = await Report.getPaymentsByIntervalDate(
+                    req.user.store_id,
+                    startDate,
+                    endDate
+                );
+            const dpResult = await Report.getFirstPayments([
+                ...new Set(rawPayments.map((row) => row.order_id)),
+            ]);
+            const dpData = Object.fromEntries(dpResult.map((row) => [row.order_id, row]));
+            const data = [];
+            let totalTf = 0;
+            let totalCash = 0;
+            rawPayments.forEach((rowOrig) => {
+                const row = { ...rowOrig };
+                const oid = row.order_id;
+                const status = String(row.status).toUpperCase();
+                const pCount = dpData[oid]?.total_frekuensi_bayar || 1;
+                const tanggalBayar = String(row.payment_date).slice(0, 10);
+                const tanggalOrder = String(row.order_date).slice(0, 10);
+                const nominal = Number(row.nominal);
+                const method = String(row.payment_method || '').trim().toUpperCase();
+                let statusLabel;
+                if (status === 'LUNAS' && pCount > 1) statusLabel = 'PELUNASAN';
+                else if (status === 'DP') statusLabel = 'BAYAR DP';
+                else if (tanggalBayar > tanggalOrder) statusLabel = 'PELUNASAN';
+                else statusLabel = 'LUNAS';
+                row.status_label = statusLabel;
+                if (method === 'TF') totalTf += nominal;
+                else totalCash += nominal;
+                data.push(row);
+            });
+            return {
+                harian: {
+                    data,
+                    total_tf: totalTf,
+                    total_cash: totalCash,
+                    grand_total: totalTf + totalCash,
+                },
+            };
+        })(req, res, next);
+    },
+    async transactionsMonthly(req, res, next) {
+        return endpoint(async (req) => {
+            const { startDate, endDate } = ReportRequest.dateRange(req),
+                rows = await Report.getMonthlyTransactionSummary(
+                    req.user.store_id,
+                    startDate,
+                    endDate
+                );
+            const dataPerTanggal = rows.map((row) => ({
+                tanggal: String(row.tanggal).slice(0, 10),
+                total_nominal: Number(row.total_nominal) || 0,
+                jumlah_order: Number(row.jumlah_order) || 0,
+                jumlah_transaksi: Number(row.jumlah_transaksi) || 0,
+                CASH: Number(row.CASH) || 0,
+                TF: Number(row.TF) || 0,
+            }));
+            const totals = rows[0] || {};
+            return {
+                rekap: {
+                    data_per_tanggal: dataPerTanggal,
+                    total_bulan: Number(totals.total_bulan) || 0,
+                    total_bulan_tf: Number(totals.total_bulan_tf) || 0,
+                    total_bulan_cash: Number(totals.total_bulan_cash) || 0,
+                    total_transaksi_all: Number(totals.total_transaksi_all) || 0,
+                },
+            };
+        })(req, res, next);
+    },
+    async transactionsSettlement(req, res, next) {
+        return endpoint(async (req) => {
+            const { startDate, endDate } = ReportRequest.dateRange(req),
+                rows = await Report.getSettlementTransactions(
+                    req.user.store_id,
+                    startDate,
+                    endDate
+                );
+            const data = [];
+            let totalTf = 0;
+            let totalCash = 0;
+            rows.forEach((rowOrig) => {
+                const row = { ...rowOrig };
+                const nominal = Number(row.nominal);
+                const method = String(row.payment_method || '').trim().toUpperCase();
+                const punyaDp = Number(row.total_frekuensi_bayar) > 1;
+                row.status_label = 'PELUNASAN';
+                row.dp_nominal = punyaDp ? row.dp_nominal : 0;
+                row.dp_method = punyaDp ? row.dp_method : '-';
+                row.dp_date = punyaDp ? row.dp_date : '-';
+                if (method === 'TF') totalTf += nominal;
+                else totalCash += nominal;
+                data.push(row);
+            });
+            return {
+                pelunasan: {
+                    data,
+                    total_tf: totalTf,
+                    total_cash: totalCash,
+                    grand_total: totalTf + totalCash,
+                },
+            };
         })(req, res, next);
     },
     async orderAnalysis(req, res, next) {

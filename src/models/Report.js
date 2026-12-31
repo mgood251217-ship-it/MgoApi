@@ -158,6 +158,68 @@ const Report = {
         return rows;
     },
 
+    async getMonthlyTransactionSummary(storeId, startDate, endDate) {
+        const sql = `WITH daily AS (
+            SELECT
+                DATE(p.date) AS tanggal,
+                COALESCE(SUM(p.nominal),0) AS total_nominal,
+                COUNT(DISTINCT p.order_id) AS jumlah_order,
+                COUNT(*) AS jumlah_transaksi,
+                COALESCE(SUM(CASE WHEN UPPER(TRIM(p.payment_method)) IN ('TF','TRANSFER') THEN p.nominal ELSE 0 END),0) AS TF,
+                COALESCE(SUM(CASE WHEN UPPER(TRIM(p.payment_method)) IN ('TF','TRANSFER') THEN 0 ELSE p.nominal END),0) AS CASH
+            FROM payment p
+            JOIN orders o ON p.order_id=o.order_id
+            WHERE o.store_id=? AND p.date BETWEEN ? AND ?
+            GROUP BY DATE(p.date)
+        )
+        SELECT
+            tanggal,total_nominal,jumlah_order,jumlah_transaksi,CASH,TF,
+            SUM(total_nominal) OVER() AS total_bulan,
+            SUM(TF) OVER() AS total_bulan_tf,
+            SUM(CASH) OVER() AS total_bulan_cash,
+            SUM(jumlah_transaksi) OVER() AS total_transaksi_all
+        FROM daily
+        ORDER BY tanggal`;
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
+        return rows;
+    },
+
+    async getSettlementTransactions(storeId, startDate, endDate) {
+        const sql = `WITH current_payments AS (
+            SELECT
+                p.payment_id,p.order_id,o.nomorator,o.customer_name,o.\`system\`,
+                p.nominal,p.payment_method,p.status,
+                p.date AS payment_date,o.date AS order_date,
+                ROW_NUMBER() OVER(
+                    PARTITION BY p.order_id
+                    ORDER BY p.date DESC,p.payment_id DESC
+                ) AS latest_rn
+            FROM payment p
+            JOIN orders o ON p.order_id=o.order_id
+            WHERE o.store_id=? AND p.date BETWEEN ? AND ?
+              AND UPPER(TRIM(p.status))!='DP'
+              AND DATE(p.date)>DATE(o.date)
+        ),
+        payment_history AS (
+            SELECT
+                payment_id,order_id,nominal,payment_method,date,
+                COUNT(*) OVER(PARTITION BY order_id) AS total_frekuensi_bayar,
+                ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date ASC,payment_id ASC) AS rn
+            FROM payment
+            WHERE order_id IN (SELECT order_id FROM current_payments)
+        )
+        SELECT
+            c.order_id,c.nomorator,c.customer_name,c.\`system\`,c.nominal,c.payment_method,c.status,
+            c.payment_date,c.order_date,f.total_frekuensi_bayar,
+            f.nominal AS dp_nominal,f.payment_method AS dp_method,f.date AS dp_date
+        FROM current_payments c
+        JOIN payment_history f ON f.order_id=c.order_id AND f.rn=1
+        WHERE c.latest_rn=1
+        ORDER BY c.\`system\` ASC,c.payment_date ASC`;
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
+        return rows;
+    },
+
     async getFirstPayments(ids) {
         if (!ids.length) return [];
         const sql = `WITH ranked_payments AS (SELECT order_id,nominal,payment_method,date,ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date ASC) AS rn,COUNT(*) OVER(PARTITION BY order_id) AS total_frekuensi_bayar FROM payment WHERE order_id IN (?)) SELECT order_id,nominal AS dp_nominal,payment_method AS dp_method,date AS dp_date,total_frekuensi_bayar FROM ranked_payments WHERE rn=1`;

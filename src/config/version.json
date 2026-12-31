@@ -1,17 +1,17 @@
 {
-  "version": "2.1.9",
-  "min_required_version": "2.1.9",
-  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9_x64-setup.exe",
-  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9.apk",
-  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.1.9/MgoDesktop_2.1.9_amd64.deb",
+  "version": "2.2.0",
+  "min_required_version": "2.2.0",
+  "download_url": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0_x64-setup.exe",
+  "download_url_mobile": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0.apk",
+  "download_url_linux": "https://github.com/mgood251217-ship-it/MgoApp/releases/download/v2.2.0/MgoDesktop_2.2.0_amd64.deb",
   "force_update": false,
   "release_notes": [
-    "🖥️ feat: Dukungan Linux: Menambahkan link download khusus Linux dengan format .deb agar aplikasi bisa diinstal pada sistem Linux.",
-    "🔧 feat: Pencatatan Trouble Mesin: Menambahkan fitur untuk mencatat masalah atau kendala pada mesin supaya riwayat kerusakan dan penanganannya lebih mudah dipantau.",
-    "🖼️ feat: Preview Gambar Interaktif: Menambahkan fitur preview gambar yang bisa diperbesar, diperkecil, dan digeser ke berbagai arah supaya detail gambar lebih mudah dilihat.",
-    "🪟 update: Confirm Dialog Menggunakan Modal: Mengganti dialog konfirmasi yang sebelumnya menggunakan alert menjadi modal agar tampilannya lebih rapi dan nyaman digunakan.",
-    "📱 fix: Perbaikan Tampilan Tabel Stok Opname: Merapikan tampilan tabel stok opname supaya lebih nyaman digunakan di layar HP dan tidak melebar keluar area tampilan.",
-    "🛠️ fix: Perbaikan Pesan Error: Memperjelas pesan respons error supaya pengguna lebih mudah memahami penyebab masalah yang terjadi.",
-    "📝 update: Perbaikan Layout Update Notes: Merapikan tampilan catatan update supaya informasi perubahan versi lebih mudah dibaca dan dipahami."
+    "🧾 feat: Custom Tampilan Kwitansi: Menambahkan pengaturan untuk menyesuaikan tampilan kwitansi, mulai dari ukuran font, jenis font, logo pada nota, dan pengaturan lainnya supaya hasil cetak bisa disesuaikan dengan kebutuhan toko.",
+    "🔄 update: Dukungan Method PUT & DELETE: Memperbarui sistem route agar sekarang mendukung method GET, POST, PUT, dan DELETE, sehingga proses pengelolaan data lebih lengkap.",
+    "💰 feat: Harga Dasar Produk Maklun: Menambahkan pengaturan harga dasar untuk produk maklun supaya penentuan harga pekerjaan maklun lebih mudah dan terstruktur.",
+    "🔧 feat: Komponen Penggantian Trouble Mesin: Menambahkan pencatatan komponen yang diganti saat terjadi trouble mesin supaya riwayat perbaikan dan penggunaan sparepart lebih mudah dipantau.",
+    "📊 fix: Perbaikan Perhitungan Omset Item: Memperbaiki perhitungan omset item yang sebelumnya melewatkan kategori Tekstil dan varian produk supaya data omset lebih akurat.",
+    "📅 fix: Perbaikan Query Transaksi: Memperbaiki query transaksi harian, bulanan, dan pelunasan lama supaya data transaksi dapat ditampilkan dengan lebih tepat.",
+    "🔐 feat: Validasi Username & Password: Menambahkan validasi pada input username dan password supaya data akun sesuai dengan ketentuan yang berlaku."
   ]
 }

@@ -59,7 +59,7 @@ Gunakan [.env.example](.env.example) sebagai daftar variabel. Nilai rahasia jang
 | `BASE_PATH_UPLOAD`, `BASE_URL_UPLOAD` | Direktori data/upload yang dapat ditulis dan URL publik upload. Samakan direktori dengan konfigurasi PHP. |
 | `BASE_URL` | URL dasar aplikasi bila dibutuhkan oleh helper atau integrasi tertentu. |
 | `AUTH_STATE_PATH` | Direktori persisten untuk state pembatasan login. Default-nya di bawah direktori upload. |
-| `TRUST_PROXY` | Proxy tepercaya untuk membaca IP klien. Isi hanya jika konfigurasi hosting diketahui. |
+| `TRUST_PROXY` | Proxy tepercaya untuk membaca IP klien. Kosong memakai loopback; isi IP/CIDR proxy remote jika hosting menggunakan proxy remote. |
 | `RECAPTCHA_SECRET_KEY`, `RECAPTCHA_SITE_KEY` | Validasi reCAPTCHA untuk login web/Center. Secret hanya berada di server. |
 | `ABLY_API_KEY`, `ABLY_CHANNEL_PREFIX` | Integrasi notifikasi Ably; key bersifat opsional. |
 | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REDIRECT_URI` | OAuth Drive untuk lampiran Maklun. Client secret hanya berada di server. |

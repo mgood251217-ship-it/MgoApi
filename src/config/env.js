@@ -13,6 +13,13 @@ const centerOrigins = (
 
 if (!centerOrigins.length) centerOrigins.push('https://center.mgood.my.id');
 
+const trustProxyValue = process.env.TRUST_PROXY?.trim();
+const trustProxy = !trustProxyValue
+    ? 'loopback'
+    : trustProxyValue.toLowerCase() === 'false'
+      ? false
+      : trustProxyValue;
+
 module.exports = {
     port: Number(process.env.PORT || 5000),
 
@@ -52,7 +59,7 @@ module.exports = {
     authStatePath:
         process.env.AUTH_STATE_PATH ||
         path.join(process.env.BASE_PATH_UPLOAD || path.resolve(__dirname, '../..'), 'temp/auth'),
-    trustProxy: process.env.TRUST_PROXY || false,
+    trustProxy,
     rateLimit: {
         windowMinutes: Number(process.env.RATE_LIMIT_WINDOW_MINUTES || 15),
         maxRequests: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 300),

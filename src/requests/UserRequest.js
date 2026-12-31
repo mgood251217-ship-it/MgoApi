@@ -1,4 +1,5 @@
 const BusinessError = require('../utils/BusinessError');
+const { passwordPolicyError } = require('../utils/password');
 
 const upper = (value) => value.replace(/[a-z]/g, (letter) => letter.toUpperCase());
 
@@ -36,6 +37,8 @@ function validate(req) {
 
 function password(data) {
     if (typeof data.password !== 'string') throw new BusinessError('Data user tidak valid.');
+    const error = passwordPolicyError(data.password);
+    if (error) throw new BusinessError(error);
 }
 
 module.exports = { validate, password };

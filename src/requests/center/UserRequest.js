@@ -1,5 +1,6 @@
 const Input = require('./ManagementRequest');
 const BusinessError = require('../../utils/BusinessError');
+const { passwordPolicyError } = require('../../utils/password');
 
 function validate(body, creating = false) {
     const data = {
@@ -13,6 +14,8 @@ function validate(body, creating = false) {
         throw new BusinessError('Field wajib (Nama, Username, Peran, Toko) harus diisi.');
     if (body.password != null && typeof body.password !== 'string')
         throw new BusinessError('Sandi tidak valid.');
+    const passwordError = passwordPolicyError(body.password ?? '');
+    if (passwordError) throw new BusinessError(passwordError);
     return data;
 }
 module.exports = { validate };

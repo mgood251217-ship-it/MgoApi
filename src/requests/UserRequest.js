@@ -5,6 +5,15 @@ const upper = (value) => value.replace(/[a-z]/g, (letter) => letter.toUpperCase(
 
 const lower = (value) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 
+function usernamePolicyError(username) {
+    if (typeof username !== 'string') return 'Username tidak valid.';
+    if (!username) return '';
+    if (username.length < 6) return 'Username minimal 6 karakter.';
+    if (!/^[a-z0-9]+$/.test(username))
+        return 'Username hanya boleh huruf kecil dan angka.';
+    return '';
+}
+
 function text(value = '') {
     if (typeof value !== 'string') throw new BusinessError('Data user tidak valid.');
     const trimChar = (character) => {
@@ -21,10 +30,11 @@ function text(value = '') {
 function validate(req) {
     const body = req.body || {},
         id = parseInt(body.user_id, 10);
+    const rawUsername = text(body.username);
     const data = {
         id: Number.isSafeInteger(id) ? id : 0,
         name: upper(text(body.name)),
-        username: lower(text(body.username)),
+        username: lower(rawUsername),
         password: body.password ?? '',
         initial: upper(text(body.initial)),
         role: upper(text(body.role)),
@@ -32,6 +42,9 @@ function validate(req) {
         picture: body.old_picture ?? '',
     };
     if (!data.id) throw new BusinessError('ID user tidak ditemukan.');
+    if (!rawUsername) throw new BusinessError('Username wajib diisi.');
+    const usernameError = usernamePolicyError(rawUsername);
+    if (usernameError) throw new BusinessError(usernameError);
     return data;
 }
 

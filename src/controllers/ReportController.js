@@ -68,6 +68,7 @@ function aggregateOmsetItems(rows, finishingRows) {
                 sold = quantity * Number(kg[1]);
                 current.decimal_terjual = true;
             }
+
         } else if (['M', 'M2'].includes(String(row.unit_type).toUpperCase()) && size.includes('x')) {
             const dimensions = size.match(/^([\d.]+)\s*[x×]\s*([\d.]+)(?:\s*(?:m|cm|m2|cm2))?$/i);
             if (dimensions) {
@@ -90,6 +91,44 @@ function aggregateOmsetItems(rows, finishingRows) {
     return aggregated.concat(finishingRows).sort(
         (a, b) => Number(b.total_omset) - Number(a.total_omset)
     );
+}
+
+function aggregateMaterialUsage(rows) {
+    const grouped = new Map();
+    for (const row of rows) {
+        const snapshot = parseOmsetJson(row.product_variant_data);
+        const variantId = Number(row.product_variant_id || snapshot?.id || 0);
+        const key = `${row.product_id}:${variantId}`;
+        const label = variantId ? omsetVariantLabel(row) : '';
+        const name = String(row.name || '').trim();
+        const namaBarang = name + (variantId
+            ? ` - ${label || 'Varian #' + variantId}`
+            : '');
+        const current = grouped.get(key) || {
+            nama_barang: namaBarang,
+            satuan: row.unit_type,
+            total_pemakaian: 0,
+            category_id: Number(row.category_id) || 0,
+        };
+        const quantity = Number(row.quantity) || 0;
+        const size = String(row.size || '').trim();
+        let used = quantity;
+        if (String(row.unit_type).toUpperCase() === 'M' && size.includes('x')) {
+            const dimensions = size.match(/^([\d.]+)\s*[x×]\s*([\d.]+)(?:\s*(?:m|cm|m2|cm2))?$/i);
+            if (dimensions)
+                used = quantity * Number(dimensions[1]) * Number(dimensions[2]);
+        }
+        current.total_pemakaian += used;
+        grouped.set(key, current);
+    }
+    return [...grouped.values()]
+        .map((row) => ({
+            nama_barang: row.nama_barang,
+            satuan: row.satuan,
+            total_pemakaian: row.total_pemakaian.toFixed(4),
+            category_id: row.category_id,
+        }))
+        .sort((a, b) => b.category_id - a.category_id || a.nama_barang.localeCompare(b.nama_barang));
 }
 
 // Satu snapshot untuk seluruh bagian laporan, termasuk tanggal berbentuk string seperti PHP.
@@ -445,9 +484,14 @@ const ReportController = {
         })(req, res, next);
     },
     async productUsed(req, res, next) {
-        return endpoint(async (req, db) => {
+        return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req);
-            return Product.getMaterialUsageByIntervalDate(req.user.store_id, startDate, endDate);
+            const rows = await Product.getMaterialUsageRowsByIntervalDate(
+                req.user.store_id,
+                startDate,
+                endDate
+            );
+            return aggregateMaterialUsage(rows);
         })(req, res, next);
     },
     async statistics(req, res, next) {

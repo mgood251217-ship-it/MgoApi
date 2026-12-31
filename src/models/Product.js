@@ -110,33 +110,28 @@ const Product = {
         return result.affectedRows > 0;
     },
 
-    async getMaterialUsageByIntervalDate(storeId, startDate, endDate) {
-        const [rows] = await pool.query(
-            `SELECT
-            p.product_id,
-            p.name AS nama_barang,
-            p.unit_type AS satuan,
-            COALESCE(
-                SUM(
-                    CASE
-                        WHEN p.unit_type = 'M' AND oi.size LIKE '%x%'
-                        THEN oi.quantity * CAST(SUBSTRING_INDEX(oi.size, 'x', 1) AS DECIMAL(10,4)) * CAST(SUBSTRING_INDEX(oi.size, 'x', -1) AS DECIMAL(10,4))
-                        ELSE oi.quantity
-                    END
-                ), 0
-            ) AS total_pemakaian
-         FROM products p
-         INNER JOIN order_items oi ON oi.product_id = p.product_id AND oi.store_id = ?
-         INNER JOIN orders o ON o.order_id = oi.order_id AND o.store_id = ?
-         WHERE
-            p.store_id = ?
-            AND p.track_stock=1
-            AND DATE(o.date) BETWEEN ? AND ?
-         GROUP BY p.product_id
-         ORDER BY p.category_id DESC, p.name ASC`,
-            [storeId, storeId, storeId, startDate, endDate]
-        );
-        return rows;
+    async getMaterialUsageRowsByIntervalDate(storeId, startDate, endDate) {
+        try {
+            const [rows] = await pool.query(
+                `SELECT p.product_id,p.name,p.unit_type,p.category_id,oi.product_variant_id,oi.quantity,oi.size,oi.product_variant_data,v.options_json
+         FROM products p INNER JOIN order_items oi ON oi.product_id=p.product_id AND oi.store_id=? INNER JOIN orders o ON o.order_id=oi.order_id AND o.store_id=?
+         LEFT JOIN product_variants v ON v.id=COALESCE(oi.product_variant_id,JSON_EXTRACT(IF(JSON_VALID(oi.product_variant_data),oi.product_variant_data,'{}'),'$.id'),0) AND v.product_id=p.product_id AND v.store_id=p.store_id
+         WHERE p.store_id=? AND oi.store_id=? AND o.store_id=? AND DATE(o.date) BETWEEN ? AND ?
+         ORDER BY p.category_id DESC,p.name ASC`,
+                [storeId, storeId, storeId, storeId, storeId, startDate, endDate]
+            );
+            return rows;
+        } catch (error) {
+            if (!['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE'].includes(error.code)) throw error;
+            const [rows] = await pool.query(
+                `SELECT p.product_id,p.name,p.unit_type,p.category_id,oi.quantity,oi.size
+         FROM products p INNER JOIN order_items oi ON oi.product_id=p.product_id AND oi.store_id=? INNER JOIN orders o ON o.order_id=oi.order_id AND o.store_id=?
+         WHERE p.store_id=? AND oi.store_id=? AND o.store_id=? AND DATE(o.date) BETWEEN ? AND ?
+         ORDER BY p.category_id DESC,p.name ASC`,
+                [storeId, storeId, storeId, storeId, storeId, startDate, endDate]
+            );
+            return rows;
+        }
     },
 
     async getProductByPlaceholders(ids) {

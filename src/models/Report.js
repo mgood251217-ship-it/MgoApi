@@ -171,6 +171,43 @@ const Report = {
         return rows;
     },
 
+    async getUnpickedOrdersByUser(storeId, userId, page, limit) {
+        const where = `FROM orders o
+            JOIN projects p ON p.project_id = (
+                SELECT latest.project_id
+                FROM projects latest
+                WHERE latest.order_id = o.order_id
+                ORDER BY latest.date DESC, latest.project_id DESC
+                LIMIT 1
+            )
+            WHERE o.store_id = ?
+                AND o.user_id = ?
+                AND COALESCE(p.process, '') <> 'DIAMBIL'
+                AND o.date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)`;
+        const params = [storeId, userId];
+        const [[count]] = await pool.query(
+            `SELECT COUNT(*) AS total ${where}`,
+            params
+        );
+        const [rows] = await pool.query(
+            `SELECT
+                o.order_id,
+                o.customer_name AS nama,
+                o.nomorator,
+                o.nomor,
+                o.date,
+                p.status,
+                p.process,
+                p.date AS project_date,
+                p.user_id AS project_user_id
+            ${where}
+            ORDER BY o.date DESC, o.order_id DESC
+            LIMIT ? OFFSET ?`,
+            [...params, limit, (page - 1) * limit]
+        );
+        return { data: rows, total: Number(count.total) };
+    },
+
     async getPaymentsByIntervalDate(storeId, startDate, endDate) {
         const sql = `SELECT
                 p.order_id,

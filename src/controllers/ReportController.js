@@ -398,6 +398,24 @@ const ReportController = {
             };
         })(req, res, next);
     },
+    async myUnpickedOrders(req, res, next) {
+        return endpoint(async (req) => {
+            const page = Math.max(1, Math.trunc(Number(req.query.page) || 1));
+            const limit = 25;
+            const result = await Report.getUnpickedOrdersByUser(
+                req.user.store_id,
+                req.user.user_id,
+                page,
+                limit
+            );
+            return {
+                ...result,
+                page,
+                limit,
+                total_pages: Math.ceil(result.total / limit),
+            };
+        })(req, res, next);
+    },
     async transactionsCapture(req, res, next) {
         return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req),

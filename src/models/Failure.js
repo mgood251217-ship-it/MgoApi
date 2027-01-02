@@ -9,6 +9,22 @@ const Failure = {
         return rows;
     },
 
+    async indexByUser(store, user, start, end) {
+        const [rows] = await pool.query(
+            `SELECT f.failure_id,f.nomorator,f.customer_name,f.judul,f.size,
+                f.quantity,f.loss_burden,f.info,f.date,f.failure_cause_other,
+                f.failure_reason_ids,f.product_id,f.product_variant_id,
+                m.name AS nama_mesin,p.name AS product_name
+            FROM failure f
+            LEFT JOIN machine m ON f.machine_id=m.machine_id
+            LEFT JOIN products p ON f.product_id=p.product_id AND f.store_id=p.store_id
+            WHERE f.store_id=? AND f.user_id=? AND f.date BETWEEN ? AND ?
+            ORDER BY f.date DESC,f.failure_id DESC`,
+            [store, user, start, end]
+        );
+        return rows;
+    },
+
     async createFailure(data) {
         const columns = [
             'user_id',

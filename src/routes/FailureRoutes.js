@@ -9,6 +9,7 @@ const form = require('multer')().none();
 
 const router = asyncRouter(express.Router());
 router.get('/failures', protect, controller.index);
+router.get('/failures/me', protect, controller.myFailures);
 router.get('/failures/reasons', protect, controller.reasons);
 router.post('/failures', protect, form, controller.create);
 router.put(

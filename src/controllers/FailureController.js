@@ -196,6 +196,24 @@ const endpoint =
     };
 
 const FailureController = {
+    async myFailures(req, res, next) {
+        return endpoint(async (req, ctx) => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const start = `${year}-${month}-01`;
+            const end = new Date(year, now.getMonth() + 1, 0)
+                .toISOString()
+                .slice(0, 10);
+            const data = await ctx.model.indexByUser(
+                ctx.store,
+                req.user.user_id,
+                start,
+                end
+            );
+            return { raw: true, data };
+        })(req, res, next);
+    },
     async index(req, res, next) {
         return endpoint(async (req, ctx) => {
             const { start, end } = FailureRequest.interval(req.query);

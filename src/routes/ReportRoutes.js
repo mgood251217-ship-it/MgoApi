@@ -15,6 +15,7 @@ router.get('/reports/orders/detail', ...mw, reportController.allDetailOrderByInt
 router.get('/reports/receivables', ...mw, reportController.piutang);
 router.get('/reports/receivables/me', protect, reportController.myPiutang);
 router.get('/reports/orders/unpicked/me', protect, reportController.myUnpickedOrders);
+router.get('/reports/maklun/out/me', protect, reportController.myMaklunOut);
 router.get('/reports/transactions/capture', ...mw, reportController.transactionsCapture);
 router.get('/reports/transactions/daily', ...mw, reportController.transactionsDaily);
 router.get('/reports/transactions/monthly', ...mw, reportController.transactionsMonthly);

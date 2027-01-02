@@ -26,8 +26,52 @@ const Report = {
     async getMaklun(store, start, end, incoming) {
         const pricing = await Report.getMaklunPricing();
         const process = 'oi.maklun_process';
-        const sql = `SELECT oi.order_item_id,oi.order_id,o.nomorator,o.customer_name,u.initial AS operator_initial,${process} AS maklun_process,oi.judul,${incoming ? '' : 'oi.maklun,'}oi.product_id,oi.size,oi.quantity,oi.finishing,${incoming ? 'o.store_id,' : ''}o.date,o.deadline,${pricing.fields},COALESCE(p.name,oi.judul) AS product_name,p.unit_type,${pricing.price} AS reasonable_price,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category,s.name AS branch_name FROM order_items oi JOIN orders o ON o.order_id=oi.order_id LEFT JOIN users u ON u.user_id=o.user_id AND u.store_id=o.store_id LEFT JOIN products p ON p.product_id=oi.product_id ${pricing.joins} LEFT JOIN categories c ON c.category_id=p.category_id LEFT JOIN stores s ON s.store_id=${incoming ? 'o.store_id' : 'oi.maklun'} WHERE ${incoming ? 'oi.maklun=?' : 'o.store_id=? AND oi.maklun!=0'} AND o.date BETWEEN ? AND ? ORDER BY o.date ASC`;
+        const sql = `SELECT oi.order_item_id,oi.order_id,o.user_id AS order_user_id,o.nomorator,o.customer_name,u.initial AS operator_initial,${process} AS maklun_process,oi.judul,${incoming ? '' : 'oi.maklun,'}oi.product_id,oi.size,oi.quantity,oi.finishing,${incoming ? 'o.store_id,' : ''}o.date,o.deadline,${pricing.fields},COALESCE(p.name,oi.judul) AS product_name,p.unit_type,${pricing.price} AS reasonable_price,COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category,s.name AS branch_name FROM order_items oi JOIN orders o ON o.order_id=oi.order_id LEFT JOIN users u ON u.user_id=o.user_id AND u.store_id=o.store_id LEFT JOIN products p ON p.product_id=oi.product_id ${pricing.joins} LEFT JOIN categories c ON c.category_id=p.category_id LEFT JOIN stores s ON s.store_id=${incoming ? 'o.store_id' : 'oi.maklun'} WHERE ${incoming ? 'oi.maklun=?' : 'o.store_id=? AND oi.maklun!=0'} AND o.date BETWEEN ? AND ? ORDER BY o.date ASC`;
         const [rows] = await pool.query({ sql, dateStrings: true }, [store, start, end]);
+        return rows;
+    },
+
+    async getMaklunOutByUser(storeId, userId, start, end) {
+        const pricing = await Report.getMaklunPricing();
+        const sql = `SELECT
+                oi.order_item_id,
+                oi.order_id,
+                o.user_id AS order_user_id,
+                o.nomorator,
+                o.customer_name,
+                oi.maklun_process,
+                oi.judul,
+                oi.maklun,
+                oi.product_id,
+                oi.size,
+                oi.quantity,
+                oi.finishing,
+                o.date,
+                o.deadline,
+                ${pricing.fields},
+                COALESCE(p.name,oi.judul) AS product_name,
+                p.unit_type,
+                ${pricing.price} AS reasonable_price,
+                COALESCE(c.name,CASE WHEN oi.product_id IS NULL THEN 'FINISHING' END) AS category,
+                s.name AS branch_name
+            FROM order_items oi
+            JOIN orders o ON o.order_id=oi.order_id AND o.store_id=oi.store_id
+            LEFT JOIN products p ON p.product_id=oi.product_id
+            ${pricing.joins}
+            LEFT JOIN categories c ON c.category_id=p.category_id
+            LEFT JOIN stores s ON s.store_id=oi.maklun
+            WHERE o.store_id=?
+                AND o.user_id=?
+                AND oi.maklun!=0
+                AND o.date >= ?
+                AND o.date < ?
+            ORDER BY o.date DESC, oi.order_item_id DESC`;
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
+            storeId,
+            userId,
+            start,
+            end,
+        ]);
         return rows;
     },
 

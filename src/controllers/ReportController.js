@@ -416,6 +416,49 @@ const ReportController = {
             };
         })(req, res, next);
     },
+    async myMaklunOut(req, res, next) {
+        return endpoint(async (req) => {
+            const now = dateTime();
+            const [year, month] = now.slice(0, 7).split('-').map(Number);
+            const start = `${year}-${String(month).padStart(2, '0')}-01`;
+            const nextMonth = month === 12 ? new Date(year + 1, 0, 1) : new Date(year, month, 1);
+            const nextStart = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+            const data = await Report.getMaklunOutByUser(
+                req.user.store_id,
+                req.user.user_id,
+                start,
+                nextStart
+            );
+            const ids = [
+                ...new Set(
+                    data.flatMap((row) =>
+                        String(row.finishing || '')
+                            .split(',')
+                            .map((id) => id.trim())
+                            .filter((id) => /^\d+$/.test(id))
+                    )
+                ),
+            ];
+            const names = new Map(
+                (await Report.getMaklunFinishingNames(ids)).map((row) => [
+                    String(row.finishing_id),
+                    row.name,
+                ])
+            );
+            const prices = new Map(
+                (await Report.getMaklunFinishingPrices(ids)).map((row) => [
+                    String(row.finishing_id),
+                    row,
+                ])
+            );
+            Maklun.process(data, names, prices);
+            return {
+                data,
+                start,
+                end: nextStart,
+            };
+        })(req, res, next);
+    },
     async transactionsCapture(req, res, next) {
         return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req),

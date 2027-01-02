@@ -217,40 +217,44 @@ const Report = {
     },
 
     async getSettlementTransactions(storeId, startDate, endDate) {
-        const sql = `WITH current_payments AS (
+        const sql = `WITH payment_history AS (
             SELECT
-                p.payment_id,p.order_id,o.nomorator,o.customer_name,o.\`system\`,
-                p.nominal,p.payment_method,p.status,
-                p.date AS payment_date,o.date AS order_date,
-                ROW_NUMBER() OVER(
-                    PARTITION BY p.order_id
-                    ORDER BY p.date DESC,p.payment_id DESC
-                ) AS latest_rn
-            FROM payment p
-            JOIN orders o ON p.order_id=o.order_id
-            WHERE o.store_id=? AND p.date BETWEEN ? AND ?
-              AND UPPER(TRIM(p.status))!='DP'
-              AND DATE(p.date)>DATE(o.date)
-        ),
-        payment_history AS (
-            SELECT
-                payment_id,order_id,nominal,payment_method,date,
+                payment_id, order_id, nominal, payment_method, date, status,
                 COUNT(*) OVER(PARTITION BY order_id) AS total_frekuensi_bayar,
-                ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date ASC,payment_id ASC) AS rn
+                ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date ASC, payment_id ASC) AS first_rn,
+                ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY date DESC, payment_id DESC) AS latest_rn
             FROM payment
-            WHERE order_id IN (SELECT order_id FROM current_payments)
+            WHERE order_id IN (
+                SELECT DISTINCT p.order_id
+                FROM payment p
+                JOIN orders o ON p.order_id = o.order_id
+                WHERE o.store_id = ? 
+                AND p.date BETWEEN ? AND ?
+                AND UPPER(TRIM(p.status)) != 'DP'
+            )
         )
         SELECT
-            c.order_id,c.nomorator,c.customer_name,c.\`system\`,c.nominal,c.payment_method,c.status,
-            c.payment_date,c.order_date,f.total_frekuensi_bayar,
-            f.nominal AS dp_nominal,f.payment_method AS dp_method,f.date AS dp_date
-        FROM current_payments c
-        JOIN payment_history f ON f.order_id=c.order_id AND f.rn=1
-        WHERE c.latest_rn=1
-        ORDER BY c.\`system\` ASC,c.payment_date ASC`;
-        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, startDate, endDate]);
+            o.order_id, o.nomorator, o.customer_name, o.\`system\`,
+            c.nominal, c.payment_method, c.status,
+            c.date AS payment_date, o.date AS order_date,
+            c.total_frekuensi_bayar,
+            f.nominal AS dp_nominal, f.payment_method AS dp_method, f.date AS dp_date
+        FROM orders o
+        JOIN payment_history c ON c.order_id = o.order_id AND c.latest_rn = 1
+        JOIN payment_history f ON f.order_id = o.order_id AND f.first_rn = 1
+        WHERE o.store_id = ?
+        AND c.date BETWEEN ? AND ?
+        AND UPPER(TRIM(c.status)) != 'DP'
+        AND (DATE(c.date) > DATE(o.date) OR c.total_frekuensi_bayar > 1)
+        ORDER BY o.\`system\` ASC, c.date ASC`;
+
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
+            storeId, startDate, endDate,
+            storeId, startDate, endDate
+        ]);
         return rows;
     },
+
 
     async getFirstPayments(ids) {
         if (!ids.length) return [];

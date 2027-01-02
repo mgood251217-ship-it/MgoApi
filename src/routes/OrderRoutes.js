@@ -11,6 +11,7 @@ const upload = multer();
 const router = asyncRouter(express.Router());
 router.get('/orders', protect, orderController.index);
 router.post('/orders', protect, upload.none(), orderController.create);
+router.put('/orders/project', protect, upload.none(), orderController.updateProject);
 router.put(
     '/orders/:id',
     protect,
@@ -69,7 +70,6 @@ router.put(
     bindParams({ 'body': { 'id': 'order_item_id' } }),
     orderController.updateMaklunProcess
 );
-router.put('/orders/project', protect, upload.none(), orderController.updateProject);
 router.put(
     '/orders/:id/customer-note',
     protect,

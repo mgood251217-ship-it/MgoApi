@@ -139,6 +139,38 @@ const Report = {
         return rows;
     },
 
+    async getReceivablesByUser(storeId, userId) {
+        const sql = `SELECT
+                o.order_id,
+                o.customer_name AS nama,
+                o.nomorator,
+                o.nomor,
+                o.total,
+                o.user_id,
+                o.date,
+                IFNULL(u.initial, '') AS op_initial,
+                CASE
+                WHEN ps.lunas = 1 THEN 0
+                ELSE o.total - IFNULL(ps.total_dp, 0)
+                END AS hutang
+            FROM orders o
+            LEFT JOIN (
+                SELECT
+                    order_id,
+                    MAX(CASE WHEN status = 'LUNAS' THEN 1 ELSE 0 END) AS lunas,
+                    SUM(CASE WHEN status = 'DP' THEN nominal ELSE 0 END) AS total_dp
+                FROM payment
+                GROUP BY order_id
+            ) ps ON o.order_id = ps.order_id
+            LEFT JOIN users u ON o.user_id = u.user_id
+            WHERE o.store_id = ?
+                AND o.user_id = ?
+            HAVING hutang > 0
+            ORDER BY o.order_id DESC, o.nomor DESC`;
+        const [rows] = await pool.query({ sql, dateStrings: true }, [storeId, userId]);
+        return rows;
+    },
+
     async getPaymentsByIntervalDate(storeId, startDate, endDate) {
         const sql = `SELECT
                 p.order_id,

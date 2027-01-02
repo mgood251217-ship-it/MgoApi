@@ -386,6 +386,18 @@ const ReportController = {
             };
         })(req, res, next);
     },
+    async myPiutang(req, res, next) {
+        return endpoint(async (req) => {
+            const data = await Report.getReceivablesByUser(
+                req.user.store_id,
+                req.user.user_id
+            );
+            return {
+                data,
+                total: data.reduce((sum, row) => sum + Number(row.hutang), 0),
+            };
+        })(req, res, next);
+    },
     async transactionsCapture(req, res, next) {
         return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req),

@@ -459,6 +459,32 @@ const ReportController = {
             };
         })(req, res, next);
     },
+    async myStatistics(req, res, next) {
+        return endpoint(async (req) => {
+            const now = dateTime();
+            const [year, month] = now.slice(0, 7).split('-').map(Number);
+            const start = `${year}-${String(month).padStart(2, '0')}-01`;
+            const nextMonth = month === 12 ? new Date(year + 1, 0, 1) : new Date(year, month, 1);
+            const end = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+            const rows = await Report.getEmployeeActivityCountsByUser(
+                req.user.store_id,
+                req.user.user_id,
+                start,
+                end
+            );
+            const mine = rows.reduce((result, row) => {
+                result[row.activity] = Number(row.total) || 0;
+                return result;
+            }, {});
+            return {
+                receiver: mine.receiver || 0,
+                setting: mine.setting || 0,
+                pickup: mine.pickup || 0,
+                start,
+                end,
+            };
+        })(req, res, next);
+    },
     async transactionsCapture(req, res, next) {
         return endpoint(async (req) => {
             const { startDate, endDate } = ReportRequest.dateRange(req),

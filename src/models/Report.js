@@ -510,6 +510,45 @@ const Report = {
         return rows;
     },
 
+    async getEmployeeActivityCountsByUser(storeId, userId, startDate, endDate) {
+        const sql = `SELECT 'receiver' AS activity,o.user_id,COUNT(*) AS total
+                FROM orders o
+                WHERE o.store_id=? AND o.user_id=? AND o.date BETWEEN ? AND ?
+                GROUP BY o.user_id
+            UNION ALL
+            SELECT 'pickup' AS activity,p.user_id,COUNT(*) AS total
+                FROM projects p
+                JOIN users u ON u.user_id=p.user_id
+                WHERE u.store_id=? AND p.user_id=? AND p.date BETWEEN ? AND ?
+                    AND p.process='DIAMBIL'
+                GROUP BY p.user_id
+            UNION ALL
+            SELECT 'setting' AS activity,o.user_id,
+                COALESCE(SUM(CAST(oi.size AS DECIMAL(15,4))*oi.quantity),0) AS total
+                FROM orders o
+                JOIN order_items oi ON oi.order_id=o.order_id
+                JOIN products p ON p.product_id=oi.product_id
+                WHERE o.store_id=? AND o.user_id=? AND p.store_id=? AND p.name='SETTING'
+                    AND o.date BETWEEN ? AND ?
+                GROUP BY o.user_id`;
+        const [rows] = await pool.query({ sql, dateStrings: true }, [
+            storeId,
+            userId,
+            startDate,
+            endDate,
+            storeId,
+            userId,
+            startDate,
+            endDate,
+            storeId,
+            userId,
+            storeId,
+            startDate,
+            endDate,
+        ]);
+        return rows;
+    },
+
     async getUserPayments(storeId, startDate, endDate) {
         const sql = `SELECT p.nominal,p.order_id,o.order_id,o.user_id
             FROM payment p

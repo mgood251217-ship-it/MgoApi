@@ -116,6 +116,58 @@ const UserController = {
             }
         })(req, res, next);
     },
+    async updateSelf(req, res, next) {
+        return endpoint(async (req, res) => {
+            const body = {
+                ...(req.body || {}),
+                user_id: req.user.user_id,
+                role: req.user.role,
+            };
+            const data = UserRequest.validate({ ...req, body });
+            const previous = await userModel.getProductionSettings(data.id, data.store_id);
+            if (!previous) throw new BusinessError('User tidak ditemukan pada toko ini.');
+            data.production_sections = requestedProductionSections(
+                body,
+                data.role,
+                previous.production_sections,
+                true
+            );
+            UserRequest.password(data);
+            data.picture = previous.picture;
+            const errors = [];
+            let uploaded,
+                saved = false;
+            try {
+                if (req.file) {
+                    try {
+                        uploaded = await compressImage(req.file, uploadDir);
+                        data.picture = uploaded;
+                    } catch (e) {
+                        if (!e.business) console.error('User upload:', e);
+                        errors.push(
+                            e.business ? e.message : 'Gagal mengupload gambar. Silakan coba lagi.'
+                        );
+                    }
+                }
+                if (await userModel.checkDuplicateUser(data))
+                    errors.push('Username sudah digunakan oleh user lain.');
+                if (errors.length) {
+                    sendMgoNotificationHeaders(res, req.user.store_id);
+                    return error(res, errors, 200, []);
+                }
+                if (!(await userModel.updateUser(data)))
+                    throw new BusinessError('Gagal memperbarui profile.');
+                saved = true;
+                if (uploaded && req.body.old_picture === previous.picture)
+                    await removePhoto(previous.picture);
+                updateStoreCache(data.store_id, 'users');
+                sendMgoNotificationHeaders(res, req.user.store_id);
+                return success(res, [], 'Profile berhasil diperbarui.');
+            } finally {
+                if (uploaded && !saved) await removePhoto(uploaded);
+            }
+        })(req, res, next);
+    },
     async getInitial(req, res, next) {
         return endpoint(async (req, res) => {
             const rows = await userModel.getUsersInitial(req.user.store_id);

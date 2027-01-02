@@ -32,6 +32,7 @@ function picture(req, res, next) {
 
 const router = asyncRouter(express.Router());
 router.get('/users', protect, userController.index);
+router.put('/users/me', protect, picture, userController.updateSelf);
 router.put(
     '/users/:id',
     protect,

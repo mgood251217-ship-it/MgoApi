@@ -11,4 +11,9 @@ router.post('/auth/login', authController.login);
 router.post('/auth/logout', protect, authController.logout);
 router.get('/auth/session', protect, authController.session);
 router.get('/health', authController.testConnection);
+router.get('/', (req, res, next) =>
+    req.query.action === 'test_connection'
+        ? authController.testConnection(req, res, next)
+        : next()
+);
 module.exports = router;

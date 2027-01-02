@@ -217,6 +217,14 @@ const Report = {
 
     async getUnpickedOrdersByUser(storeId, userId, page, limit) {
         const where = `FROM orders o
+            LEFT JOIN (
+                SELECT order_id,
+                    COALESCE(SUM(nominal),0) AS total_paid,
+                    MAX(CASE WHEN status='LUNAS' THEN 1 ELSE 0 END) AS is_lunas,
+                    MAX(CASE WHEN status='LUNAS' THEN payment_method ELSE NULL END) AS lunas_method
+                FROM payment
+                GROUP BY order_id
+            ) payment ON payment.order_id=o.order_id
             JOIN projects p ON p.project_id = (
                 SELECT latest.project_id
                 FROM projects latest
@@ -240,6 +248,11 @@ const Report = {
                 o.nomorator,
                 o.nomor,
                 o.date,
+                o.deadline,
+                o.total,
+                COALESCE(payment.total_paid,0) AS total_paid,
+                COALESCE(payment.is_lunas,0) AS is_lunas,
+                payment.lunas_method,
                 p.status,
                 p.process,
                 p.date AS project_date,

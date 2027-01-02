@@ -121,9 +121,14 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
+    const endpoints = {
+        theme: ['/api/settings/theme', 'PUT'],
+        app_version: ['/api/app/version', 'GET'],
+    };
     async function request(action, body, auth = { Cookie: credentials.header }) {
-        const response = await fetch(base + '/api/?action=' + action, {
-            method: body ? 'POST' : 'GET',
+        const [endpoint, method] = endpoints[action];
+        const response = await fetch(base + endpoint, {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -287,8 +292,8 @@ async function freePort() {
     const form = new FormData();
     form.set('mode', '1');
     form.set('user_id', '2');
-    const posted = await fetch(base + '/api/?action=theme', {
-        method: 'POST',
+    const posted = await fetch(base + '/api/settings/theme', {
+        method: 'PUT',
         headers: {
             Origin: 'http://localhost:5173',
             Cookie: credentials.header,
@@ -297,8 +302,8 @@ async function freePort() {
         body: form,
     });
     assert((await posted.json()).success);
-    const encoded = await fetch(base + '/api/?action=theme', {
-        method: 'POST',
+    const encoded = await fetch(base + '/api/settings/theme', {
+        method: 'PUT',
         headers: {
             Origin: 'http://localhost:5173',
             Cookie: credentials.header,
@@ -313,7 +318,9 @@ async function freePort() {
     for (const action of ['test', 'limit', 'update_preview_print'])
         assert.equal((await request(action, action === 'test' ? undefined : {})).status, 404);
     assert.deepEqual(Object.keys(require('../src/routes/SettingRoutes')).sort(), ['theme']);
-    assert.deepEqual(Object.keys(require('../src/routes/AppVersionRoutes')).sort(), ['app_version']);
+    assert.deepEqual(Object.keys(require('../src/routes/AppVersionRoutes')).sort(), [
+        'app_version',
+    ]);
     console.log(
         `PASS: ${checks} PHP/Express Setting comparisons; theme, public version metadata, all model methods, legacy helpers, DB/cache, PHP cookies/session, JWT and form-data. Artifacts: ${directory}`
     );

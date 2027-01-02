@@ -9,200 +9,75 @@ const ProductController = require('../controllers/ProductController');
 
 const upload = multer();
 
-const legacyActions = {
-    search_order_products: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.searchOrderProducts,
-    },
-    product_finishing_prices: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductFinishingPrices,
-    },
-    product_laser_conversions: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductLaserConversions,
-    },
-    product_variants: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductVariants,
-    },
-    product_bundles: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductBundles,
-    },
-    products_by_category: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductByCategory,
-    },
-    product_by_id: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductById,
-    },
-    create_product: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.createProduct,
-    },
-    update_product: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.updateProduct,
-    },
-    delete_product: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.deleteProduct,
-    },
-    update_stock_product: {
-        method: 'POST',
-        middlewares: [protect, upload.none()],
-        handler: ProductController.updateStock,
-    },
-    pagination_products: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getProductByPagination,
-    },
-
-    finishings: { method: 'GET', middlewares: [protect], handler: ProductController.getFinishing },
-    finishing_by_category: {
-        method: 'GET',
-        middlewares: [protect],
-        handler: ProductController.getFinishingByCategory,
-    },
-    create_finishing: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.createFinishing,
-    },
-    update_finishing: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.updateFinishing,
-    },
-    delete_finishing: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, upload.none()],
-        handler: ProductController.deleteFinishing,
-    },
-    update_stock_finishing: {
-        method: 'POST',
-        middlewares: [protect, upload.none()],
-        handler: ProductController.updateStockFinishing,
-    },
-
-    categories: { method: 'GET', middlewares: [protect], handler: ProductController.getCategory },
-};
-
 const router = asyncRouter(express.Router());
-router.get(
-    '/products/search',
-    ...legacyActions.search_order_products.middlewares,
-    legacyActions.search_order_products.handler
-);
-router.get(
-    '/products/finishing-prices',
-    ...legacyActions.product_finishing_prices.middlewares,
-    legacyActions.product_finishing_prices.handler
-);
-router.get(
-    '/products/laser-conversions',
-    ...legacyActions.product_laser_conversions.middlewares,
-    legacyActions.product_laser_conversions.handler
-);
-router.get(
-    '/products/variants',
-    ...legacyActions.product_variants.middlewares,
-    legacyActions.product_variants.handler
-);
-router.get(
-    '/products/bundles',
-    ...legacyActions.product_bundles.middlewares,
-    legacyActions.product_bundles.handler
-);
-router.get(
-    '/products/by-category',
-    ...legacyActions.products_by_category.middlewares,
-    legacyActions.products_by_category.handler
-);
-router.get(
-    '/products/page',
-    ...legacyActions.pagination_products.middlewares,
-    legacyActions.pagination_products.handler
-);
+router.get('/products/search', protect, ProductController.searchOrderProducts);
+router.get('/products/finishing-prices', protect, ProductController.getProductFinishingPrices);
+router.get('/products/laser-conversions', protect, ProductController.getProductLaserConversions);
+router.get('/products/variants', protect, ProductController.getProductVariants);
+router.get('/products/bundles', protect, ProductController.getProductBundles);
+router.get('/products/by-category', protect, ProductController.getProductByCategory);
+router.get('/products/page', protect, ProductController.getProductByPagination);
 router.get(
     '/products/:id',
-    ...legacyActions.product_by_id.middlewares,
+    protect,
     bindParams({ 'query': { 'id': 'product_id' } }),
-    legacyActions.product_by_id.handler
+    ProductController.getProductById
 );
-router.post(
-    '/products',
-    ...legacyActions.create_product.middlewares,
-    legacyActions.create_product.handler
-);
+router.post('/products', protect, isAdminOrManager, upload.none(), ProductController.createProduct);
 router.put(
     '/products/:id',
-    ...legacyActions.update_product.middlewares,
+    protect,
+    isAdminOrManager,
+    upload.none(),
     bindParams({ 'body': { 'id': 'product_id' } }),
-    legacyActions.update_product.handler
+    ProductController.updateProduct
 );
 router.delete(
     '/products/:id',
-    ...legacyActions.delete_product.middlewares,
+    protect,
+    isAdminOrManager,
+    upload.none(),
     bindParams({ 'body': { 'id': 'product_id' } }),
-    legacyActions.delete_product.handler
+    ProductController.deleteProduct
 );
 router.put(
     '/products/:id/stock',
-    ...legacyActions.update_stock_product.middlewares,
+    protect,
+    upload.none(),
     bindParams({ 'body': { 'id': 'product_id' } }),
-    legacyActions.update_stock_product.handler
+    ProductController.updateStock
 );
-router.get(
-    '/finishings',
-    ...legacyActions.finishings.middlewares,
-    legacyActions.finishings.handler
-);
-router.get(
-    '/finishings/by-category',
-    ...legacyActions.finishing_by_category.middlewares,
-    legacyActions.finishing_by_category.handler
-);
+router.get('/finishings', protect, ProductController.getFinishing);
+router.get('/finishings/by-category', protect, ProductController.getFinishingByCategory);
 router.post(
     '/finishings',
-    ...legacyActions.create_finishing.middlewares,
-    legacyActions.create_finishing.handler
+    protect,
+    isAdminOrManager,
+    upload.none(),
+    ProductController.createFinishing
 );
 router.put(
     '/finishings/:id',
-    ...legacyActions.update_finishing.middlewares,
+    protect,
+    isAdminOrManager,
+    upload.none(),
     bindParams({ 'body': { 'id': 'finishing_id' } }),
-    legacyActions.update_finishing.handler
+    ProductController.updateFinishing
 );
 router.delete(
     '/finishings/:id',
-    ...legacyActions.delete_finishing.middlewares,
+    protect,
+    isAdminOrManager,
+    upload.none(),
     bindParams({ 'body': { 'id': 'finishing_id' } }),
-    legacyActions.delete_finishing.handler
+    ProductController.deleteFinishing
 );
 router.put(
     '/finishings/:id/stock',
-    ...legacyActions.update_stock_finishing.middlewares,
+    protect,
+    upload.none(),
     bindParams({ 'body': { 'id': 'finishing_id' } }),
-    legacyActions.update_stock_finishing.handler
+    ProductController.updateStockFinishing
 );
-router.get(
-    '/categories',
-    ...legacyActions.categories.middlewares,
-    legacyActions.categories.handler
-);
-router.legacyActions = legacyActions;
+router.get('/categories', protect, ProductController.getCategory);
 module.exports = router;

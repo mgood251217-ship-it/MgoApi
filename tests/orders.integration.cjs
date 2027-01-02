@@ -131,9 +131,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -213,7 +213,7 @@ async function freePort() {
         { ...baseItem, product_id: 211, size: 'WRONG', laser_product_id: 82, finishing: '101' },
     ];
     for (const body of priceCases) {
-        const actual = await request('full_price_item', body),
+        const actual = await request('/api/order-prices', 'POST', body),
             expected = await phpCase({ handler: 'fullPrice', body });
         assert.equal(actual.status, expected.status);
         // Prefix debug pada validasi PHP lama sengaja tidak diteruskan ke aplikasi.
@@ -234,7 +234,8 @@ async function freePort() {
         await reset();
         await admin.query('UPDATE user_setting SET customer_limit=? WHERE user_id=?', [limit, id]);
         const actual = await request(
-                'get_orders',
+                '/api/orders',
+                'GET',
                 undefined,
                 { Authorization: 'Bearer ' + token({ user_id: id, store_id: 8, role }) },
                 listQuery
@@ -245,7 +246,7 @@ async function freePort() {
     }
     await reset();
     for (const order of [101, 102, 104]) {
-        const actual = await request('order_detail', undefined, undefined, {
+        const actual = await request(`/api/orders/${order}`, 'GET', undefined, undefined, {
                 order_id: order,
                 unit_schema: 4,
             }),
@@ -257,7 +258,7 @@ async function freePort() {
         checks++;
     }
     for (const name of ['', 'TE', 'TEST', 'CLIENT']) {
-        const actual = await request('history_name_and_nomor', undefined, undefined, { name }),
+        const actual = await request('/api/orders/history/names', 'GET', undefined, undefined, { name }),
             expected = await phpCase({ handler: 'getHistoryNameAndNomor', query: { name } });
         assert.deepEqual(actual.body, expected.body);
         checks++;
@@ -399,7 +400,43 @@ async function freePort() {
                       Authorization:
                           'Bearer ' + token({ user_id: user, store_id: store, role: 'ADMIN' }),
                   };
-        const actual = await request(action, body, auth),
+        const method =
+            action === 'create_order' ||
+            action === 'create_order_item' ||
+            action === 'trigger_order_update'
+                ? 'POST'
+                : action === 'delete_order' || action === 'delete_order_item'
+                  ? 'DELETE'
+                  : 'PUT';
+        const endpoint =
+            action === 'create_order'
+                ? '/api/orders'
+                : action === 'create_order_item'
+                  ? `/api/orders/${body.order_id}/items`
+                  : action === 'delete_order'
+                    ? `/api/orders/${body.order_id}`
+                    : action === 'delete_order_item'
+                      ? `/api/order-items/${body.order_item_id}`
+                      : action === 'delete_order_discount'
+                        ? `/api/orders/${body.order_id}/discount`
+                        : action === 'update_order'
+                          ? `/api/orders/${body.order_id}`
+                          : action === 'update_customer_note'
+                            ? `/api/orders/${body.order_id}/customer-note`
+                            : action === 'update_detail_note'
+                              ? `/api/orders/${body.order_id}/detail-note`
+                              : action === 'update_item'
+                                ? `/api/order-items/${body.order_item_id}`
+                                : action === 'trigger_order_update'
+                                  ? '/api/orders/update-trigger'
+                                  : action === 'update_maklun'
+                            ? `/api/orders/${body.order_id}/maklun`
+                            : action === 'update_maklun_process'
+                              ? `/api/order-items/${body.order_item_id}/maklun-process`
+                              : action === 'update_project'
+                                ? '/api/orders/project'
+                                : '/api/order-prices';
+        const actual = await request(endpoint, method, body, auth),
             actualState = await state(),
             actualCache = await cacheState(upload);
         await reset();
@@ -429,10 +466,47 @@ async function freePort() {
                     continue;
                 }
                 const { action, handler, body, store = 8, user = 1 } = step;
+                const method =
+                    action === 'create_order' ||
+                    action === 'create_order_item' ||
+                    action === 'trigger_order_update'
+                        ? 'POST'
+                        : action === 'delete_order' || action === 'delete_order_item'
+                          ? 'DELETE'
+                          : 'PUT';
+                const endpoint =
+                    action === 'create_order'
+                        ? '/api/orders'
+                        : action === 'create_order_item'
+                          ? `/api/orders/${body.order_id}/items`
+                          : action === 'delete_order'
+                            ? `/api/orders/${body.order_id}`
+                            : action === 'delete_order_item'
+                              ? `/api/order-items/${body.order_item_id}`
+                              : action === 'delete_order_discount'
+                                ? `/api/orders/${body.order_id}/discount`
+                                : action === 'update_order'
+                                  ? `/api/orders/${body.order_id}`
+                                  : action === 'update_customer_note'
+                                    ? `/api/orders/${body.order_id}/customer-note`
+                                    : action === 'update_detail_note'
+                                      ? `/api/orders/${body.order_id}/detail-note`
+                                      : action === 'update_item'
+                                        ? `/api/order-items/${body.order_item_id}`
+                                        : action === 'trigger_order_update'
+                                          ? '/api/orders/update-trigger'
+                                          : action === 'update_maklun'
+                                    ? `/api/orders/${body.order_id}/maklun`
+                                    : action === 'update_maklun_process'
+                                      ? `/api/order-items/${body.order_item_id}/maklun-process`
+                                      : action === 'update_project'
+                                        ? '/api/orders/project'
+                                        : '/api/order-prices';
                 const response =
                     backend === 'node'
                         ? await request(
-                              action,
+                              endpoint,
+                              method,
                               body,
                               store === 8
                                   ? { Cookie: credentials.header }
@@ -618,7 +692,7 @@ async function freePort() {
     await admin.query(
         "CREATE TRIGGER fail_order_item BEFORE INSERT ON order_items FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test rollback'"
     );
-    const failedSave = await request('create_order_item', {
+    const failedSave = await request('/api/orders/104/items', 'POST', {
         ...baseItem,
         product_id: 210,
         product_variant_id: 2100,
@@ -641,7 +715,7 @@ async function freePort() {
     await admin.query(
         "CREATE TRIGGER fail_project BEFORE INSERT ON projects FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test rollback'"
     );
-    const failedCreate = await request('create_order', {
+    const failedCreate = await request('/api/orders', 'POST', {
         customer_name: 'ATOMIC CREATE',
         deadline: '2035-01-02',
         user_id: 1,
@@ -650,33 +724,33 @@ async function freePort() {
     assert.deepEqual(await state(), beforeCreate, 'New order, project and nomorator rollback');
     await reset();
     const beforeScope = await state();
-    for (const [action, body] of [
-        ['create_order_item', { ...baseItem, order_id: 103, product_id: 407 }],
-        ['update_order', { order_id: 103, customer_name: 'NO', user_id: 1 }],
-        ['update_customer_note', { order_id: 103, note: 'NO' }],
-        ['update_project', { order_id: 103, status: 'NO' }],
+    for (const [endpoint, method, action, body] of [
+        ['/api/orders/103/items', 'POST', 'create_order_item', { ...baseItem, order_id: 103, product_id: 407 }],
+        ['/api/orders/103', 'PUT', 'update_order', { order_id: 103, customer_name: 'NO', user_id: 1 }],
+        ['/api/orders/103/customer-note', 'PUT', 'update_customer_note', { order_id: 103, note: 'NO' }],
+        ['/api/orders/project', 'PUT', 'update_project', { order_id: 103, status: 'NO' }],
     ]) {
-        const response = await request(action, body);
+        const response = await request(endpoint, method, body);
         assert.equal(response.body.success, false, action);
         assert.deepEqual(await state(), beforeScope, action + ' scope');
     }
     assert.equal(
-        (await request('order_detail', undefined, undefined, { order_id: 103 })).body.success,
+        (await request('/api/orders/103', 'GET', undefined, undefined, { order_id: 103 })).body.success,
         false
     );
     assert.equal(
-        (await request('full_price_item', { ...baseItem, order_id: 103, product_id: 407 })).body
+        (await request('/api/order-prices', 'POST', { ...baseItem, order_id: 103, product_id: 407 })).body
             .success,
         false
     );
-    assert.equal((await request('get_orders', undefined, {}, listQuery)).status, 401);
+    assert.equal((await request('/api/orders', 'GET', undefined, {}, listQuery)).status, 401);
     await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
-    assert.equal((await request('get_orders', undefined, undefined, listQuery)).status, 401);
+    assert.equal((await request('/api/orders', 'GET', undefined, undefined, listQuery)).status, 401);
     await reset();
     const sid = crypto.randomBytes(16).toString('hex');
     await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
     assert.equal(
-        (await request('get_orders', undefined, { Cookie: 'PHPSESSID=' + sid }, listQuery)).status,
+        (await request('/api/orders', 'GET', undefined, { Cookie: 'PHPSESSID=' + sid }, listQuery)).status,
         401
     );
     const form = new FormData();
@@ -684,7 +758,7 @@ async function freePort() {
     form.set('product_id', '407');
     form.set('judul', 'MULTIPART');
     form.set('quantity', '1');
-    const multipart = await fetch(base + '/api/?action=create_order_item', {
+    const multipart = await fetch(base + '/api/orders/104/items', {
         method: 'POST',
         headers: {
             Origin: 'http://localhost:5173',
@@ -694,17 +768,17 @@ async function freePort() {
         body: form,
     });
     assert.equal((await multipart.json()).success, true);
-    const alias = await request('item_price', { ...baseItem, product_id: 407 });
+    const alias = await request('/api/order-prices', 'POST', { ...baseItem, product_id: 407 });
     assert.equal(alias.body.success, true);
     assert.deepEqual(await phpCase({ mode: 'obsolete' }), { implemented: false });
-    assert.equal((await request('delete_order', { order_id: 101 })).status, 404);
+    assert.equal((await request('/api/orders/101', 'DELETE', { order_id: 101 })).status, 404);
     const cacheHelper = require('../src/utils/cacheHelpers');
     cacheHelper.updateOrderTrigger(8, 101);
     await reset();
     await admin.query('UPDATE products SET stock=1 WHERE product_id=407');
     const racedItems = await Promise.all(
         [104, 102].map((order_id) =>
-            request('create_order_item', {
+            request('/api/orders/' + order_id + '/items', 'POST', {
                 ...baseItem,
                 order_id,
                 product_id: 407,
@@ -724,7 +798,7 @@ async function freePort() {
     await reset();
     const racedOrders = await Promise.all(
         ['A', 'B'].map((name) =>
-            request('create_order', {
+            request('/api/orders', 'POST', {
                 customer_name: 'CONCURRENT ' + name,
                 deadline: '2035-01-02',
                 user_id: 1,

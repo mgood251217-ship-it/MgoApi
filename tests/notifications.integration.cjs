@@ -100,14 +100,15 @@ async function freePort() {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const token = require('./fixtures/nativeAuth.cjs').signToken;
     const auth = { Authorization: 'Bearer ' + token({ user_id: 1, store_id: 8, role: 'ADMIN' }) };
-    async function request(action, body, query = {}, headers = auth) {
+    async function request(path, method, body, query = {}, headers = auth) {
         const response = await fetch(
             'http://127.0.0.1:' +
                 server.address().port +
-                '/api/?' +
-                new URLSearchParams({ action, ...query }),
+                path +
+                '?' +
+                new URLSearchParams(query),
             {
-                method: body ? 'POST' : 'GET',
+                method,
                 headers: {
                     Origin: 'http://localhost:5173',
                     Connection: 'close',
@@ -129,17 +130,17 @@ async function freePort() {
     }
     let checks = 0;
     const cases = [
-        ['notifications', 'index', null, {}],
-        ['notifications', 'index', null, { before_id: 6 }],
-        ['notifications', 'index', null, { expected_store_id: 14 }],
-        ['notifications', 'index', null, { before_id: -1 }],
-        ['read_notification', 'read', { store_id: '8', id: '35' }, {}],
-        ['read_notification', 'read', { store_id: '8', all: '1', through_id: '34' }, {}],
-        ['read_notification', 'read', { store_id: '8', id: '99' }, {}],
-        ['read_notification', 'read', { store_id: '14', id: '99' }, {}],
-        ['read_notification', 'read', { store_id: '8' }, {}],
-        ['notifications', 'index', null, {}, true],
-        ['read_notification', 'read', { store_id: '8', id: '35' }, {}, true],
+        ['/api/notifications', 'GET', 'notifications', 'index', null, {}],
+        ['/api/notifications', 'GET', 'notifications', 'index', null, { before_id: 6 }],
+        ['/api/notifications', 'GET', 'notifications', 'index', null, { expected_store_id: 14 }],
+        ['/api/notifications', 'GET', 'notifications', 'index', null, { before_id: -1 }],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '8', id: '35' }, {}],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '8', all: '1', through_id: '34' }, {}],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '8', id: '99' }, {}],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '14', id: '99' }, {}],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '8' }, {}],
+        ['/api/notifications', 'GET', 'notifications', 'index', null, {}, true],
+        ['/api/notifications/read', 'PUT', 'read_notification', 'read', { store_id: '8', id: '35' }, {}, true],
     ];
     function normalized(value) {
         return JSON.parse(
@@ -149,9 +150,9 @@ async function freePort() {
             )
         );
     }
-    for (const [action, handler, body, query, missing] of cases) {
+    for (const [endpoint, method, action, handler, body, query, missing] of cases) {
         await reset(missing);
-        const actual = await request(action, body, query),
+        const actual = await request(endpoint, method, body, query),
             after = missing
                 ? []
                 : (await admin.query('SELECT * FROM store_notifications ORDER BY id'))[0];
@@ -188,27 +189,27 @@ async function freePort() {
     }
     await reset();
     const user = { Authorization: 'Bearer ' + token({ user_id: 2, store_id: 8, role: 'USER' }) };
-    const read = await request('read_notification', { store_id: '8', id: '35' }, {}, user);
+    const read = await request('/api/notifications/read', 'PUT', { store_id: '8', id: '35' }, {}, user);
     assert(read.body.success);
-    const repeat = await request('read_notification', { store_id: '8', id: '35' });
+    const repeat = await request('/api/notifications/read', 'PUT', { store_id: '8', id: '35' });
     assert(repeat.body.success);
     assert.equal(repeat.body.data.unread_count, 34);
-    await request('read_notification', { store_id: '8', all: '1', through_id: '34' });
+    await request('/api/notifications/read', 'PUT', { store_id: '8', all: '1', through_id: '34' });
     await admin.query(
         "INSERT INTO store_notifications(notification_type_id,store_id,created_at) VALUES(5,8,'2026-12-03 10:00:00')"
     );
-    assert.equal((await request('notifications')).body.data.unread_count, 1);
-    assert.equal((await request('notifications', undefined, {}, {})).status, 401);
+    assert.equal((await request('/api/notifications', 'GET')).body.data.unread_count, 1);
+    assert.equal((await request('/api/notifications', 'GET', undefined, {}, {})).status, 401);
     // Ably menggunakan key uji dan transport tiruan; tidak menghubungi layanan nyata.
     assert.deepEqual(
-        (await request('notification_realtime', undefined, { expected_store_id: 8 })).body.data,
+        (await request('/api/notifications/realtime', 'GET', undefined, { expected_store_id: 8 })).body.data,
         { enabled: false }
     );
     const env = require('../src/config/env'),
         fakeKey = 'test.key:secret-for-ably-test';
     env.ably.key = fakeKey;
     process.env.ABLY_API_KEY = fakeKey;
-    const native = await request('notification_realtime', undefined, { expected_store_id: 8 });
+    const native = await request('/api/notifications/realtime', 'GET', undefined, { expected_store_id: 8 });
     assert.equal(native.headers.get('cache-control'), 'no-store');
     const legacy = await phpCase({ handler: 'realtime', query: { expected_store_id: 8 } });
     for (const result of [native, legacy]) {
@@ -226,11 +227,11 @@ async function freePort() {
         assert(!JSON.stringify(data).includes(fakeKey));
     }
     assert.equal(
-        (await request('notification_realtime', undefined, { expected_store_id: 14 })).status,
+        (await request('/api/notifications/realtime', 'GET', undefined, { expected_store_id: 14 })).status,
         403
     );
     assert.equal(
-        (await request('notification_realtime', undefined, { expected_store_id: 8 }, {})).status,
+        (await request('/api/notifications/realtime', 'GET', undefined, { expected_store_id: 8 }, {})).status,
         401
     );
     const queue = await phpCase({ mode: 'queue' });

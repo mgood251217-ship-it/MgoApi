@@ -160,9 +160,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -192,17 +192,16 @@ async function freePort() {
     }
     const query = { month: today.slice(0, 7), store_id: '14' };
     const cases = [
-        ...Object.entries({
-            global_stock: 'index',
-            get_store_global_stock: 'getAvailableStores',
-            get_other_store_stock: 'getOtherStoresStocks',
-            deliveries_global_stock: 'getDeliveries',
-            categories_global_stock: 'getCategories',
-            grouped_stock_global_stock: 'getGroupedStocks',
-            global_stocks_by_store: 'getStockByStoreId',
-        }).map(([action, handler]) => [action, handler, null]),
+        ['/api/global-stocks', 'GET', 'index', null],
+        ['/api/global-stocks/stores', 'GET', 'getAvailableStores', null],
+        ['/api/global-stocks/other-stores', 'GET', 'getOtherStoresStocks', null],
+        ['/api/global-stocks/deliveries', 'GET', 'getDeliveries', null],
+        ['/api/global-stocks/categories', 'GET', 'getCategories', null],
+        ['/api/global-stocks/grouped', 'GET', 'getGroupedStocks', null],
+        ['/api/stores/14/global-stocks', 'GET', 'getStockByStoreId', null],
         [
-            'send_global_stock',
+            '/api/global-stocks/deliveries',
+            'POST',
             'sendStock',
             {
                 global_stock_id: 1,
@@ -213,12 +212,14 @@ async function freePort() {
             },
         ],
         [
-            'send_global_stock',
+            '/api/global-stocks/deliveries',
+            'POST',
             'sendStock',
             { global_stock_id: 3, to_store_id: 14, to_global_stock_id: 4, qty: '1.5', date: today },
         ],
         [
-            'update_daily_global_stock',
+            '/api/global-stocks/daily',
+            'PUT',
             'updateDailyStock',
             {
                 global_stock_id: 1,
@@ -229,12 +230,14 @@ async function freePort() {
             },
         ],
         [
-            'update_daily_global_stock',
+            '/api/global-stocks/daily',
+            'PUT',
             'updateDailyStock',
             { global_stock_id: 1, stock_in: '0', stock_out: '0', date: today },
         ],
         [
-            'send_global_stock',
+            '/api/global-stocks/deliveries',
+            'POST',
             'sendStock',
             {
                 global_stock_id: 3,
@@ -245,16 +248,16 @@ async function freePort() {
             },
         ],
     ];
-    for (const [action, handler, body] of cases) {
+    for (const [endpoint, method, handler, body] of cases) {
         await reset();
-        const actual = await request(action, body, undefined, query),
+        const actual = await request(endpoint, method, body, undefined, query),
             after = await state();
         await reset();
         const expected = await phpCase({ handler, body: body || {}, query }),
             source = await state();
-        assert.equal(actual.status, expected.status, action);
-        assert.deepEqual(actual.body, expected.body, action);
-        assert.deepEqual(after, source, action + ' database');
+        assert.equal(actual.status, expected.status, endpoint);
+        assert.deepEqual(actual.body, expected.body, endpoint);
+        assert.deepEqual(after, source, endpoint + ' database');
         checks++;
     }
     console.log(

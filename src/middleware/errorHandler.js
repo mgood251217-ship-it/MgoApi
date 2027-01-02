@@ -22,16 +22,9 @@ module.exports = (err, req, res, next) => {
               : 500;
     if (production) {
         if (status >= 500) {
-            const action = req.query?.action;
-            const requestPath =
-                req.logPath ||
-                (typeof action === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(action)
-                    ? `${req.path}?action=${action}`
-                    : req.path);
+            const requestPath = req.logPath || req.path;
             const stack =
-                typeof err.stack === 'string'
-                    ? err.stack.split('\n').slice(1, 5).join(' | ')
-                    : '';
+                typeof err.stack === 'string' ? err.stack.split('\n').slice(1, 5).join(' | ') : '';
             console.error(
                 `[api error] ${req.method} ${requestPath} ${err.code || err.name}: ${err.message}${stack ? ` | ${stack}` : ''}`
             );

@@ -160,9 +160,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -180,33 +180,34 @@ async function freePort() {
     }
     let checks = 0;
     const cases = [
-        ['locations', 'index', null, false],
-        ['set_location', 'setLocation', { latitude: '-6.95', longitude: '107.65' }, false],
-        ['set_location', 'setLocation', { latitude: 0, longitude: 0 }, false],
-        ['set_location', 'setLocation', { latitude: '-7.1', longitude: '108.2' }, true],
-        ['set_location', 'setLocation', {}, false],
+        ['/api/locations', 'GET', 'index', null, false],
+        ['/api/locations', 'PUT', 'setLocation', { latitude: '-6.95', longitude: '107.65' }, false],
+        ['/api/locations', 'PUT', 'setLocation', { latitude: 0, longitude: 0 }, false],
+        ['/api/locations', 'PUT', 'setLocation', { latitude: '-7.1', longitude: '108.2' }, true],
+        ['/api/locations', 'PUT', 'setLocation', {}, false],
     ];
-    for (const [action, handler, body, insert] of cases) {
+    for (const [endpoint, method, handler, body, insert] of cases) {
         await reset();
         if (insert) await admin.query('DELETE FROM locations WHERE store_id=8');
-        const actual = await request(action, body),
+        const actual = await request(endpoint, method, body),
             after = (await admin.query('SELECT * FROM locations ORDER BY id'))[0];
         await reset();
         if (insert) await admin.query('DELETE FROM locations WHERE store_id=8');
         const expected = await phpCase({ handler, body: body || {} }),
             source = (await admin.query('SELECT * FROM locations ORDER BY id'))[0];
-        assert.equal(actual.status, expected.status, action);
-        assert.deepEqual(actual.body, expected.body, action);
-        assert.deepEqual(after, source, action + ' database');
+        assert.equal(actual.status, expected.status, endpoint);
+        assert.deepEqual(actual.body, expected.body, endpoint);
+        assert.deepEqual(after, source, endpoint + ' database');
         checks++;
     }
     const denied = await request(
-        'set_location',
+        '/api/locations',
+        'PUT',
         { latitude: '0', longitude: '0' },
         { Authorization: 'Bearer ' + token({ user_id: 2, store_id: 8, role: 'USER' }) }
     );
     assert.equal(denied.status, 403);
-    assert.equal((await request('locations', undefined, {})).status, 401);
+    assert.equal((await request('/api/locations', 'GET', undefined, {})).status, 401);
     console.log(
         `PASS: ${checks} focused PHP/Express Location comparisons; list, update, zero coordinates, insert, null coordinates and permissions. Artifacts: ${directory}`
     );

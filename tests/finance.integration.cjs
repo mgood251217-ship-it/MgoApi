@@ -166,9 +166,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -223,20 +223,20 @@ async function freePort() {
             result[name] = JSON.parse(await fs.readFile(path.join(root, 'temp/dataset', name)));
         return result;
     }
-    for (const [action, handler, query] of [
-        ['finance', 'finance', {}],
+    for (const [endpoint, handler, query] of [
+        ['/api/finance', 'finance', {}],
         [
-            'finance',
+            '/api/finance',
             'finance',
             { start_date: previous.toISOString().slice(0, 10), end_date: today },
         ],
-        ['finance', 'finance', { start_date: '2000-01-01', end_date: '2000-01-02' }],
-        ['expenditure_categories', 'expenditureCategories', {}],
+        ['/api/finance', 'finance', { start_date: '2000-01-01', end_date: '2000-01-02' }],
+        ['/api/finance/expenditure-categories', 'expenditureCategories', {}],
     ]) {
-        const actual = await request(action, undefined, undefined, query),
+        const actual = await request(endpoint, 'GET', undefined, undefined, query),
             expected = await phpCase({ handler, query });
         assert.equal(actual.status, expected.status);
-        assert.deepEqual(normalize(actual.body), normalize(expected.body), action);
+        assert.deepEqual(normalize(actual.body), normalize(expected.body), endpoint);
         checks++;
     }
     const writes = [
@@ -276,7 +276,25 @@ async function freePort() {
     ];
     for (const [action, handler, body] of writes) {
         await reset();
-        const actual = await request(action, body),
+        const method =
+            action === 'create_income' || action === 'create_expenditure' || action === 'create_tf'
+                ? 'POST'
+                : action === 'delete_tf'
+                  ? 'DELETE'
+                  : 'POST';
+        const endpoint =
+            action === 'create_income'
+                ? '/api/income'
+                : action === 'create_expenditure'
+                  ? '/api/expenditures'
+                  : action === 'create_tf'
+                    ? '/api/transfers'
+                    : action === 'delete_tf'
+                      ? `/api/transfers/${body.transfer_id}`
+                      : action === 'sync_finance'
+                        ? '/api/finance/sync'
+                        : '/api/finance';
+        const actual = await request(endpoint, method, body),
             actualState = await state(),
             actualCache = await cache(upload);
         if (action === 'delete_tf' && body.transfer_id === 1)
@@ -407,6 +425,7 @@ async function freePort() {
     }
     async function uploadTo(
         backend,
+        endpoint,
         action,
         handler,
         body,
@@ -419,7 +438,7 @@ async function freePort() {
         form.set('picture', new Blob([buffer], { type: 'image/png' }), filename);
         const url =
             backend === 'node'
-                ? base + '/api/?action=' + action
+                ? base + endpoint
                 : phpBase + '/?' + new URLSearchParams({ handler, name });
         const auth =
             name === 'CABANG'
@@ -442,8 +461,9 @@ async function freePort() {
         const text = await response.text();
         return { status: response.status, body: text ? JSON.parse(text) : null };
     }
-    for (const [action, handler, body, name] of [
+    for (const [endpoint, action, handler, body, name] of [
         [
+            '/api/expenditures',
             'create_expenditure',
             'createExpenditure',
             {
@@ -454,8 +474,9 @@ async function freePort() {
             },
             'CABANG',
         ],
-        ['create_tf', 'createTf', { order_id: 101 }, 'CABANG'],
+        ['/api/transfers', 'create_tf', 'createTf', { order_id: 101 }, 'CABANG'],
         [
+            '/api/expenditures',
             'create_expenditure',
             'createExpenditure',
             { information: 'TOKO UNICODE', nominal: 100, date: today },
@@ -463,7 +484,7 @@ async function freePort() {
         ],
     ]) {
         await reset();
-        const actual = await uploadTo('node', action, handler, body, image, 'photo.png', name),
+        const actual = await uploadTo('node', endpoint, action, handler, body, image, 'photo.png', name),
             actualState = await state(),
             actualCache = await cache(upload);
         const table = action === 'create_tf' ? 'transfers' : 'expenditures';
@@ -482,7 +503,7 @@ async function freePort() {
         assert.equal(metadata.format, 'png');
         assert.equal(metadata.width, 24);
         await reset();
-        const expected = await uploadTo('php', action, handler, body, image, 'photo.png', name);
+        const expected = await uploadTo('php', endpoint, action, handler, body, image, 'photo.png', name);
         assert.deepEqual(normalize(actual), normalize(expected), action + ' upload');
         assert.deepEqual(actualState, await state(), action + ' upload DB');
         assert.deepEqual(actualCache, await cache(phpUpload), action + ' upload cache');
@@ -498,6 +519,7 @@ async function freePort() {
         await reset();
         const actual = await uploadTo(
                 'node',
+                '/api/expenditures',
                 'create_expenditure',
                 'createExpenditure',
                 body,
@@ -508,6 +530,7 @@ async function freePort() {
         await reset();
         const expected = await uploadTo(
             'php',
+            '/api/expenditures',
             'create_expenditure',
             'createExpenditure',
             body,
@@ -522,40 +545,51 @@ async function freePort() {
     await reset();
     const beforeBadTransfer = await state();
     assert.equal(
-        (await uploadTo('node', 'create_tf', 'createTf', { order_id: 101 }, Buffer.from('invalid')))
+        (await uploadTo('node', '/api/transfers', 'create_tf', 'createTf', { order_id: 101 }, Buffer.from('invalid')))
             .body.success,
         false
     );
     assert.deepEqual(await state(), beforeBadTransfer);
     const beforeScope = await state();
-    assert.equal((await request('delete_tf', { transfer_id: 2 })).status, 404);
+    assert.equal((await request('/api/transfers/2', 'DELETE', { transfer_id: 2 })).status, 404);
     assert.deepEqual(await state(), beforeScope);
-    assert.equal((await request('finance', undefined, {}, {})).status, 401);
+    assert.equal((await request('/api/finance', 'GET', undefined, {}, {})).status, 401);
     const userAuth = {
         Authorization: 'Bearer ' + token({ user_id: 2, store_id: 8, role: 'USER' }),
     };
-    for (const action of ['finance', 'expenditure_categories'])
-        assert.equal((await request(action, undefined, userAuth)).status, 403);
-    for (const action of ['create_income', 'create_expenditure', 'create_tf', 'sync_finance'])
-        assert.equal((await request(action, { date: today }, userAuth)).status, 403);
-    assert.equal((await request('delete_tf', { transfer_id: 4 }, userAuth)).body.success, true);
+    for (const [endpoint, method] of [
+        ['/api/finance', 'GET'],
+        ['/api/finance/expenditure-categories', 'GET'],
+    ])
+        assert.equal((await request(endpoint, method, undefined, userAuth)).status, 403);
+    for (const [endpoint, method] of [
+        ['/api/income', 'POST'],
+        ['/api/expenditures', 'POST'],
+        ['/api/transfers', 'POST'],
+        ['/api/finance/sync', 'POST'],
+    ])
+        assert.equal((await request(endpoint, method, { date: today }, userAuth)).status, 403);
+    assert.equal(
+        (await request('/api/transfers/4', 'DELETE', { transfer_id: 4 }, userAuth)).body.success,
+        true
+    );
     const manager = {
         Authorization:
             'Bearer ' + token({ user_id: 3, store_id: 14, role: 'ADMIN', store_name: 'LAIN' }),
     };
-    assert.equal((await request('finance', undefined, manager)).status, 200);
+    assert.equal((await request('/api/finance', 'GET', undefined, manager)).status, 200);
     const sid = crypto.randomBytes(16).toString('hex');
     await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-    assert.equal((await request('finance', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
+    assert.equal((await request('/api/finance', 'GET', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
     await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
-    assert.equal((await request('finance')).status, 401);
+    assert.equal((await request('/api/finance', 'GET')).status, 401);
     await reset();
     const beforeRollback = await state(),
         cacheBefore = await cache(upload);
     await admin.query(
         "CREATE TRIGGER fail_recap BEFORE UPDATE ON finance FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test rollback'"
     );
-    const failed = await request('create_income', {
+    const failed = await request('/api/income', 'POST', {
         information: 'ROLLBACK',
         nominal: '100.20',
         date: today,
@@ -575,6 +609,7 @@ async function freePort() {
         (
             await uploadTo(
                 'node',
+                '/api/expenditures',
                 'create_expenditure',
                 'createExpenditure',
                 { information: 'ROLLBACK', nominal: 100, date: today },
@@ -592,7 +627,7 @@ async function freePort() {
     const sentinel = path.join(upload, 'image/sentinel.png');
     await fs.writeFile(sentinel, image);
     await admin.query("UPDATE transfers SET img='../sentinel.png' WHERE transfer_id=1");
-    assert.equal((await request('delete_tf', { transfer_id: 1 })).body.success, false);
+    assert.equal((await request('/api/transfers/1', 'DELETE', { transfer_id: 1 })).body.success, false);
     assert.deepEqual(await fs.readFile(sentinel), image);
     await reset();
     const outside = path.join(directory, 'outside');
@@ -603,6 +638,7 @@ async function freePort() {
         (
             await uploadTo(
                 'node',
+                '/api/expenditures',
                 'create_expenditure',
                 'createExpenditure',
                 { information: 'ESCAPE', nominal: 100, date: today },
@@ -616,13 +652,13 @@ async function freePort() {
     assert.deepEqual(await state(), beforeSymlink);
     assert.deepEqual(await fs.readdir(outside), []);
     assert.deepEqual(await phpCase({ mode: 'obsolete' }), [false, false, false, false]);
-    for (const action of [
-        'update_income',
-        'delete_income',
-        'update_expenditure',
-        'delete_expenditure',
+    for (const [endpoint, method] of [
+        ['/api/income/1', 'PUT'],
+        ['/api/income/1', 'DELETE'],
+        ['/api/expenditures/1', 'PUT'],
+        ['/api/expenditures/1', 'DELETE'],
     ])
-        assert.equal((await request(action, {})).status, 404);
+        assert.equal((await request(endpoint, method, {})).status, 404);
     assert.deepEqual(
         Object.keys(require('../src/routes/FinanceRoutes')).sort(),
         [
@@ -641,7 +677,7 @@ async function freePort() {
         "CREATE TRIGGER fail_sync BEFORE INSERT ON finance FOR EACH ROW BEGIN IF NEW.date='2028-03-01' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test sync rollback'; END IF; END"
     );
     assert.equal(
-        (await request('sync_finance', { start_date: '2028-02-28', end_date: '2028-03-02' }))
+        (await request('/api/finance/sync', 'POST', { start_date: '2028-02-28', end_date: '2028-03-02' }))
             .status,
         500
     );
@@ -652,7 +688,7 @@ async function freePort() {
             ['A', '100.20'],
             ['B', '200.30'],
         ].map(([name, nominal]) =>
-            request('create_income', { information: 'CONCURRENT ' + name, nominal, date: today })
+            request('/api/income', 'POST', { information: 'CONCURRENT ' + name, nominal, date: today })
         )
     );
     assert(concurrent.every((row) => row.body.success));
@@ -676,7 +712,7 @@ async function freePort() {
         blocked = path.join(directory, 'blocked-cache');
     await fs.rename(cacheFile, cacheBackup);
     await fs.mkdir(cacheFile);
-    const cached = await request('create_income', {
+    const cached = await request('/api/income', 'POST', {
         information: 'CACHE SUCCESS',
         nominal: '100.20',
         date: today,

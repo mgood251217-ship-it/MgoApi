@@ -12,58 +12,28 @@ const photos = multer({
 });
 const form = photos.array('photos', 10);
 
-const legacyActions = {
-    machine_troubles: { method: 'GET', middlewares: [protect], handler: controller.index },
-    create_machine_trouble: {
-        method: 'POST',
-        middlewares: [protect, form],
-        handler: controller.create,
-    },
-    update_machine_trouble: {
-        method: 'POST',
-        middlewares: [protect, form],
-        handler: controller.update,
-    },
-    delete_machine_trouble: {
-        method: 'POST',
-        middlewares: [protect, require('multer')().none()],
-        handler: controller.remove,
-    },
-    delete_machine_trouble_photo: {
-        method: 'POST',
-        middlewares: [protect, require('multer')().none()],
-        handler: controller.removePhoto,
-    },
-};
-
 const router = asyncRouter(express.Router());
-router.get(
-    '/machine-troubles',
-    ...legacyActions.machine_troubles.middlewares,
-    legacyActions.machine_troubles.handler
-);
-router.post(
-    '/machine-troubles',
-    ...legacyActions.create_machine_trouble.middlewares,
-    legacyActions.create_machine_trouble.handler
-);
+router.get('/machine-troubles', protect, controller.index);
+router.post('/machine-troubles', protect, form, controller.create);
 router.put(
     '/machine-troubles/:id',
-    ...legacyActions.update_machine_trouble.middlewares,
+    protect,
+    form,
     bindParams({ 'body': { 'id': 'trouble_id' } }),
-    legacyActions.update_machine_trouble.handler
+    controller.update
 );
 router.delete(
     '/machine-troubles/:id',
-    ...legacyActions.delete_machine_trouble.middlewares,
+    protect,
+    require('multer')().none(),
     bindParams({ 'body': { 'id': 'trouble_id' } }),
-    legacyActions.delete_machine_trouble.handler
+    controller.remove
 );
 router.delete(
     '/machine-troubles/:id/photos/:photoId',
-    ...legacyActions.delete_machine_trouble_photo.middlewares,
+    protect,
+    require('multer')().none(),
     bindParams({ 'body': { 'id': 'trouble_id', 'photoId': 'photo_id' } }),
-    legacyActions.delete_machine_trouble_photo.handler
+    controller.removePhoto
 );
-router.legacyActions = legacyActions;
 module.exports = router;

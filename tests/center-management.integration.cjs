@@ -236,13 +236,13 @@ async function freePort() {
     const issued = await ok('/stores/8/users/1/desktop-login', {}),
         ticket = new URL(issued.url).searchParams.get('ticket');
     assert.equal(ticket.length, 64);
-    const desktop = await fetch(base + '/api/?action=desktop_login', {
+    const desktop = await fetch(base + '/api/auth/desktop-login', {
         method: 'POST',
         headers: { Origin: 'https://center.mgood.my.id', 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticket }),
     });
     assert.equal((await desktop.json()).success, true);
-    const replay = await fetch(base + '/api/?action=desktop_login', {
+    const replay = await fetch(base + '/api/auth/desktop-login', {
         method: 'POST',
         headers: { Origin: 'https://center.mgood.my.id', 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticket }),

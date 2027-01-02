@@ -30,28 +30,15 @@ function picture(req, res, next) {
     });
 }
 
-const legacyActions = {
-    users: { method: 'GET', middlewares: [protect], handler: userController.index },
-    update_user: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, picture],
-        handler: userController.update,
-    },
-    get_initial: { method: 'GET', middlewares: [protect], handler: userController.getInitial },
-};
-
 const router = asyncRouter(express.Router());
-router.get('/users', ...legacyActions.users.middlewares, legacyActions.users.handler);
+router.get('/users', protect, userController.index);
 router.put(
     '/users/:id',
-    ...legacyActions.update_user.middlewares,
+    protect,
+    isAdminOrManager,
+    picture,
     bindParams({ 'body': { 'id': 'user_id' } }),
-    legacyActions.update_user.handler
+    userController.update
 );
-router.get(
-    '/users/initials',
-    ...legacyActions.get_initial.middlewares,
-    legacyActions.get_initial.handler
-);
-router.legacyActions = legacyActions;
+router.get('/users/initials', protect, userController.getInitial);
 module.exports = router;

@@ -170,9 +170,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -210,11 +210,12 @@ async function freePort() {
         failure_cause_other: 'TAMBAHAN',
     };
     const cases = [
-        ['failure', 'index', null],
-        ['failure_reasons', 'reasons', null],
-        ['create_failure', 'create', create],
+        ['/api/failures', 'GET', 'index', null],
+        ['/api/failures/reasons', 'GET', 'reasons', null],
+        ['/api/failures', 'POST', 'create', create],
         [
-            'create_failure',
+            '/api/failures',
+            'POST',
             'create',
             {
                 ...create,
@@ -226,30 +227,30 @@ async function freePort() {
                 finishing: '102',
             },
         ],
-        ['create_failure', 'create', { ...create, product_variant_id: 999 }],
-        ['create_failure', 'create', { ...create, quantity: 99999 }],
-        ['update_failure_info', 'updateInfo', { failure_id: 1, info: ' INFO BARU ' }],
-        ['delete_failure', 'delete', { failure_id: 1 }],
+        ['/api/failures', 'POST', 'create', { ...create, product_variant_id: 999 }],
+        ['/api/failures', 'POST', 'create', { ...create, quantity: 99999 }],
+        ['/api/failures/1/info', 'PUT', 'updateInfo', { failure_id: 1, info: ' INFO BARU ' }],
+        ['/api/failures/1', 'DELETE', 'delete', { failure_id: 1 }],
     ];
-    for (const [action, handler, body] of cases) {
+    for (const [endpoint, method, handler, body] of cases) {
         await reset();
-        const actual = await request(action, body),
+        const actual = await request(endpoint, method, body),
             after = await state();
         await reset();
         const expected = await phpCase({ handler, body: body || {} }),
             source = await state();
-        assert.equal(actual.status, expected.status, action);
-        assert.deepEqual(actual.body, expected.body, action);
-        assert.deepEqual(after, source, action + ' database');
+        assert.equal(actual.status, expected.status, endpoint);
+        assert.deepEqual(actual.body, expected.body, endpoint);
+        assert.deepEqual(after, source, endpoint + ' database');
         checks++;
     }
     await reset();
-    await request('update_failure_info', { failure_id: 2, info: 'TIDAK BOLEH' });
+    await request('/api/failures/2/info', 'PUT', { failure_id: 2, info: 'TIDAK BOLEH' });
     assert.equal(
         (await admin.query('SELECT info FROM failure WHERE failure_id=2'))[0][0].info,
         'LAIN'
     );
-    assert.equal((await request('failure', undefined, {})).status, 401);
+    assert.equal((await request('/api/failures', 'GET', undefined, {})).status, 401);
     console.log(
         `PASS: ${checks} focused PHP/Express Failure comparisons; all 5 actions, legacy reasons/IDs, global variant loss, stock rollback and store isolation. Artifacts: ${directory}`
     );

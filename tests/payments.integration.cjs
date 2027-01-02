@@ -147,9 +147,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -197,7 +197,13 @@ async function freePort() {
         return result;
     }
     for (const id of [101, 102, 104, 105, 106, 107, 108]) {
-        const actual = await request('order_payment', undefined, undefined, { order_id: id }),
+        const actual = await request(
+            `/api/orders/${id}/payments`,
+            'GET',
+            undefined,
+            undefined,
+            { order_id: id }
+        ),
             expected = await phpCase({ handler: 'orderPayment', query: { order_id: id } });
         assert.equal(actual.status, expected.status);
         assert.deepEqual(normalize(actual.body), normalize(expected.body), 'Read ' + id);
@@ -233,7 +239,7 @@ async function freePort() {
     ];
     for (const body of writes) {
         await reset();
-        const actual = await request('create_payment', body),
+        const actual = await request('/api/payments', 'POST', body),
             actualState = await state(),
             actualCache = await cache(upload);
         if (actual.body.success) {
@@ -365,19 +371,22 @@ async function freePort() {
     await reset();
     const beforeScope = await state();
     assert.equal(
-        (await request('create_payment', { order_id: 103, lunas_method: 'CASH' })).status,
+        (await request('/api/payments', 'POST', { order_id: 103, lunas_method: 'CASH' })).status,
         404
     );
     assert.equal(
-        (await request('order_payment', undefined, undefined, { order_id: 103 })).status,
+        (await request('/api/orders/103/payments', 'GET', undefined, undefined, { order_id: 103 })).status,
         404
     );
     assert.deepEqual(await state(), beforeScope);
     assert.equal(
-        (await request('create_payment', { order_id: 104, lunas_method: 'CASH' }, {})).status,
+        (await request('/api/payments', 'POST', { order_id: 104, lunas_method: 'CASH' }, {})).status,
         401
     );
-    assert.equal((await request('order_payment', undefined, {}, { order_id: 104 })).status, 401);
+    assert.equal(
+        (await request('/api/orders/104/payments', 'GET', undefined, {}, { order_id: 104 })).status,
+        401
+    );
     const userAuth = {
         Authorization: 'Bearer ' + token({ user_id: 2, store_id: 8, role: 'USER' }),
     };
@@ -405,7 +414,7 @@ async function freePort() {
     );
     await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
     assert.equal(
-        (await request('create_payment', { order_id: 104, lunas_method: 'CASH' })).status,
+        (await request('/api/payments', 'POST', { order_id: 104, lunas_method: 'CASH' })).status,
         401
     );
     await reset();
@@ -420,7 +429,7 @@ async function freePort() {
         await admin.query(
             `CREATE TRIGGER reject_payment_write ${timing} ON ${table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test rollback'`
         );
-        const failed = await request('create_payment', {
+        const failed = await request('/api/payments', 'POST', {
             order_id: 104,
             nominal: '5000.20',
             payment_method: 'CASH',
@@ -432,7 +441,7 @@ async function freePort() {
     }
     await reset();
     const concurrent = await Promise.all(
-        [0, 1].map(() => request('create_payment', { order_id: 104, lunas_method: 'CASH' }))
+        [0, 1].map(() => request('/api/payments', 'POST', { order_id: 104, lunas_method: 'CASH' }))
     );
     assert.equal(concurrent.filter((row) => row.body.success).length, 1);
     assert.equal(concurrent.filter((row) => row.body.message === 'Sudah Lunas').length, 1);
@@ -441,7 +450,9 @@ async function freePort() {
             .total,
         1
     );
-    const full = await request('order_payment', undefined, undefined, { order_id: 104 });
+    const full = await request('/api/orders/104/payments', 'GET', undefined, undefined, {
+        order_id: 104,
+    });
     assert.equal(full.body.data.paid, '10000.20');
     assert.equal(full.body.data.is_lunas, true);
     const [balanceRows] = await admin.query('SELECT * FROM finance WHERE store_id=8');
@@ -451,7 +462,7 @@ async function freePort() {
     form.set('order_id', '104');
     form.set('nominal', '5000.20');
     form.set('payment_method', 'CASH');
-    const multipart = await fetch(base + '/api/?action=create_payment', {
+    const multipart = await fetch(base + '/api/payments', {
         method: 'POST',
         headers: {
             Origin: 'http://localhost:5173',
@@ -461,7 +472,7 @@ async function freePort() {
         body: form,
     });
     assert.equal((await multipart.json()).success, true);
-    const encoded = await fetch(base + '/api/?action=create_payment', {
+    const encoded = await fetch(base + '/api/payments', {
         method: 'POST',
         headers: {
             Origin: 'http://localhost:5173',
@@ -473,21 +484,29 @@ async function freePort() {
     });
     assert.equal((await encoded.json()).success, true);
     assert.deepEqual(await phpCase({ mode: 'obsolete' }), { update: false, delete: false });
-    for (const action of ['update_payment', 'delete_payment'])
-        assert.equal((await request(action, { order_id: 101, payment_id: 1 })).status, 404);
+    assert.equal(
+        (await request('/api/payments/1', 'PUT', { order_id: 101, payment_id: 1 })).status,
+        404
+    );
+    assert.equal(
+        (await request('/api/payments/1', 'DELETE', { order_id: 101, payment_id: 1 })).status,
+        404
+    );
     assert.deepEqual(Object.keys(require('../src/routes/PaymentRoutes')).sort(), [
         'create_payment',
         'order_payment',
     ]);
     await reset();
     await admin.query(csv);
-    const legacyRead = await request('order_payment', undefined, undefined, { order_id: 101 }),
+    const legacyRead = await request('/api/orders/101/payments', 'GET', undefined, undefined, {
+            order_id: 101,
+        }),
         legacyExpected = await phpCase({ handler: 'orderPayment', query: { order_id: 101 } });
     assert.deepEqual(normalize(legacyRead.body), normalize(legacyExpected.body));
     checks++;
     await reset();
     await admin.query('UPDATE orders SET total=NULL WHERE order_id=104');
-    const invalidTotal = await request('create_payment', {
+    const invalidTotal = await request('/api/payments', 'POST', {
             order_id: 104,
             nominal: '5000.20',
             payment_method: 'CASH',
@@ -502,7 +521,7 @@ async function freePort() {
     const beforeInvalidMethod = await state();
     assert.equal(
         (
-            await request('create_payment', {
+            await request('/api/payments', 'POST', {
                 order_id: 104,
                 nominal: 500,
                 payment_method: '<script>',
@@ -517,7 +536,7 @@ async function freePort() {
         blocked = path.join(directory, 'blocked-cache');
     await fs.rename(cacheFile, cacheBackup);
     await fs.mkdir(cacheFile);
-    const cached = await request('create_payment', {
+    const cached = await request('/api/payments', 'POST', {
         order_id: 104,
         nominal: '5000.20',
         payment_method: 'CASH',

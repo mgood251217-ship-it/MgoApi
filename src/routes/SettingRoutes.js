@@ -7,15 +7,7 @@ const { protect } = require('../middleware/ApiAuthMiddleware');
 const controller = require('../controllers/SettingController');
 
 const upload = multer();
-const legacyActions = {
-    theme: {
-        method: 'POST',
-        middlewares: [protect, upload.none()],
-        handler: controller.changeTheme,
-    },
-};
 
 const router = asyncRouter(express.Router());
-router.put('/settings/theme', ...legacyActions.theme.middlewares, legacyActions.theme.handler);
-router.legacyActions = legacyActions;
+router.put('/settings/theme', protect, upload.none(), controller.changeTheme);
 module.exports = router;

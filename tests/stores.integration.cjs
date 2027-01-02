@@ -127,18 +127,28 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
+    const endpoints = {
+        store: ['/api/store', 'GET'],
+        machines: ['/api/machines', 'GET'],
+        create_machine: ['/api/machines', 'POST'],
+        update_machine: [(body) => `/api/machines/${body.machine_id}`, 'PUT'],
+    };
     async function request(action, body, auth = { Cookie: credentials.header }) {
-        const response = await fetch(base + '/api/?action=' + action, {
-            method: body ? 'POST' : 'GET',
-            headers: {
-                Origin: 'http://localhost:5173',
-                Connection: 'close',
-                ...auth,
-                ...(body ? { 'Content-Type': 'application/json' } : {}),
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: AbortSignal.timeout(10000),
-        });
+        const [endpoint, method] = endpoints[action];
+        const response = await fetch(
+            base + (typeof endpoint === 'function' ? endpoint(body) : endpoint),
+            {
+                method,
+                headers: {
+                    Origin: 'http://localhost:5173',
+                    Connection: 'close',
+                    ...auth,
+                    ...(body ? { 'Content-Type': 'application/json' } : {}),
+                },
+                body: body ? JSON.stringify(body) : undefined,
+                signal: AbortSignal.timeout(10000),
+            }
+        );
         return { status: response.status, headers: response.headers, body: await response.json() };
     }
     let checks = 0;
@@ -248,7 +258,7 @@ async function freePort() {
     const multipart = new FormData();
     multipart.set('name', 'Multipart Machine');
     multipart.set('type', 'DTF');
-    const formResponse = await fetch(base + '/api/?action=create_machine', {
+    const formResponse = await fetch(base + '/api/machines', {
         method: 'POST',
         headers: {
             Origin: 'http://localhost:5173',
@@ -258,8 +268,8 @@ async function freePort() {
         body: multipart,
     });
     assert((await formResponse.json()).success);
-    const encoded = await fetch(base + '/api/?action=update_machine', {
-        method: 'POST',
+    const encoded = await fetch(base + '/api/machines/10', {
+        method: 'PUT',
         headers: {
             Origin: 'http://localhost:5173',
             Cookie: credentials.header,
@@ -355,7 +365,7 @@ async function freePort() {
     for (const query of logoQueries) {
         const responses = await Promise.all(
             [
-                base + '/api/?' + new URLSearchParams({ action: 'store_logo', ...query }),
+                base + '/api/stores/logo?' + new URLSearchParams(query),
                 phpBase + '/?' + new URLSearchParams(query),
             ].map((url) =>
                 fetch(url, {
@@ -386,7 +396,7 @@ async function freePort() {
         } else assert.deepEqual(JSON.parse(nodeBytes), JSON.parse(phpBytes));
         checks++;
     }
-    const directoryLogo = await fetch(base + '/api/?action=store_logo&path=store', {
+    const directoryLogo = await fetch(base + '/api/stores/logo?path=store', {
         headers: {
             Origin: 'http://localhost:5173',
             Connection: 'close',
@@ -397,7 +407,7 @@ async function freePort() {
     await fs.mkdir(secretDirectory);
     await fs.writeFile(path.join(secretDirectory, 'private.png'), oldImage);
     await fs.symlink(secretDirectory, path.join(upload, 'image/escape'), 'junction');
-    const escaped = await fetch(base + '/api/?action=store_logo&path=escape/private.png', {
+    const escaped = await fetch(base + '/api/stores/logo?path=escape/private.png', {
         headers: {
             Origin: 'http://localhost:5173',
             Connection: 'close',
@@ -407,7 +417,7 @@ async function freePort() {
     for (const root of [upload, phpUpload]) {
         await fs.symlink(secretDirectory, path.join(root, 'image/store/linked.png'), 'junction');
     }
-    for (const url of [base + '/api/?action=store_logo', phpBase + '/']) {
+    for (const url of [base + '/api/stores/logo', phpBase + '/']) {
         for (const suffix of ['&path=store%2Flinked.png', '&path%5B%5D=store%2Fpng.png']) {
             const target = url.includes('?') ? url + suffix : url + '?' + suffix.slice(1);
             assert.equal((await fetch(target)).status, suffix.includes('%5B') ? 400 : 404);

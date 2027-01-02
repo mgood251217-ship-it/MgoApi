@@ -51,6 +51,23 @@ let pool, server, connection;
         meter_finishing_jersey: 'getFinishingJersey',
         meter_finishing_pakaian: 'getFinishingPakaian',
     };
+    const paths = {
+        meter_outdoor: '/api/meters/outdoor',
+        meter_indoor: '/api/meters/indoor',
+        meter_jersey: '/api/meters/jersey',
+        meter_pakaian: '/api/meters/pakaian',
+        meter_components: '/api/meters/components',
+        meter_akrilik: '/api/meters/akrilik',
+        meter_laser: '/api/meters/laser',
+        meter_sublim: '/api/meters/sublim',
+        meter_mercendise_akrilik: '/api/meters/merchandise-akrilik',
+        meter_dtf: '/api/meters/dtf',
+        meter_cetakan: '/api/meters/cetakan',
+        meter_pelengkap: '/api/meters/pelengkap',
+        meter_bahan_sublim: '/api/meters/bahan-sublim',
+        meter_finishing_jersey: '/api/meters/finishings/jersey',
+        meter_finishing_pakaian: '/api/meters/finishings/pakaian',
+    };
     async function phpCase(config) {
         const result = await exec(
             process.env.MGO_TEST_PHP || 'C:/xampp/php/php.exe',
@@ -72,8 +89,9 @@ let pool, server, connection;
         );
         return JSON.parse(result.stdout);
     }
-    async function request(action, query, user) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
+    async function request(path, method, query, user) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Connection: 'close',
                 ...(user ? { Authorization: 'Bearer ' + token(user) } : {}),
@@ -134,7 +152,7 @@ let pool, server, connection;
         ];
         for (const query of intervals) {
             for (const [action, handler] of Object.entries(routes)) {
-                const actual = await request(action, query, user);
+                const actual = await request(paths[action], 'GET', query, user);
                 assert.equal(actual.status, 200, action + ': ' + JSON.stringify(actual.body));
                 assert.equal(actual.body.success, true);
                 const expected = await phpCase({ store: store.store_id, handler, query });
@@ -213,8 +231,8 @@ let pool, server, connection;
         Object.keys(require('../src/routes/MeterRoutes')).sort(),
         Object.keys(routes).sort()
     );
-    assert.equal((await request('meter_merchandise', {})).status, 404);
-    assert.equal((await request('meter_dtf', {})).status, 401);
+    assert.equal((await request('/api/meters/merchandise-akrilik', 'GET', {})).status, 404);
+    assert.equal((await request('/api/meters/dtf', 'GET', {})).status, 401);
     console.log(
         'PASS: ' +
             checks +

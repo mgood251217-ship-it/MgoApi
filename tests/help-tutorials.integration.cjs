@@ -160,9 +160,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -192,9 +192,11 @@ async function freePort() {
     async function state() {
         return normalize((await admin.query('SELECT * FROM help_center ORDER BY id'))[0]);
     }
-    for (const [action, handler, body] of [
-        ['helps', 'index', null],
+    for (const [endpoint, method, action, handler, body] of [
+        ['/api/helps', 'GET', 'helps', 'index', null],
         [
+            '/api/helps',
+            'POST',
             'create_help',
             'create',
             {
@@ -205,10 +207,10 @@ async function freePort() {
                 datetime: ' 2026-12-06 10:00:00 ',
             },
         ],
-        ['tutorials', 'tutorials', null],
+        ['/api/tutorials', 'GET', 'tutorials', 'tutorials', null],
     ]) {
         await reset();
-        const actual = await request(action, body),
+        const actual = await request(endpoint, method, body),
             after = await state();
         await reset();
         const expected = await phpCase({ handler, body: body || {} }),
@@ -249,7 +251,7 @@ async function freePort() {
         form.set('picture', new Blob([buffer]), filename);
         const response = await fetch(
             target === 'node'
-                ? base + '/api/?action=create_help'
+                ? base + '/api/helps'
                 : 'http://127.0.0.1:' + phpPort + '/help-tutorials.php?handler=create',
             {
                 method: 'POST',
@@ -277,9 +279,9 @@ async function freePort() {
         assert.deepEqual(after, source, filename + ' database');
         checks++;
     }
-    assert.equal((await request('helps', undefined, {})).status, 401);
-    assert.equal((await request('tutorials', undefined, {})).status, 200);
-    assert.equal((await request('update_help_status', {})).status, 404);
+    assert.equal((await request('/api/helps', 'GET', undefined, {})).status, 401);
+    assert.equal((await request('/api/tutorials', 'GET', undefined, {})).status, 200);
+    assert.equal((await request('/api/helps/status', 'GET', {})).status, 404);
     console.log(
         `PASS: ${checks} focused PHP/Express Help/Tutorial comparisons; answers, user scope, uploads, limits, tutorial ordering/updated_at/URLs and public access. Artifacts: ${directory}`
     );

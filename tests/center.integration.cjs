@@ -183,7 +183,7 @@ async function freePort() {
         ).status,
         401
     );
-    const userEndpoint = await fetch(base + '/api/?action=session', {
+    const userEndpoint = await fetch(base + '/api/auth/session', {
         headers: { Authorization: 'Bearer ' + token },
     });
     assert.equal(userEndpoint.status, 401);

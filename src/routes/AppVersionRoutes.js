@@ -2,11 +2,9 @@ const express = require('express');
 const asyncRouter = require('./asyncRouter');
 const controller = require('../controllers/AppVersionController');
 
-const legacyActions = {
-    app_version: { method: 'GET', middlewares: [], handler: controller.index },
-};
-
 const router = asyncRouter(express.Router());
-router.get('/app/version', ...legacyActions.app_version.middlewares, legacyActions.app_version.handler);
-router.legacyActions = legacyActions;
+router.get('/app/version', controller.index);
+router.get('/', (req, res, next) =>
+    req.query.action === 'app_version' ? controller.index(req, res, next) : next()
+);
 module.exports = router;

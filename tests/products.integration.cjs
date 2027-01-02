@@ -137,9 +137,9 @@ let daemon, admin, pool, server;
         values.map((value) => prices.productPriceValues({ price: value })),
         helpers.price
     );
-    async function request(action, query = {}, body, cookie = credentials.header) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, query = {}, body, cookie = credentials.header) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -166,32 +166,32 @@ let daemon, admin, pool, server;
     };
     let checks = 0;
     const cases = [
-        ['products', {}],
-        ['products', { unit_schema: 4 }],
-        ['products_by_category', { category_id: 210 }],
-        ['products_by_category', { category_id: 210, unit_schema: 2 }],
-        ['products_by_category', { category_id: 210, unit_schema: 4 }],
-        ['categories', {}],
-        ['finishings', {}],
-        ['finishings', { unit_schema: 4 }],
-        ['finishing_by_category', { category_id: 81 }],
-        ['finishing_by_category', { product_id: 211, order_item_id: 2 }],
-        ['pagination_products', {}],
-        ['pagination_products', { category_id: 210, limit: 2, page: 2 }],
-        ['pagination_products', { search: '2 cm' }],
-        ['pagination_products', { search: 'NO MATCH' }],
-        ['search_order_products', { search: 'lanyard 2 cm' }],
-        ['search_order_products', { search: 'a' }],
-        ['product_variants', { product_id: 210 }],
-        ['product_variants', { product_id: 90 }],
-        ['product_finishing_prices', {}],
-        ['product_finishing_prices', { category_id: 82 }],
-        ['product_laser_conversions', {}],
-        ['product_laser_conversions', { category_id: 211 }],
-        ['product_bundles', {}],
+        ['/api/products', 'products', {}],
+        ['/api/products', 'products', { unit_schema: 4 }],
+        ['/api/products/by-category', 'products_by_category', { category_id: 210 }],
+        ['/api/products/by-category', 'products_by_category', { category_id: 210, unit_schema: 2 }],
+        ['/api/products/by-category', 'products_by_category', { category_id: 210, unit_schema: 4 }],
+        ['/api/categories', 'categories', {}],
+        ['/api/finishings', 'finishings', {}],
+        ['/api/finishings', 'finishings', { unit_schema: 4 }],
+        ['/api/finishings/by-category', 'finishing_by_category', { category_id: 81 }],
+        ['/api/finishings/by-category', 'finishing_by_category', { product_id: 211, order_item_id: 2 }],
+        ['/api/products/page', 'pagination_products', {}],
+        ['/api/products/page', 'pagination_products', { category_id: 210, limit: 2, page: 2 }],
+        ['/api/products/page', 'pagination_products', { search: '2 cm' }],
+        ['/api/products/page', 'pagination_products', { search: 'NO MATCH' }],
+        ['/api/products/search', 'search_order_products', { search: 'lanyard 2 cm' }],
+        ['/api/products/search', 'search_order_products', { search: 'a' }],
+        ['/api/products/variants', 'product_variants', { product_id: 210 }],
+        ['/api/products/variants', 'product_variants', { product_id: 90 }],
+        ['/api/products/finishing-prices', 'product_finishing_prices', {}],
+        ['/api/products/finishing-prices', 'product_finishing_prices', { category_id: 82 }],
+        ['/api/products/laser-conversions', 'product_laser_conversions', {}],
+        ['/api/products/laser-conversions', 'product_laser_conversions', { category_id: 211 }],
+        ['/api/products/bundles', 'product_bundles', {}],
     ];
-    for (const [action, query] of cases) {
-        const actual = await request(action, query),
+    for (const [endpoint, action, query] of cases) {
+        const actual = await request(endpoint, 'GET', query),
             expected = await phpCase({ handler: actions[action], query });
         assert.equal(actual.status, 200, action);
         assert.deepEqual(actual.body, expected, action + ' ' + JSON.stringify(query));
@@ -273,7 +273,19 @@ let daemon, admin, pool, server;
     }
     for (const [action, handler, body] of writes) {
         await reset();
-        const actual = await request(action, {}, body),
+        const method =
+            action.startsWith('create') ? 'POST' : action.startsWith('delete') ? 'DELETE' : 'PUT';
+        const isFinishing = action.endsWith('finishing');
+        const id = body.product_id ?? body.finishing_id;
+        const endpoint =
+            action === 'create_product'
+                ? '/api/products'
+                : action === 'create_finishing'
+                  ? '/api/finishings'
+                  : isFinishing
+                    ? `/api/finishings/${id}${action.startsWith('update_stock') ? '/stock' : ''}`
+                    : `/api/products/${id}${action.startsWith('update_stock') ? '/stock' : ''}`;
+        const actual = await request(endpoint, method, {}, body),
             actualState = await state();
         const actualCache = JSON.parse(
             await fs.readFile(path.join(upload, 'temp/dataset/store_8.json'))
@@ -291,12 +303,13 @@ let daemon, admin, pool, server;
         checks++;
     }
     await reset();
-    assert.deepEqual((await request('products_by_category', { category_id: 14 })).body.data, []);
-    assert.equal((await request('products', {}, undefined, '')).status, 401);
+    assert.deepEqual((await request('/api/products/by-category', 'GET', { category_id: 14 })).body.data, []);
+    assert.equal((await request('/api/products', 'GET', {}, undefined, '')).status, 401);
     assert.equal(
         (
             await request(
-                'products',
+                '/api/products',
+                'GET',
                 {},
                 undefined,
                 credentials.header
@@ -310,13 +323,13 @@ let daemon, admin, pool, server;
     );
     const sid = crypto.randomBytes(16).toString('hex');
     await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-    assert.equal((await request('products', {}, undefined, 'PHPSESSID=' + sid)).status, 401);
+    assert.equal((await request('/api/products', 'GET', {}, undefined, 'PHPSESSID=' + sid)).status, 401);
     await admin.query('UPDATE users SET store_id=14 WHERE user_id=1');
-    assert.equal((await request('products')).status, 401);
+    assert.equal((await request('/api/products', 'GET')).status, 401);
     await reset();
     const { signToken } = require('./fixtures/nativeAuth.cjs');
     const userToken = signToken({ user_id: 2, store_id: 8, role: 'USER' });
-    const denied = await fetch(base + '/api/?action=create_product', {
+    const denied = await fetch(base + '/api/products', {
         method: 'POST',
         headers: {
             Origin: 'http://localhost:5173',
@@ -339,8 +352,8 @@ let daemon, admin, pool, server;
     const multipart = new FormData();
     multipart.set('finishing_id', '103');
     multipart.set('quantity', '3.1250');
-    const posted = await fetch(base + '/api/?action=update_stock_finishing', {
-        method: 'POST',
+    const posted = await fetch(base + '/api/finishings/103/stock', {
+        method: 'PUT',
         headers: {
             Origin: 'http://localhost:5173',
             Cookie: credentials.header,
@@ -360,16 +373,16 @@ let daemon, admin, pool, server;
     await admin.query(
         'DROP TABLE product_variant_price_tiers; DROP TABLE product_promotions; DROP TABLE global_product_variants; DROP TABLE global_finishings; DROP TABLE product_bundle_items; DROP TABLE product_bundles; DROP TABLE production_components; ALTER TABLE products DROP finishing_ids; ALTER TABLE finishings DROP track_stock;'
     );
-    for (const action of [
-        'pagination_products',
-        'product_variants',
-        'product_finishing_prices',
-        'product_laser_conversions',
-        'product_bundles',
-        'finishings',
+    for (const [action, endpoint] of [
+        ['pagination_products', '/api/products/page'],
+        ['product_variants', '/api/products/variants'],
+        ['product_finishing_prices', '/api/products/finishing-prices'],
+        ['product_laser_conversions', '/api/products/laser-conversions'],
+        ['product_bundles', '/api/products/bundles'],
+        ['finishings', '/api/finishings'],
     ]) {
         const query = action === 'product_variants' ? { product_id: 210 } : {};
-        const actual = await request(action, query),
+        const actual = await request(endpoint, 'GET', query),
             expected = await phpCase({ handler: actions[action], query });
         assert.deepEqual(actual.body, expected, 'legacy ' + action);
         checks++;
@@ -378,7 +391,9 @@ let daemon, admin, pool, server;
     await admin.query(
         `INSERT INTO deleted_order_items VALUES(1,8,'-',JSON_OBJECT('standalone_finishing',JSON_OBJECT('id',103)));`
     );
-    const snapshotDeletion = await request('delete_finishing', {}, { finishing_id: 103 });
+    const snapshotDeletion = await request('/api/finishings/103', 'DELETE', {}, {
+        finishing_id: 103,
+    });
     assert.equal(snapshotDeletion.body.success, false);
     assert(snapshotDeletion.body.message.includes('item arsip order'));
     for (const action of Object.keys(require('../src/routes/ProductRoutes')))

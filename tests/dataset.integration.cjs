@@ -156,9 +156,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -214,7 +214,7 @@ async function freePort() {
     ];
     for (const [dataset, orders] of cases) {
         await writeFiles(dataset, orders);
-        const actual = await request('check_update_dataset');
+        const actual = await request('/api/dataset/update', 'GET');
         const response = await fetch(phpUrl),
             expected = await response.json();
         assert.equal(actual.status, response.status);
@@ -226,7 +226,7 @@ async function freePort() {
     // Pembaca native mempertahankan respons dataset yang dipakai klien lama.
 
     await writeFiles(...cases[1]);
-    const nativeDataset = await request('check_update_dataset'),
+    const nativeDataset = await request('/api/dataset/update', 'GET'),
         phpResponse = await fetch(phpUrl);
     assert.deepEqual(nativeDataset.body, await phpResponse.json());
     checks++;
@@ -240,8 +240,8 @@ async function freePort() {
     assert.equal(second.finishings_updated_at, first.finishings_updated_at);
     helper.updateOrderTrigger(8, 103);
     assert((await helper.getStoreDataset(8)).order_trigger['103']);
-    assert.equal((await request('check_update_dataset', undefined, {})).status, 401);
-    const wrong = await request('check_update_dataset', undefined, {
+    assert.equal((await request('/api/dataset/update', 'GET', undefined, {})).status, 401);
+    const wrong = await request('/api/dataset/update', 'GET', undefined, {
         Authorization: 'Bearer ' + token({ user_id: 1, store_id: 14, role: 'ADMIN' }),
     });
     assert.equal(wrong.status, 401);

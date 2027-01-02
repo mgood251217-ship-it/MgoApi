@@ -36,72 +36,23 @@ function picture(req, res, next) {
     });
 }
 
-const legacyActions = {
-    finance: {
-        method: 'GET',
-        middlewares: [protect, isAdminOrManager],
-        handler: controller.finance,
-    },
-    expenditure_categories: {
-        method: 'GET',
-        middlewares: [protect, isAdminOrManager],
-        handler: controller.expenditureCategories,
-    },
-    create_income: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, none],
-        handler: controller.createIncome,
-    },
-    create_expenditure: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, picture],
-        handler: controller.createExpenditure,
-    },
-    create_tf: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, picture],
-        handler: controller.createTf,
-    },
-    delete_tf: {
-        method: 'POST',
-        middlewares: [protect, none],
-        handler: controller.deleteTf,
-    },
-    sync_finance: {
-        method: 'POST',
-        middlewares: [protect, isAdminOrManager, none],
-        handler: controller.syncFinanceInterval,
-    },
-};
-
 const router = asyncRouter(express.Router());
-router.get('/finance', ...legacyActions.finance.middlewares, legacyActions.finance.handler);
+router.get('/finance', protect, isAdminOrManager, controller.finance);
 router.get(
     '/finance/expenditure-categories',
-    ...legacyActions.expenditure_categories.middlewares,
-    legacyActions.expenditure_categories.handler
+    protect,
+    isAdminOrManager,
+    controller.expenditureCategories
 );
-router.post(
-    '/income',
-    ...legacyActions.create_income.middlewares,
-    legacyActions.create_income.handler
-);
-router.post(
-    '/expenditures',
-    ...legacyActions.create_expenditure.middlewares,
-    legacyActions.create_expenditure.handler
-);
-router.post('/transfers', ...legacyActions.create_tf.middlewares, legacyActions.create_tf.handler);
+router.post('/income', protect, isAdminOrManager, none, controller.createIncome);
+router.post('/expenditures', protect, isAdminOrManager, picture, controller.createExpenditure);
+router.post('/transfers', protect, isAdminOrManager, picture, controller.createTf);
 router.delete(
     '/transfers/:id',
-    ...legacyActions.delete_tf.middlewares,
+    protect,
+    none,
     bindParams({ 'body': { 'id': 'transfer_id' } }),
-    legacyActions.delete_tf.handler
+    controller.deleteTf
 );
-router.post(
-    '/finance/sync',
-    ...legacyActions.sync_finance.middlewares,
-    legacyActions.sync_finance.handler
-);
-router.legacyActions = legacyActions;
+router.post('/finance/sync', protect, isAdminOrManager, none, controller.syncFinanceInterval);
 module.exports = router;

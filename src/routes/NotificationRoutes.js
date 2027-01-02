@@ -50,31 +50,8 @@ const handle = (method) =>
         }
     });
 
-const legacyActions = {
-    notification_realtime: { method: 'GET', middlewares: [protect], handler: realtime },
-    notifications: { method: 'GET', middlewares: [protect], handler: handle('index') },
-    read_notification: {
-        method: 'POST',
-        middlewares: [protect, upload.none()],
-        handler: handle('read'),
-    },
-};
-
 const router = asyncRouter(express.Router());
-router.get(
-    '/notifications/realtime',
-    ...legacyActions.notification_realtime.middlewares,
-    legacyActions.notification_realtime.handler
-);
-router.get(
-    '/notifications',
-    ...legacyActions.notifications.middlewares,
-    legacyActions.notifications.handler
-);
-router.put(
-    '/notifications/read',
-    ...legacyActions.read_notification.middlewares,
-    legacyActions.read_notification.handler
-);
-router.legacyActions = legacyActions;
+router.get('/notifications/realtime', protect, realtime);
+router.get('/notifications', protect, handle('index'));
+router.put('/notifications/read', protect, upload.none(), handle('read'));
 module.exports = router;

@@ -38,17 +38,11 @@ app.use(helmet());
 app.use(cors(corsOptions));
 app.use('/api', apiRateLimit);
 const skipRequestLog = (req) => /^\/api\/(?:center\/)?drive\/callback\/?$/.test(req.path);
-const loggedPath = (req) => {
-    const action = req.query?.action;
-    return typeof action === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(action)
-        ? `${req.path}?action=${action}`
-        : req.path;
-};
 if (production) {
     app.use((req, res, next) => {
         if (skipRequestLog(req)) return next();
         const started = process.hrtime.bigint();
-        const requestPath = loggedPath(req);
+        const requestPath = req.path;
         req.logPath = requestPath;
         let logged = false;
         const log = (aborted = false) => {

@@ -100,9 +100,16 @@ async function freePort() {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = 'http://127.0.0.1:' + server.address().port;
     let checks = 0;
+    const endpoints = {
+        login: ['/api/auth/login', 'POST'],
+        desktop_login: ['/api/auth/desktop-login', 'POST'],
+        logout: ['/api/auth/logout', 'POST'],
+        session: ['/api/auth/session', 'GET'],
+    };
     async function request(action, body, auth = {}, extra = {}) {
-        const res = await fetch(base + '/api/?action=' + action, {
-            method: body ? 'POST' : 'GET',
+        const [endpoint, method] = endpoints[action];
+        const res = await fetch(base + endpoint, {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -184,7 +191,7 @@ async function freePort() {
         { Origin: 'https://attacker.invalid', 'X-Client-Type': 'desktop-app' },
         {},
     ]) {
-        const blocked = await fetch(base + '/api/?action=logout', {
+        const blocked = await fetch(base + '/api/auth/logout', {
             method: 'POST',
             headers: {
                 Cookie: jar,
@@ -206,7 +213,7 @@ async function freePort() {
     assert.equal(blockedLogin.status, 403);
     const cookieLogin = await request('login', { username: 'admin', password: 'MgoTest123!' });
     const cookieJar = cookieLogin.cookies.map((value) => value.split(';')[0]).join('; ');
-    const cookieLogout = await fetch(base + '/api/?action=logout', {
+    const cookieLogout = await fetch(base + '/api/auth/logout', {
         method: 'POST',
         headers: {
             Cookie: cookieJar,
@@ -220,7 +227,7 @@ async function freePort() {
     checks++;
     const secondLogin = await request('login', { username: 'admin', password: 'MgoTest123!' });
     assert.equal(secondLogin.body.success, true);
-    const nativeLogout = await fetch(base + '/api/?action=logout', {
+    const nativeLogout = await fetch(base + '/api/auth/logout', {
         method: 'POST',
         headers: { ...bearer, 'Content-Type': 'application/json' },
         body: '{}',

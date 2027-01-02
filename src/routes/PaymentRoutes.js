@@ -7,26 +7,13 @@ const { protect } = require('../middleware/ApiAuthMiddleware');
 const controller = require('../controllers/PaymentController');
 
 const upload = multer();
-const legacyActions = {
-    create_payment: {
-        method: 'POST',
-        middlewares: [protect, upload.none()],
-        handler: controller.create,
-    },
-    order_payment: { method: 'GET', middlewares: [protect], handler: controller.orderPayment },
-};
 
 const router = asyncRouter(express.Router());
-router.post(
-    '/payments',
-    ...legacyActions.create_payment.middlewares,
-    legacyActions.create_payment.handler
-);
+router.post('/payments', protect, upload.none(), controller.create);
 router.get(
     '/orders/:id/payments',
-    ...legacyActions.order_payment.middlewares,
+    protect,
     bindParams({ 'query': { 'id': 'order_id' } }),
-    legacyActions.order_payment.handler
+    controller.orderPayment
 );
-router.legacyActions = legacyActions;
 module.exports = router;

@@ -129,18 +129,27 @@ async function freePort() {
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
     const adminToken = token({ user_id: 1, store_id: 8, role: 'ADMIN' });
+    const endpoints = {
+        users: ['/api/users', 'GET'],
+        update_user: [(body) => `/api/users/${body.user_id}`, 'PUT'],
+        get_initial: ['/api/users/initials', 'GET'],
+    };
     async function request(action, body, auth = { Cookie: credentials.header }) {
-        const response = await fetch(base + '/api/?action=' + action, {
-            method: body ? 'POST' : 'GET',
-            headers: {
-                Origin: 'http://localhost:5173',
-                Connection: 'close',
-                ...auth,
-                ...(body ? { 'Content-Type': 'application/json' } : {}),
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: AbortSignal.timeout(10000),
-        });
+        const [endpoint, method] = endpoints[action];
+        const response = await fetch(
+            base + (typeof endpoint === 'function' ? endpoint(body) : endpoint),
+            {
+                method,
+                headers: {
+                    Origin: 'http://localhost:5173',
+                    Connection: 'close',
+                    ...auth,
+                    ...(body ? { 'Content-Type': 'application/json' } : {}),
+                },
+                body: body ? JSON.stringify(body) : undefined,
+                signal: AbortSignal.timeout(10000),
+            }
+        );
         return { status: response.status, headers: response.headers, body: await response.json() };
     }
     const fields = {
@@ -360,7 +369,7 @@ async function freePort() {
         for (const [key, value] of Object.entries(body)) form.set(key, String(value));
         form.set('picture', new Blob([buffer], { type: mime }), filename);
         const response = await fetch(
-            backend === 'node' ? base + '/api/?action=update_user' : phpBase,
+            backend === 'node' ? base + `/api/users/${fields.user_id}` : phpBase,
             {
                 method: 'POST',
                 headers: {
@@ -454,8 +463,8 @@ async function freePort() {
         marker.users_updated_at
     );
     await reset();
-    const urlencoded = await fetch(base + '/api/?action=update_user', {
-        method: 'POST',
+    const urlencoded = await fetch(base + `/api/users/${fields.user_id}`, {
+        method: 'PUT',
         headers: {
             Origin: 'http://localhost:5173',
             Cookie: credentials.header,

@@ -168,9 +168,9 @@ async function freePort() {
         '; mgo_api_token=' +
         require('./fixtures/nativeAuth.cjs').signToken({ user_id: 1, store_id: 8, role: 'ADMIN' });
     const token = require('./fixtures/nativeAuth.cjs').signToken;
-    async function request(action, body, auth = { Cookie: credentials.header }, query = {}) {
-        const response = await fetch(base + '/api/?' + new URLSearchParams({ action, ...query }), {
-            method: body ? 'POST' : 'GET',
+    async function request(path, method, body, auth = { Cookie: credentials.header }, query = {}) {
+        const response = await fetch(base + path + '?' + new URLSearchParams(query), {
+            method,
             headers: {
                 Origin: 'http://localhost:5173',
                 Connection: 'close',
@@ -200,8 +200,21 @@ async function freePort() {
         order_archive: 'orderArchive',
         maklun: 'maklun',
     };
+    const paths = {
+        report: '/api/reports',
+        transactions_detail: '/api/reports/transactions',
+        all_detail_order: '/api/reports/orders/detail',
+        piutang: '/api/reports/receivables',
+        transactions_capture: '/api/reports/transactions/capture',
+        order_analysis: '/api/reports/orders/analysis',
+        omset_item: '/api/reports/orders/revenue',
+        product_used: '/api/reports/products/used',
+        statistics: '/api/reports/statistics',
+        order_archive: '/api/reports/orders/archive',
+        maklun: '/api/reports/maklun',
+    };
     async function compare(action, query = {}, auth, config = {}) {
-        const actual = await request(action, undefined, auth, query),
+        const actual = await request(paths[action], 'GET', undefined, auth, query),
             expected = await phpCase({ handler: routes[action], query, ...config });
         assert.equal(actual.status, 200, action + ': ' + JSON.stringify(actual.body));
         assert.deepEqual(actual.body, expected, action + ' ' + JSON.stringify(query));
@@ -275,25 +288,22 @@ async function freePort() {
     ]) {
         const expected = await phpCase({ mode: 'model', class: 'Order', method, args });
         const orderConnection = {
-                query: (sql, values) =>
-                    pool.query(typeof sql === 'string' ? { sql, dateStrings: true } : sql, values),
-            };
-        const actual = await require('../src/models/Order')[method](
-            ...args,
-            orderConnection
-        );
+            query: (sql, values) =>
+                pool.query(typeof sql === 'string' ? { sql, dateStrings: true } : sql, values),
+        };
+        const actual = await require('../src/models/Order')[method](...args, orderConnection);
         assert.deepEqual({ value: actual }, expected, method);
         checks++;
     }
     const allRoutes = require('../src/routes/ReportRoutes');
     assert.deepEqual(Object.keys(allRoutes).sort(), Object.keys(routes).sort());
-    assert.equal((await request('activity')).status, 404);
-    assert.equal((await request('report', undefined, {})).status, 401);
+    assert.equal((await request('/api/reports/activity', 'GET')).status, 404);
+    assert.equal((await request('/api/reports', 'GET', undefined, {})).status, 401);
     for (const action of Object.keys(routes)) {
         const auth = {
             Authorization: 'Bearer ' + token({ user_id: 2, store_id: 8, role: 'USER' }),
         };
-        const response = await request(action, undefined, auth);
+        const response = await request(paths[action], 'GET', undefined, auth);
         assert.equal(response.status, action === 'maklun' ? 200 : 403, action + ' permission');
     }
     for (const action of Object.keys(routes))
@@ -305,7 +315,7 @@ async function freePort() {
         );
     assert.equal(
         (
-            await request('report', undefined, {
+            await request('/api/reports', 'GET', undefined, {
                 Authorization: 'Bearer ' + token({ user_id: 1, store_id: 14, role: 'ADMIN' }),
             })
         ).status,
@@ -313,7 +323,7 @@ async function freePort() {
     );
     const sid = crypto.randomBytes(16).toString('hex');
     await fs.writeFile(path.join(sessions, 'sess_' + sid), credentials.session);
-    assert.equal((await request('report', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
+    assert.equal((await request('/api/reports', 'GET', undefined, { Cookie: 'PHPSESSID=' + sid })).status, 401);
     await admin.query("UPDATE users SET role='MANAGER' WHERE user_id=2");
     for (const action of Object.keys(routes))
         await compare(

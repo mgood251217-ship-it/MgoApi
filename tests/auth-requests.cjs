@@ -14,16 +14,23 @@ const express = require('express');
     let calls = 0;
     app.use('/api', require('../src/middleware/authRequestBody'));
     app.use(express.json());
-    app.post('/api/', (req, res) => {
+    app.post(['/api/auth/login', '/api/auth/desktop-login'], (req, res) => {
         calls++;
         res.json({ success: true, body: req.body, limited: req.authIpRateLimited });
     });
+    app.post('/api/orders/1', (req, res) => res.status(200).json({ success: true }));
     app.use(require('../src/middleware/errorHandler'));
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
-    const base = `http://127.0.0.1:${server.address().port}/api/?action=`;
+    const base = `http://127.0.0.1:${server.address().port}`;
     async function request(action, body, headers = {}) {
-        return fetch(base + action, { method: 'POST', headers, body });
+        const endpoint =
+            action === 'desktop_login'
+                ? '/api/auth/desktop-login'
+                : action === 'update_order'
+                  ? '/api/orders/1'
+                  : '/api/auth/login';
+        return fetch(base + endpoint, { method: 'POST', headers, body });
     }
     try {
         for (const action of ['login', 'desktop_login']) {
@@ -100,7 +107,7 @@ const express = require('express');
         // Tanpa Content-Length pun multipart tetap dibatasi per field/part.
         const chunked = await new Promise((resolve, reject) => {
             const req = http.request(
-                base + 'login',
+                base + '/api/auth/login',
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'multipart/form-data; boundary=audit' },

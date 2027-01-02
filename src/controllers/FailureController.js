@@ -195,6 +195,101 @@ const endpoint =
         }
     };
 
+async function prepareFailureItems(ctx, items) {
+    const products = new Map(
+        (
+            await ctx.model.products(
+                [...new Set(items.map((row) => row.product_id).filter(Boolean))],
+                ctx.store,
+                false
+            )
+        ).map((row) => [row.product_id, row])
+    );
+    const variants = new Map(
+        (
+            await ctx.model.failureVariants(
+                [...new Set(items.map((row) => row.product_variant_id).filter(Boolean))],
+                ctx.store
+            )
+        ).map((row) => [row.id, row])
+    );
+    const finishings = new Map(
+        (
+            await ctx.model.finishings(
+                [...new Set(items.flatMap((row) => Laser.finishingIds(row.finishing || '')))],
+                ctx.store,
+                false
+            )
+        ).map((row) => [row.finishing_id, row])
+    );
+    for (const item of items) {
+        const selected = Laser.finishingIds(item.finishing || '')
+                .map((id) => finishings.get(id))
+                .filter(Boolean),
+            original = products.get(item.product_id);
+        let product = original ? { ...original } : null,
+            variant = variants.get(Number(item.product_variant_id));
+        if (variant && Number(variant.product_id) !== Number(item.product_id)) variant = null;
+        if (product && variant?.failed_price != null)
+            product.failed_price = variant.failed_price;
+        item.failed_price = product ? Number(product.failed_price) || 0 : 0;
+        item.variant = Number(item.product_variant_id)
+            ? {
+                  id: Number(item.product_variant_id),
+                  label: variant
+                      ? Object.values(JSON.parse(variant.options_json)).join(' / ')
+                      : 'Varian tidak tersedia (#' + Number(item.product_variant_id) + ')',
+              }
+            : null;
+        item.finishing_names_str = selected.length
+            ? selected.map((row) => row.name).join(', ')
+            : '-';
+        const date = new Date(String(item.date).slice(0, 10) + 'T00:00:00Z');
+        item.formatted_date =
+            String(date.getUTCDate()).padStart(2, '0') +
+            ' ' +
+            ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][date.getUTCMonth()] +
+            ' ' +
+            date.getUTCFullYear();
+        const size = product ? parseSize(product, item.size) : {};
+        item.total_loss = product
+            ? failurePricing(
+                  ctx,
+                  product,
+                  selected.reduce((sum, row) => sum + Number(row.failed_price), 0),
+                  integer(item.quantity),
+                  size.length,
+                  size.width,
+                  size.time,
+                  size.weight,
+                  item.size
+              ).amount
+            : 0;
+        const labels = {
+            failure_design: 'Desain',
+            failure_print: 'Cetak',
+            failure_finishing: 'Finishing',
+            failure_cause: 'Penyebab',
+            failure_cause_other: 'Lainnya',
+        };
+        const details = [];
+        for (const [field, label] of Object.entries(labels))
+            if (item[field] && item[field] !== '0')
+                details.push(
+                    label +
+                        ': ' +
+                        String(item[field])
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;')
+                            .replace(/'/g, '&#039;')
+                );
+        item.detail_gagal = details.length ? details.join('<br>') : '-';
+    }
+    return items;
+}
+
 const FailureController = {
     async myFailures(req, res, next) {
         return endpoint(async (req, ctx) => {
@@ -205,11 +300,11 @@ const FailureController = {
             const end = new Date(year, now.getMonth() + 1, 0)
                 .toISOString()
                 .slice(0, 10);
-            const data = await ctx.model.indexByUser(
-                ctx.store,
-                req.user.user_id,
-                start,
-                end
+            const data = await prepareFailureItems(
+                ctx,
+                await ctx.reasons.attach(
+                    await ctx.model.indexByUser(ctx.store, req.user.user_id, start, end)
+                )
             );
             return { raw: true, data };
         })(req, res, next);
